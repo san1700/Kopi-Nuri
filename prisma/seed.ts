@@ -56,8 +56,8 @@ async function main() {
     { key: "level_silver_min", value: "0" },
     { key: "level_gold_min", value: "500" },
     { key: "level_platinum_min", value: "1500" },
-    { key: "wa_inactive_days", value: "14" },
-    { key: "wa_cooldown_days", value: "30" },
+    { key: "wa_inactive_days", value: "3" },
+    { key: "wa_cooldown_days", value: "7" },
   ];
 
   for (const s of settings) {
