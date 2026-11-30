@@ -44,5 +44,9 @@ export const SETTING_KEYS = {
   LEVEL_PLATINUM_MIN: "level_platinum_min",
   WA_INACTIVE_DAYS: "wa_inactive_days",
   WA_COOLDOWN_DAYS: "wa_cooldown_days",
+  WA_ENABLE_COMEBACK: "wa_enable_comeback",
+  WA_ENABLE_WELCOME: "wa_enable_welcome",
+  WA_ENABLE_TRANSACTION: "wa_enable_transaction",
+  WA_ENABLE_REDEMPTION: "wa_enable_redemption",
 } as const;
 

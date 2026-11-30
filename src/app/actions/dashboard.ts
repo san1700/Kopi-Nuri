@@ -45,6 +45,14 @@ export async function getAdminDashboardData() {
   const sevenDaysStart = getWibDayStart(6); // 7 hari termasuk hari ini
   const weekAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000);
 
+  // Awal bulan ini dalam WIB (UTC Date)
+  const now = new Date();
+  const wibTodayStr = toWibDateKey(now);
+  const [currentYear, currentMonth] = wibTodayStr.split("-").map(Number);
+  const startOfMonth = new Date(
+    Date.UTC(currentYear, currentMonth - 1, 1, 0, 0, 0) - 7 * 60 * 60 * 1000
+  );
+
   const [
     totalMembers,
     activeMembers,
@@ -57,6 +65,7 @@ export async function getAdminDashboardData() {
     earnedGroups,
     recentActivities,
     waLogsLast7Days,
+    waLogsThisMonth,
   ] = await Promise.all([
     prisma.member.count(),
     prisma.member.count({ where: { isActive: true } }),
@@ -101,6 +110,11 @@ export async function getAdminDashboardData() {
     prisma.waMessageLog.groupBy({
       by: ["status"],
       where: { createdAt: { gte: weekAgo } },
+      _count: { _all: true },
+    }),
+    prisma.waMessageLog.groupBy({
+      by: ["status"],
+      where: { createdAt: { gte: startOfMonth } },
       _count: { _all: true },
     }),
   ]);
@@ -189,6 +203,23 @@ export async function getAdminDashboardData() {
     waSummary[row.status] = row._count._all;
   }
 
+  // Ringkasan WhatsApp bulan ini & perkiraan biaya (Rp 586 per pesan marketing Meta)
+  const COST_PER_MARKETING_MSG = 586;
+  const waThisMonth = {
+    sent: 0,
+    skipped: 0,
+    failed: 0,
+    estimatedCost: 0,
+    dryRunEstimatedCost: 0,
+  };
+  for (const row of waLogsThisMonth) {
+    if (row.status === "SENT") waThisMonth.sent = row._count._all;
+    if (row.status === "SKIPPED") waThisMonth.skipped = row._count._all;
+    if (row.status === "FAILED") waThisMonth.failed = row._count._all;
+  }
+  waThisMonth.estimatedCost = waThisMonth.sent * COST_PER_MARKETING_MSG;
+  waThisMonth.dryRunEstimatedCost = waThisMonth.skipped * COST_PER_MARKETING_MSG;
+
   return {
     kpis: {
       totalMembers,
@@ -204,6 +235,7 @@ export async function getAdminDashboardData() {
     topMembers,
     recentActivities,
     waSummary,
+    waThisMonth,
   };
 }
 

@@ -26,6 +26,10 @@ const SettingsSchema = z
     level_platinum_min: z.coerce.number().int().min(2, "Ambang Platinum minimal 2"),
     wa_inactive_days: z.coerce.number().int().min(1, "Hari tidak aktif minimal 1"),
     wa_cooldown_days: z.coerce.number().int().min(1, "Cooldown minimal 1 hari"),
+    wa_enable_comeback: z.enum(["true", "false"]).default("true"),
+    wa_enable_welcome: z.enum(["true", "false"]).default("false"),
+    wa_enable_transaction: z.enum(["true", "false"]).default("false"),
+    wa_enable_redemption: z.enum(["true", "false"]).default("false"),
   })
   .refine((d) => d.level_gold_min > d.level_silver_min, {
     message: "Ambang Gold harus lebih besar dari Silver",
@@ -81,6 +85,10 @@ export async function getSettingsAndCashiers() {
       level_platinum_min: settingsMap[SETTING_KEYS.LEVEL_PLATINUM_MIN] ?? "1500",
       wa_inactive_days: settingsMap[SETTING_KEYS.WA_INACTIVE_DAYS] ?? "3",
       wa_cooldown_days: settingsMap[SETTING_KEYS.WA_COOLDOWN_DAYS] ?? "7",
+      wa_enable_comeback: settingsMap[SETTING_KEYS.WA_ENABLE_COMEBACK] ?? "true",
+      wa_enable_welcome: settingsMap[SETTING_KEYS.WA_ENABLE_WELCOME] ?? "false",
+      wa_enable_transaction: settingsMap[SETTING_KEYS.WA_ENABLE_TRANSACTION] ?? "false",
+      wa_enable_redemption: settingsMap[SETTING_KEYS.WA_ENABLE_REDEMPTION] ?? "false",
     },
     users,
   };

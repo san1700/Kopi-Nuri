@@ -74,8 +74,8 @@ export async function getWhatsappDashboardData(params?: {
     prisma.waMessageLog.count({ where: { status: "FAILED" } }),
     prisma.waMessageLog.count({ where: { status: "QUEUED" } }),
     prisma.member.count({ where: { isActive: true, waOptIn: true } }),
-    getSettingNumber(SETTING_KEYS.WA_INACTIVE_DAYS).catch(() => 14),
-    getSettingNumber(SETTING_KEYS.WA_COOLDOWN_DAYS).catch(() => 30),
+    getSettingNumber(SETTING_KEYS.WA_INACTIVE_DAYS).catch(() => 3),
+    getSettingNumber(SETTING_KEYS.WA_COOLDOWN_DAYS).catch(() => 7),
   ]);
 
   const templateName = process.env.WA_TEMPLATE_COMEBACK || "comeback_template";

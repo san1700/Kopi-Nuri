@@ -16,6 +16,8 @@ import {
   Info,
   Loader2,
   X,
+  AlertTriangle,
+  MessageCircle,
 } from "lucide-react";
 import {
   PageHeader,
@@ -44,6 +46,10 @@ interface SettingsState {
   level_platinum_min: string;
   wa_inactive_days: string;
   wa_cooldown_days: string;
+  wa_enable_comeback: string;
+  wa_enable_welcome: string;
+  wa_enable_transaction: string;
+  wa_enable_redemption: string;
 }
 
 export function PengaturanClient({
@@ -232,29 +238,214 @@ export function PengaturanClient({
             </FormField>
           </div>
 
-          {/* Kolom 3: Parameter WhatsApp */}
+          {/* Kolom 3: Parameter Hari WhatsApp Comeback */}
           <div className="space-y-3.5">
             <h2 className="text-[16px] font-bold text-[var(--ink)] pb-2 border-b border-[var(--line)]">
-              Parameter WhatsApp comeback
+              Parameter WhatsApp ajakan kembali
             </h2>
-            <FormField label="Batas hari tidak aktif" hint="wa_inactive_days">
+            <FormField label="Batas hari tidak aktif" hint="wa_inactive_days (minimal 1 hari, default 3)">
               <input
                 type="number"
                 min={1}
+                step={1}
+                required
                 value={settings.wa_inactive_days}
                 onChange={(e) => updateField("wa_inactive_days", e.target.value)}
                 className="border border-[var(--line)] bg-[var(--in)] text-[var(--ink)] rounded-[12px] px-3.5 py-2.5 text-[14px]"
               />
             </FormField>
-            <FormField label="Cooldown kirim WA (hari)" hint="wa_cooldown_days">
+            <FormField label="Cooldown kirim WA (hari)" hint="wa_cooldown_days (minimal 1 hari, default 7)">
               <input
                 type="number"
                 min={1}
+                step={1}
+                required
                 value={settings.wa_cooldown_days}
                 onChange={(e) => updateField("wa_cooldown_days", e.target.value)}
                 className="border border-[var(--line)] bg-[var(--in)] text-[var(--ink)] rounded-[12px] px-3.5 py-2.5 text-[14px]"
               />
             </FormField>
+          </div>
+        </div>
+
+        {/* Seksi Saklar Pesan WhatsApp & Peringatan Biaya Meta */}
+        <div className="mt-6 pt-5 border-t border-[var(--line)] space-y-4">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <h2 className="text-[16px] font-bold text-[var(--ink)] flex items-center gap-2">
+                <MessageCircle size={18} className="text-[var(--brand)]" />
+                Saklar pengiriman pesan WhatsApp otomatis
+              </h2>
+              <p className="text-[13px] text-[var(--mut)]">
+                Kendalikan jenis pesan WhatsApp apa saja yang diizinkan dikirim otomatis oleh sistem.
+              </p>
+            </div>
+          </div>
+
+          {/* Kotak Peringatan Biaya Resmi Meta */}
+          <div className="p-3.5 rounded-[16px] bg-[var(--warnbg)] border border-[var(--warn)]/30 text-[var(--warn)] text-[12.5px] space-y-1">
+            <div className="flex items-center gap-1.5 font-bold text-[13px]">
+              <AlertTriangle size={16} />
+              <span>Peringatan Biaya Resmi Meta WhatsApp Cloud API</span>
+            </div>
+            <p className="opacity-90 leading-relaxed">
+              Setiap pesan WhatsApp keluar yang dikirim oleh sistem dikenakan biaya resmi per pesan dari Meta
+              (Kategori Marketing: ±Rp 586/pesan, Kategori Utility/Otentikasi: ±Rp 357/pesan, belum termasuk PPN).
+              Demi efisiensi biaya klien Bento Group, <b>hanya pesan &quot;Ajakan Kembali&quot; yang aktif secara default</b>.
+              Pesan lain dimatikan secara default untuk mencegah lonjakan tagihan.
+            </p>
+          </div>
+
+          {/* Grid 4 Saklar */}
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+            {/* 1. Ajakan Kembali */}
+            <div className="flex items-start justify-between gap-3 p-3.5 rounded-[16px] border border-[var(--line)] bg-[var(--in)]">
+              <div className="space-y-1">
+                <div className="flex items-center gap-2">
+                  <span className="text-[14px] font-bold text-[var(--ink)]">Ajakan kembali (comeback)</span>
+                  <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-[var(--mint)] text-[var(--brand)]">
+                    Default Aktif
+                  </span>
+                </div>
+                <p className="text-[12px] text-[var(--mut)] leading-relaxed">
+                  Kirim otomatis ke member yang {settings.wa_inactive_days || 3} hari tidak berkunjung
+                  (jadwal Vercel Cron pukul 10.00 WIB).
+                </p>
+              </div>
+              <button
+                type="button"
+                role="switch"
+                aria-checked={settings.wa_enable_comeback === "true"}
+                onClick={() =>
+                  updateField(
+                    "wa_enable_comeback",
+                    settings.wa_enable_comeback === "true" ? "false" : "true"
+                  )
+                }
+                className={`relative inline-flex h-6 w-11 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out ${
+                  settings.wa_enable_comeback === "true"
+                    ? "bg-[var(--brand)]"
+                    : "bg-gray-300 dark:bg-gray-700"
+                }`}
+              >
+                <span
+                  className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out ${
+                    settings.wa_enable_comeback === "true" ? "translate-x-5" : "translate-x-0"
+                  }`}
+                />
+              </button>
+            </div>
+
+            {/* 2. Selamat Datang (Welcome) */}
+            <div className="flex items-start justify-between gap-3 p-3.5 rounded-[16px] border border-[var(--line)] bg-[var(--in)]">
+              <div className="space-y-1">
+                <div className="flex items-center gap-2">
+                  <span className="text-[14px] font-bold text-[var(--ink)]">Selamat datang (welcome)</span>
+                  <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-gray-200 dark:bg-gray-800 text-gray-600 dark:text-gray-400">
+                    Default Mati
+                  </span>
+                </div>
+                <p className="text-[12px] text-[var(--mut)] leading-relaxed">
+                  Kirim WhatsApp ucapan selamat datang dan info bonus daftar saat pendaftaran member baru.
+                </p>
+              </div>
+              <button
+                type="button"
+                role="switch"
+                aria-checked={settings.wa_enable_welcome === "true"}
+                onClick={() =>
+                  updateField(
+                    "wa_enable_welcome",
+                    settings.wa_enable_welcome === "true" ? "false" : "true"
+                  )
+                }
+                className={`relative inline-flex h-6 w-11 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out ${
+                  settings.wa_enable_welcome === "true"
+                    ? "bg-[var(--brand)]"
+                    : "bg-gray-300 dark:bg-gray-700"
+                }`}
+              >
+                <span
+                  className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out ${
+                    settings.wa_enable_welcome === "true" ? "translate-x-5" : "translate-x-0"
+                  }`}
+                />
+              </button>
+            </div>
+
+            {/* 3. Poin Transaksi Kasir */}
+            <div className="flex items-start justify-between gap-3 p-3.5 rounded-[16px] border border-[var(--line)] bg-[var(--in)]">
+              <div className="space-y-1">
+                <div className="flex items-center gap-2">
+                  <span className="text-[14px] font-bold text-[var(--ink)]">Poin transaksi kasir</span>
+                  <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-gray-200 dark:bg-gray-800 text-gray-600 dark:text-gray-400">
+                    Default Mati
+                  </span>
+                </div>
+                <p className="text-[12px] text-[var(--mut)] leading-relaxed">
+                  Kirim notifikasi setiap kali kasir memasukkan transaksi belanja dan menerbitkan poin member.
+                </p>
+              </div>
+              <button
+                type="button"
+                role="switch"
+                aria-checked={settings.wa_enable_transaction === "true"}
+                onClick={() =>
+                  updateField(
+                    "wa_enable_transaction",
+                    settings.wa_enable_transaction === "true" ? "false" : "true"
+                  )
+                }
+                className={`relative inline-flex h-6 w-11 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out ${
+                  settings.wa_enable_transaction === "true"
+                    ? "bg-[var(--brand)]"
+                    : "bg-gray-300 dark:bg-gray-700"
+                }`}
+              >
+                <span
+                  className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out ${
+                    settings.wa_enable_transaction === "true" ? "translate-x-5" : "translate-x-0"
+                  }`}
+                />
+              </button>
+            </div>
+
+            {/* 4. Voucher & Penukaran Reward */}
+            <div className="flex items-start justify-between gap-3 p-3.5 rounded-[16px] border border-[var(--line)] bg-[var(--in)]">
+              <div className="space-y-1">
+                <div className="flex items-center gap-2">
+                  <span className="text-[14px] font-bold text-[var(--ink)]">Klaim voucher reward</span>
+                  <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-gray-200 dark:bg-gray-800 text-gray-600 dark:text-gray-400">
+                    Default Mati
+                  </span>
+                </div>
+                <p className="text-[12px] text-[var(--mut)] leading-relaxed">
+                  Kirim rincian kode voucher digital saat member berhasil menukarkan poin reward.
+                </p>
+              </div>
+              <button
+                type="button"
+                role="switch"
+                aria-checked={settings.wa_enable_redemption === "true"}
+                onClick={() =>
+                  updateField(
+                    "wa_enable_redemption",
+                    settings.wa_enable_redemption === "true" ? "false" : "true"
+                  )
+                }
+                className={`relative inline-flex h-6 w-11 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out ${
+                  settings.wa_enable_redemption === "true"
+                    ? "bg-[var(--brand)]"
+                    : "bg-gray-300 dark:bg-gray-700"
+                }`}
+              >
+                <span
+                  className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out ${
+                    settings.wa_enable_redemption === "true" ? "translate-x-5" : "translate-x-0"
+                  }`}
+                />
+              </button>
+            </div>
           </div>
         </div>
 
