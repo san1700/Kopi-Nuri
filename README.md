@@ -68,7 +68,7 @@ Buka browser di `http://localhost:3000`. Sistem akan otomatis mengarahkan ke `/l
 
 ## Integrasi WhatsApp Cloud API ("Ajakan Kembali")
 
-Fitur ini mengirim pesan otomatis kepada member aktif yang menyetujui WhatsApp (`waOptIn = true`) namun sudah tidak berkunjung melewati `wa_inactive_days` (default 14 hari), dengan jeda antar pengiriman `wa_cooldown_days` (default 30 hari).
+Fitur ini mengirim pesan otomatis kepada member aktif yang menyetujui WhatsApp (`waOptIn = true`) namun sudah tidak berkunjung melewati `wa_inactive_days` (default 3 hari), dengan jeda antar pengiriman `wa_cooldown_days` (default 7 hari).
 
 ### 1. Konfigurasi Environment Variable
 Isi variabel berikut di `.env` (atau di Environment Variables Vercel):

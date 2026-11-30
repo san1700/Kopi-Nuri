@@ -79,8 +79,8 @@ export async function getSettingsAndCashiers() {
       level_silver_min: settingsMap[SETTING_KEYS.LEVEL_SILVER_MIN] ?? "0",
       level_gold_min: settingsMap[SETTING_KEYS.LEVEL_GOLD_MIN] ?? "500",
       level_platinum_min: settingsMap[SETTING_KEYS.LEVEL_PLATINUM_MIN] ?? "1500",
-      wa_inactive_days: settingsMap[SETTING_KEYS.WA_INACTIVE_DAYS] ?? "14",
-      wa_cooldown_days: settingsMap[SETTING_KEYS.WA_COOLDOWN_DAYS] ?? "30",
+      wa_inactive_days: settingsMap[SETTING_KEYS.WA_INACTIVE_DAYS] ?? "3",
+      wa_cooldown_days: settingsMap[SETTING_KEYS.WA_COOLDOWN_DAYS] ?? "7",
     },
     users,
   };

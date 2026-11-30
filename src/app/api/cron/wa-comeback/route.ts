@@ -48,8 +48,8 @@ async function handleComebackCron(req: NextRequest) {
   }
 
   const [inactiveDays, cooldownDays] = await Promise.all([
-    getSettingNumber(SETTING_KEYS.WA_INACTIVE_DAYS).catch(() => 14),
-    getSettingNumber(SETTING_KEYS.WA_COOLDOWN_DAYS).catch(() => 30),
+    getSettingNumber(SETTING_KEYS.WA_INACTIVE_DAYS).catch(() => 3),
+    getSettingNumber(SETTING_KEYS.WA_COOLDOWN_DAYS).catch(() => 7),
   ]);
 
   const now = new Date();
@@ -60,29 +60,48 @@ async function handleComebackCron(req: NextRequest) {
     now.getTime() - cooldownDays * 24 * 60 * 60 * 1000
   );
 
-  // Pilih member aktif, opt-in WA, tidak berkunjung > wa_inactive_days,
-  // dan belum pernah dikirimi WA atau melewati masa cooldown
-  const candidates = await prisma.member.findMany({
+  // Titik acuan kunjungan: baseline = lastVisitAt ?? createdAt.
+  // Syarat:
+  // 1. baseline <= sekarang - wa_inactive_days (default 3 hari)
+  // 2. Satu pesan per masa tidak berkunjung: lastWaSentAt null atau lastWaSentAt < baseline
+  // 3. Cooldown: lastWaSentAt null atau lastWaSentAt < cooldownCutoff (default 7 hari)
+  const rawCandidates = await prisma.member.findMany({
     where: {
       isActive: true,
       waOptIn: true,
-      lastVisitAt: {
-        not: null,
-        lt: inactiveCutoff,
-      },
-      OR: [{ lastWaSentAt: null }, { lastWaSentAt: { lt: cooldownCutoff } }],
+      OR: [
+        { lastVisitAt: { not: null, lt: inactiveCutoff } },
+        { lastVisitAt: null, createdAt: { lt: inactiveCutoff } },
+      ],
+      AND: [
+        {
+          OR: [{ lastWaSentAt: null }, { lastWaSentAt: { lt: cooldownCutoff } }],
+        },
+      ],
     },
-    orderBy: { lastVisitAt: "asc" },
-    take: MAX_SEND_PER_RUN,
+    orderBy: { createdAt: "asc" },
     select: {
       id: true,
       code: true,
       name: true,
       phone: true,
+      createdAt: true,
       lastVisitAt: true,
       lastWaSentAt: true,
     },
   });
+
+  const candidates = rawCandidates
+    .filter((member) => {
+      const baseline = member.lastVisitAt ?? member.createdAt;
+      if (baseline > inactiveCutoff) return false;
+      // Satu pesan per masa tidak berkunjung
+      if (member.lastWaSentAt && member.lastWaSentAt >= baseline) return false;
+      // Jarak minimal antar pesan (cooldown)
+      if (member.lastWaSentAt && member.lastWaSentAt >= cooldownCutoff) return false;
+      return true;
+    })
+    .slice(0, MAX_SEND_PER_RUN);
 
   const templateName =
     process.env.WA_TEMPLATE_COMEBACK || "comeback_template";
