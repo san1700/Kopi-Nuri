@@ -18,11 +18,19 @@ export interface SendTemplateResult {
  */
 export function buildTemplatePreview(
   templateName: string,
-  params: string[]
+  params: string[] = []
 ): string {
-  const name = params[0] ?? "{{1}}";
-  const points = params[1] ?? "{{2}}";
-  return `[${templateName}] Halo ${name}, sudah lama nih nggak ngopi di Kopi Nuri! Kamu masih punya ${points} poin yang bisa ditukar hadiah. Yuk mampir ngopi lagi! (Balas STOP untuk berhenti menerima pesan)`;
+  const recipient =
+    params[0] && !params[0].includes("{{") ? params[0] : "Bestie Nuri";
+
+  return `[${templateName}]
+Halo, ${recipient}! 👋
+
+Ke mana aja nih, sudah 3 hari nggak kelihatan? Semoga selalu dalam keadaan baik dan sehat ya. Kami tunggu kedatangannya kembali di outlet. Ada beberapa promo menarik yang sudah menanti Bestie Nuri, lho! 😉
+
+Yuk, mampir lagi dan nikmati keseruannya bareng kami. See you, Bestie! 💚
+
+(Balas STOP untuk berhenti menerima pesan)`;
 }
 
 /**

@@ -217,13 +217,14 @@ export function WhatsappClient({ data, currentStatus }: DashboardProps) {
           </div>
 
           <div className="bg-[var(--mint)] rounded-[16px] p-4 mt-3">
-            <b className="text-[var(--brand)] block text-[13.5px]">Pratinjau isi template</b>
-            <p className="text-[13px] text-[var(--ink)] mt-1.5 leading-relaxed">
+            <b className="text-[var(--brand)] block text-[13.5px]">Pratinjau isi template Meta</b>
+            <p className="text-[13px] text-[var(--ink)] mt-1.5 leading-relaxed whitespace-pre-line font-medium">
               {data.config.templatePreview}
             </p>
             <div className="flex flex-wrap gap-1.5 mt-2.5">
-              <StatusPill variant="success">{"{{1}}"} = nama member</StatusPill>
-              <StatusPill variant="success">{"{{2}}"} = saldo poin</StatusPill>
+              <StatusPill variant="success">Sapaan: Bestie Nuri</StatusPill>
+              <StatusPill variant="neutral">Kategori: Marketing</StatusPill>
+              <StatusPill variant="warn">Trigger: 3 hari tidak berkunjung</StatusPill>
             </div>
           </div>
         </div>

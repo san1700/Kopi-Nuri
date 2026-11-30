@@ -93,10 +93,7 @@ export async function getWhatsappDashboardData(params?: {
       hasCredentials,
       inactiveDays,
       cooldownDays,
-      templatePreview: buildTemplatePreview(templateName, [
-        "{{1}} (Nama Member)",
-        "{{2}} (Saldo Poin)",
-      ]),
+      templatePreview: buildTemplatePreview(templateName, ["Bestie Nuri"]),
     },
     stats: {
       sentCount,
