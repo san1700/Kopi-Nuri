@@ -58,6 +58,10 @@ async function main() {
     { key: "level_platinum_min", value: "1500" },
     { key: "wa_inactive_days", value: "3" },
     { key: "wa_cooldown_days", value: "7" },
+    { key: "wa_enable_comeback", value: "true" },
+    { key: "wa_enable_welcome", value: "false" },
+    { key: "wa_enable_transaction", value: "false" },
+    { key: "wa_enable_redemption", value: "false" },
   ];
 
   for (const s of settings) {

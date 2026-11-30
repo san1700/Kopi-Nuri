@@ -69,6 +69,13 @@ interface DashboardData {
     SKIPPED: number;
     QUEUED: number;
   };
+  waThisMonth?: {
+    sent: number;
+    skipped: number;
+    failed: number;
+    estimatedCost: number;
+    dryRunEstimatedCost: number;
+  };
 }
 
 function LevelPill({ level }: { level: string }) {
@@ -78,7 +85,7 @@ function LevelPill({ level }: { level: string }) {
 }
 
 export function DashboardClient({ data }: { data: DashboardData }) {
-  const { kpis, chart7Days, topMembers, recentActivities, waSummary } = data;
+  const { kpis, chart7Days, topMembers, recentActivities, waSummary, waThisMonth } = data;
 
   const maxOmzet = Math.max(...chart7Days.map((d) => d.omzet), 0);
   const peakDateKey =
@@ -263,16 +270,16 @@ export function DashboardClient({ data }: { data: DashboardData }) {
           </div>
         </div>
 
-        {/* Kartu WhatsApp 7 Hari */}
+        {/* Kartu WhatsApp Bulan Ini & 7 Hari */}
         <div
           className="bg-[var(--card)] border border-[var(--line)] rounded-[20px] px-5 py-[18px] flex flex-col justify-between"
           style={{ boxShadow: "var(--sh)" }}
         >
           <div>
-            <div className="flex items-center justify-between gap-2 mb-3.5">
+            <div className="flex items-center justify-between gap-2 mb-3">
               <h2 className="text-[16px] font-bold text-[var(--ink)] flex items-center gap-2">
                 <MessageCircle size={18} className="text-[var(--brand)]" />
-                WhatsApp (7 hari)
+                WhatsApp ajakan kembali
               </h2>
               <Link
                 href="/admin/whatsapp"
@@ -282,25 +289,46 @@ export function DashboardClient({ data }: { data: DashboardData }) {
               </Link>
             </div>
 
-            <div className="space-y-2.5">
-              <div className="flex items-center justify-between px-3.5 py-3 rounded-[14px] font-semibold bg-[var(--mint)] text-[var(--brand)]">
-                <span>Terkirim</span>
-                <b className="text-[20px]">{waSummary.SENT}</b>
+            {/* Metrik Bulan Ini & Perkiraan Biaya */}
+            <div className="mb-3 p-3.5 rounded-[16px] bg-[var(--in)] border border-[var(--line)] space-y-1.5">
+              <div className="flex items-center justify-between">
+                <span className="text-[12.5px] font-semibold text-[var(--mut)]">Terkirim bulan ini</span>
+                <span className="text-[14.5px] font-extrabold text-[var(--ink)]">
+                  {waThisMonth?.sent ?? 0} pesan
+                </span>
               </div>
-              <div className="flex items-center justify-between px-3.5 py-3 rounded-[14px] font-semibold bg-[var(--warnbg)] text-[var(--warn)]">
+              <div className="flex items-center justify-between pt-1 border-t border-[var(--line)]">
+                <span className="text-[12.5px] font-semibold text-[var(--mut)]">Biaya bulan ini</span>
+                <span className="text-[14px] font-bold text-[var(--brand)]">
+                  {formatRupiah(waThisMonth?.estimatedCost ?? 0)}
+                  <span className="text-[11px] font-normal text-[var(--mut)] ml-1">(perkiraan)</span>
+                </span>
+              </div>
+              {(waThisMonth?.skipped ?? 0) > 0 && (
+                <div className="text-[11.5px] text-[var(--warn)] pt-0.5">
+                  Simulasi dry-run: {waThisMonth?.skipped} pesan (perkiraan {formatRupiah(waThisMonth?.dryRunEstimatedCost ?? 0)})
+                </div>
+              )}
+            </div>
+
+            <div className="space-y-2">
+              <div className="flex items-center justify-between px-3 py-2 rounded-[12px] font-semibold bg-[var(--mint)] text-[var(--brand)] text-[13px]">
+                <span>Terkirim (7 hari)</span>
+                <b className="text-[16px]">{waSummary.SENT}</b>
+              </div>
+              <div className="flex items-center justify-between px-3 py-2 rounded-[12px] font-semibold bg-[var(--warnbg)] text-[var(--warn)] text-[13px]">
                 <span>Dilewati (dry-run)</span>
-                <b className="text-[20px]">{waSummary.SKIPPED}</b>
+                <b className="text-[16px]">{waSummary.SKIPPED}</b>
               </div>
-              <div className="flex items-center justify-between px-3.5 py-3 rounded-[14px] font-semibold bg-[var(--badbg)] text-[var(--bad)]">
-                <span>Gagal</span>
-                <b className="text-[20px]">{waSummary.FAILED}</b>
+              <div className="flex items-center justify-between px-3 py-2 rounded-[12px] font-semibold bg-[var(--badbg)] text-[var(--bad)] text-[13px]">
+                <span>Gagal kirim</span>
+                <b className="text-[16px]">{waSummary.FAILED}</b>
               </div>
             </div>
           </div>
 
-          <p className="text-[12.5px] text-[var(--mut)] mt-3">
-            Total 7 hari:{" "}
-            {waSummary.SENT + waSummary.SKIPPED + waSummary.FAILED} pesan diproses.
+          <p className="text-[11.5px] text-[var(--mut)] mt-3">
+            Perkiraan tarif resmi Meta marketing: Rp586/pesan.
           </p>
         </div>
       </section>

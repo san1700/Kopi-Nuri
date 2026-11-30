@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
-import { getSettingNumber, SETTING_KEYS } from "@/lib/settings";
+import { getSetting, getSettingNumber, SETTING_KEYS } from "@/lib/settings";
 import { getMemberBalance } from "@/lib/points";
 import { sendTemplate } from "@/lib/whatsapp";
 
@@ -30,6 +30,17 @@ async function handleComebackCron(req: NextRequest) {
 
   if (!cronSecret || authHeader !== `Bearer ${cronSecret}`) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+
+  // Cek apakah fitur WhatsApp comeback diaktifkan di Pengaturan
+  const isComebackEnabled =
+    (await getSetting(SETTING_KEYS.WA_ENABLE_COMEBACK)) !== "false";
+  if (!isComebackEnabled) {
+    return NextResponse.json({
+      ok: true,
+      skipped: true,
+      reason: "Pesan ajakan kembali WhatsApp dinonaktifkan di Pengaturan",
+    });
   }
 
   // Hanya kirim pada jam wajar: 09:00 - 20:00 WIB
