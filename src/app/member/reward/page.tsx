@@ -47,7 +47,7 @@ export default function RewardPage() {
               Katalog Reward
             </h1>
             {data && (
-              <span className="text-[12px] font-bold text-[var(--brand)] bg-[var(--mint)] px-2.5 py-1 rounded-full">
+              <span className="text-[12px] font-bold text-[var(--brand)] bg-[var(--mint)] px-2.5 py-1 rounded-full tabular-nums">
                 Saldo: {data.balance.toLocaleString("id-ID")} poin
               </span>
             )}
@@ -91,7 +91,7 @@ export default function RewardPage() {
                   className="bg-[var(--card)] border border-[var(--line)] rounded-[20px] p-3.5 shadow-xs flex flex-col justify-between"
                 >
                   <div>
-                    <div className="w-10 h-10 rounded-[12px] bg-[var(--mint)] text-[var(--brand)] flex items-center justify-center mb-2.5">
+                    <div className="w-10 h-10 rounded-[12px] bg-[var(--in)] border border-[var(--line)] text-[var(--brand)] flex items-center justify-center mb-2.5">
                       <Gift className="w-5 h-5 stroke-[2.2]" />
                     </div>
 
@@ -107,7 +107,7 @@ export default function RewardPage() {
                   </div>
 
                   <div className="mt-3 pt-2.5 border-t border-[var(--line)]">
-                    <p className="text-[14px] font-black text-[var(--brand)]">
+                    <p className="text-[14px] font-black text-[var(--brand)] tabular-nums">
                       {reward.pointCost.toLocaleString("id-ID")}{" "}
                       <span className="text-[11px] font-semibold text-[var(--mut)]">
                         poin

@@ -35,23 +35,25 @@ export default function MemberLoginPage() {
   }
 
   return (
-    <div className="flex flex-col min-h-screen px-5 py-8 justify-center">
+    <div
+      data-portal-login="true"
+      className="flex flex-col min-h-screen px-5 py-8 justify-center"
+    >
       {/* Logo Header */}
-      <div className="flex flex-col items-center mb-8">
-        <div className="w-16 h-16 rounded-[16px] bg-white p-2 border border-[var(--line)] shadow-md flex items-center justify-center">
+      <div className="flex flex-col items-center mb-7">
+        <div className="w-24 h-24 rounded-[20px] bg-white p-1 border border-[var(--line)] shadow-md flex items-center justify-center overflow-hidden">
           <Image
             src="/logo.png"
             alt="Logo Kopi Nuri"
-            width={48}
-            height={48}
-            className="object-contain"
+            width={88}
+            height={88}
+            className="w-full h-full object-contain scale-105"
             priority
           />
         </div>
-        <h1 className="text-[20px] font-extrabold text-[var(--ink)] mt-3 tracking-tight">
-          Kopi Nuri
-        </h1>
-        <p className="text-[12.5px] text-[var(--mut)]">Sistem Poin Member</p>
+        <p className="text-[13px] font-semibold text-[var(--mut)] mt-3">
+          Sistem Poin Member
+        </p>
       </div>
 
       {/* Kartu Form Login */}

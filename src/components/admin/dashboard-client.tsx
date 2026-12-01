@@ -130,15 +130,24 @@ export function DashboardClient({ data }: { data: DashboardData }) {
           icon={<ShoppingBag size={18} />}
           sub={
             <div className="flex flex-wrap gap-1.5 mt-1">
-              <span className="text-[12px] font-semibold px-2.5 py-0.5 rounded-full bg-[var(--mint)] text-[var(--brand)]">
-                Pagi {kpis.shiftSummary.PAGI.count}
-              </span>
-              <span className="text-[12px] font-semibold px-2.5 py-0.5 rounded-full bg-[var(--mint)] text-[var(--brand)]">
-                Siang {kpis.shiftSummary.SIANG.count}
-              </span>
-              <span className="text-[12px] font-semibold px-2.5 py-0.5 rounded-full bg-[var(--mint)] text-[var(--brand)]">
-                Malam {kpis.shiftSummary.MALAM.count}
-              </span>
+              {(
+                [
+                  { label: "Pagi", count: kpis.shiftSummary.PAGI.count },
+                  { label: "Siang", count: kpis.shiftSummary.SIANG.count },
+                  { label: "Malam", count: kpis.shiftSummary.MALAM.count },
+                ] as const
+              ).map((s) => (
+                <span
+                  key={s.label}
+                  className={`text-[12px] font-semibold px-2.5 py-0.5 rounded-full tabular-nums ${
+                    s.count > 0
+                      ? "bg-[var(--mint)] text-[var(--brand)]"
+                      : "bg-[var(--in)] border border-[var(--line)] text-[var(--mut)]"
+                  }`}
+                >
+                  {s.label} {s.count}
+                </span>
+              ))}
             </div>
           }
         />
@@ -219,11 +228,12 @@ export function DashboardClient({ data }: { data: DashboardData }) {
                   itemStyle={{ color: "#DDF3E4" }}
                   contentStyle={{
                     backgroundColor: "var(--side)",
-                    border: "none",
+                    border: "1px solid var(--line)",
                     borderRadius: "10px",
                     fontSize: "12px",
                     color: "#FFFFFF",
                     padding: "6px 10px",
+                    boxShadow: "var(--sh)",
                   }}
                 />
                 <Area
@@ -312,17 +322,32 @@ export function DashboardClient({ data }: { data: DashboardData }) {
             </div>
 
             <div className="space-y-2">
-              <div className="flex items-center justify-between px-3 py-2 rounded-[12px] font-semibold bg-[var(--mint)] text-[var(--brand)] text-[13px]">
-                <span>Terkirim (7 hari)</span>
-                <b className="text-[16px]">{waSummary.SENT}</b>
+              <div className="flex items-center justify-between px-3.5 py-2.5 rounded-[12px] bg-[var(--in)] border border-[var(--line)] text-[13px]">
+                <span className="inline-flex items-center gap-2 font-medium text-[var(--ink)]">
+                  <span className="w-2 h-2 rounded-full bg-[var(--brand)] shrink-0" />
+                  Terkirim (7 hari)
+                </span>
+                <b className="text-[16px] tabular-nums text-[var(--brand)]">
+                  {waSummary.SENT}
+                </b>
               </div>
-              <div className="flex items-center justify-between px-3 py-2 rounded-[12px] font-semibold bg-[var(--warnbg)] text-[var(--warn)] text-[13px]">
-                <span>Dilewati (dry-run)</span>
-                <b className="text-[16px]">{waSummary.SKIPPED}</b>
+              <div className="flex items-center justify-between px-3.5 py-2.5 rounded-[12px] bg-[var(--in)] border border-[var(--line)] text-[13px]">
+                <span className="inline-flex items-center gap-2 font-medium text-[var(--ink)]">
+                  <span className="w-2 h-2 rounded-full bg-[var(--warn)] shrink-0" />
+                  Dilewati (dry-run)
+                </span>
+                <b className="text-[16px] tabular-nums text-[var(--warn)]">
+                  {waSummary.SKIPPED}
+                </b>
               </div>
-              <div className="flex items-center justify-between px-3 py-2 rounded-[12px] font-semibold bg-[var(--badbg)] text-[var(--bad)] text-[13px]">
-                <span>Gagal kirim</span>
-                <b className="text-[16px]">{waSummary.FAILED}</b>
+              <div className="flex items-center justify-between px-3.5 py-2.5 rounded-[12px] bg-[var(--in)] border border-[var(--line)] text-[13px]">
+                <span className="inline-flex items-center gap-2 font-medium text-[var(--ink)]">
+                  <span className="w-2 h-2 rounded-full bg-[var(--bad)] shrink-0" />
+                  Gagal kirim
+                </span>
+                <b className="text-[16px] tabular-nums text-[var(--bad)]">
+                  {waSummary.FAILED}
+                </b>
               </div>
             </div>
           </div>

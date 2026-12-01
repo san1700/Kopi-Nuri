@@ -87,24 +87,24 @@ function LevelBadge({ level }: { level: string }) {
 function ActivityIcon({ type }: { type: LedgerType }) {
   if (type === "EARN")
     return (
-      <div className="w-8 h-8 rounded-[10px] bg-[var(--mint)] text-[var(--brand)] flex items-center justify-center flex-shrink-0">
+      <div className="w-8 h-8 rounded-[10px] bg-[var(--in)] border border-[var(--line)] text-[var(--brand)] flex items-center justify-center flex-shrink-0">
         <ArrowDownLeft className="w-4 h-4 stroke-[2.5]" />
       </div>
     );
   if (type === "REDEEM")
     return (
-      <div className="w-8 h-8 rounded-[10px] bg-[var(--badbg)] text-[var(--bad)] flex items-center justify-center flex-shrink-0">
+      <div className="w-8 h-8 rounded-[10px] bg-[var(--badbg)] border border-[var(--bad)]/15 text-[var(--bad)] flex items-center justify-center flex-shrink-0">
         <ArrowUpRight className="w-4 h-4 stroke-[2.5]" />
       </div>
     );
   if (type === "BONUS")
     return (
-      <div className="w-8 h-8 rounded-[10px] bg-[var(--mint)] text-[var(--brand)] flex items-center justify-center flex-shrink-0">
+      <div className="w-8 h-8 rounded-[10px] bg-[var(--in)] border border-[var(--line)] text-[var(--brand)] flex items-center justify-center flex-shrink-0">
         <Sparkles className="w-4 h-4 stroke-[2.5]" />
       </div>
     );
   return (
-    <div className="w-8 h-8 rounded-[10px] bg-[var(--warnbg)] text-[var(--warn)] flex items-center justify-center flex-shrink-0">
+    <div className="w-8 h-8 rounded-[10px] bg-[var(--warnbg)] border border-[var(--warn)]/20 text-[var(--warn)] flex items-center justify-center flex-shrink-0">
       <AlertCircle className="w-4 h-4 stroke-[2.5]" />
     </div>
   );
@@ -268,30 +268,27 @@ export default function BerandaPage() {
         }}
       >
         {/* Top Header Mobile */}
-        <header className="px-4 pt-3 pb-2 flex items-center justify-between">
-          <div className="flex items-center gap-2.5">
-            <div className="w-10 h-10 rounded-[12px] bg-white p-1 border border-[var(--line)] shadow-xs flex items-center justify-center flex-shrink-0">
+        <header className="px-4 pt-3.5 pb-2 flex items-center justify-between gap-3">
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="w-14 h-14 rounded-[14px] bg-white p-0.5 border border-[var(--line)] shadow-xs flex items-center justify-center flex-shrink-0 overflow-hidden">
               <Image
                 src="/logo.png"
                 alt="Logo Kopi Nuri"
-                width={32}
-                height={32}
-                className="object-contain"
+                width={54}
+                height={54}
+                className="w-full h-full object-contain scale-105"
                 priority
               />
             </div>
-            <div className="leading-tight">
-              <b className="text-[15px] font-extrabold text-[var(--ink)] block tracking-tight">
-                Kopi Nuri
-              </b>
-              <span className="text-[11px] text-[var(--mut)]">
+            <div className="leading-tight min-w-0">
+              <span className="text-[12px] font-semibold text-[var(--mut)] block">
                 Sistem Poin Member
               </span>
             </div>
           </div>
-          <div className="text-right">
+          <div className="text-right shrink-0">
             <span className="text-[11px] text-[var(--mut)] block">Selamat datang</span>
-            <span className="text-[13px] font-extrabold text-[var(--ink)]">
+            <span className="text-[13.5px] font-extrabold text-[var(--ink)]">
               Halo, {firstName} 👋
             </span>
           </div>
@@ -300,7 +297,7 @@ export default function BerandaPage() {
         {/* Digital Loyalty Card */}
         <section
           aria-label="Kartu Member Digital"
-          className="mx-4 mt-2.5 rounded-[22px] overflow-hidden bg-gradient-to-br from-[#10331F] via-[#143B25] to-[#1E6B35] text-white p-5 shadow-[0_12px_28px_-6px_rgba(16,51,31,0.32)] border border-white/15 relative"
+          className="mx-4 mt-2.5 rounded-[22px] overflow-hidden bg-gradient-to-br from-[#10331F] via-[#133C24] to-[#195430] text-white p-5 shadow-[0_12px_28px_-8px_rgba(16,51,31,0.30)] border border-[#1E6B35]/35 relative"
         >
           {/* Subtle Background Ornament */}
           <div
@@ -359,7 +356,7 @@ export default function BerandaPage() {
                   Saldo Poin
                 </p>
                 <div className="flex items-baseline gap-1">
-                  <span className="text-[32px] sm:text-[36px] font-black text-white leading-none tracking-tight">
+                  <span className="text-[32px] sm:text-[36px] font-black text-white leading-none tracking-tight tabular-nums">
                     {animatedBalance.toLocaleString("id-ID")}
                   </span>
                   <span className="text-[12px] font-bold text-white/80">poin</span>
@@ -425,9 +422,9 @@ export default function BerandaPage() {
               Belum ada riwayat transaksi poin
             </div>
           ) : (
-            <div className="space-y-3">
+            <div className="divide-y divide-[var(--line)]">
               {recentLedger.map((item) => (
-                <div key={item.id} className="flex items-center gap-3">
+                <div key={item.id} className="flex items-center gap-3 py-2.5 first:pt-0 last:pb-0">
                   <ActivityIcon type={item.type} />
                   <div className="flex-1 min-w-0">
                     <p className="text-[12.5px] font-semibold text-[var(--ink)] truncate">
@@ -438,7 +435,7 @@ export default function BerandaPage() {
                     </p>
                   </div>
                   <span
-                    className={`text-[13px] font-extrabold flex-shrink-0 ${
+                    className={`text-[13px] font-extrabold tabular-nums flex-shrink-0 ${
                       item.points >= 0
                         ? "text-[var(--brand)]"
                         : "text-[var(--bad)]"

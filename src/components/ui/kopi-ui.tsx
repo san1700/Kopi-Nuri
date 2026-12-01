@@ -46,13 +46,13 @@ export function StatCard({
       <div className="flex items-center justify-between gap-2 text-[var(--mut)] font-medium text-[14px]">
         <span>{label}</span>
         {icon && (
-          <span className="w-9 h-9 rounded-[11px] bg-[var(--mint)] text-[var(--brand)] grid place-items-center shrink-0">
+          <span className="w-9 h-9 rounded-[11px] bg-[var(--in)] border border-[var(--line)] text-[var(--brand)] grid place-items-center shrink-0">
             {icon}
           </span>
         )}
       </div>
       <div
-        className={`text-[28px] font-extrabold tracking-[-0.6px] mt-2.5 mb-1 text-[var(--ink)] ${valueClassName}`}
+        className={`text-[28px] font-extrabold tracking-[-0.6px] tabular-nums mt-2.5 mb-1 text-[var(--ink)] ${valueClassName}`}
       >
         {value}
       </div>

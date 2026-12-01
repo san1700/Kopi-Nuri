@@ -131,27 +131,25 @@ export function AppShell({
       {/* Sidebar */}
       <aside
         className={`fixed inset-y-0 left-0 w-[270px] md:w-[260px] md:sticky md:top-0 md:h-screen z-40
-          bg-[var(--side)] text-[#CFE3D5] px-3.5 py-5 flex flex-col gap-1 overflow-y-auto overflow-x-hidden
+          bg-[var(--side)] text-[#CFE3D5] border-r border-white/[0.08] px-3.5 py-5 flex flex-col gap-1 overflow-y-auto overflow-x-hidden
           transition-transform duration-200 md:translate-x-0 ${
             sidebarOpen ? "translate-x-0" : "-translate-x-full"
           }`}
       >
         {/* Brand */}
-        <div className="flex items-center gap-2.5 px-2 pt-1 pb-3.5">
-          <div className="w-11 h-11 rounded-[12px] bg-white p-0.5 shrink-0 flex items-center justify-center overflow-hidden">
+        <div className="flex items-center gap-3 px-2 pt-1 pb-4">
+          <div className="w-14 h-14 rounded-[14px] bg-white p-0.5 shrink-0 flex items-center justify-center overflow-hidden shadow-xs">
             <Image
               src="/logo.png"
               alt="Logo Kopi Nuri"
-              width={40}
-              height={40}
-              className="object-contain"
+              width={54}
+              height={54}
+              className="w-full h-full object-contain scale-105"
+              priority
             />
           </div>
           <div className="min-w-0 flex-1">
-            <b className="block text-white text-[16px] font-bold leading-tight">
-              Kopi Nuri
-            </b>
-            <small className="text-[#8FB09A] text-[12px]">
+            <small className="block text-[#CFE3D5] text-[13px] font-semibold leading-snug">
               Sistem Poin Member
             </small>
           </div>
@@ -169,7 +167,7 @@ export function AppShell({
         <nav className="flex-1 space-y-0.5">
           {navGroups.map((group) => (
             <div key={group.group}>
-              <div className="text-[12px] font-semibold text-[#7FA38B] px-3 pt-3 pb-1">
+              <div className="text-[12px] font-semibold text-[#8FB09A] px-3 pt-3 pb-1">
                 {group.group}
               </div>
               {group.items.map((item) => {
@@ -186,8 +184,8 @@ export function AppShell({
                     onClick={() => setSidebarOpen(false)}
                     className={`relative flex items-center gap-3 px-3 py-2.5 rounded-[12px] font-medium transition-colors ${
                       active
-                        ? "bg-[var(--side2)] text-white"
-                        : "text-[#CFE3D5] hover:bg-white/[0.06]"
+                        ? "bg-[var(--side2)] text-white border border-white/10"
+                        : "text-[#CFE3D5] hover:bg-white/[0.06] border border-transparent"
                     }`}
                   >
                     <span className="shrink-0">{item.icon}</span>
@@ -195,7 +193,7 @@ export function AppShell({
                     {active && (
                       <span
                         aria-hidden="true"
-                        className="absolute right-[-14px] top-[9px] bottom-[9px] w-1 rounded-l-[4px] bg-[var(--coral)]"
+                        className="ml-auto w-2 h-2 rounded-full bg-[var(--coral)] shrink-0"
                       />
                     )}
                   </Link>

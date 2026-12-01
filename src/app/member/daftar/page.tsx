@@ -191,13 +191,13 @@ export default function DaftarPage() {
     return (
       <div className="flex flex-col min-h-screen px-5 py-8 justify-center">
         <div className="flex flex-col items-center mb-6">
-          <div className="w-14 h-14 rounded-[14px] bg-white p-2 border border-[var(--line)] shadow-sm flex items-center justify-center">
+          <div className="w-20 h-20 rounded-[18px] bg-white p-1 border border-[var(--line)] shadow-sm flex items-center justify-center overflow-hidden">
             <Image
               src="/logo.png"
-              alt="Kopi Nuri"
-              width={40}
-              height={40}
-              className="object-contain"
+              alt="Logo Kopi Nuri"
+              width={74}
+              height={74}
+              className="w-full h-full object-contain scale-105"
             />
           </div>
         </div>
@@ -281,16 +281,16 @@ export default function DaftarPage() {
   return (
     <div className="flex flex-col min-h-screen px-5 py-8 justify-center">
       <div className="flex flex-col items-center mb-6">
-        <div className="w-14 h-14 rounded-[14px] bg-white p-2 border border-[var(--line)] shadow-sm flex items-center justify-center">
+        <div className="w-20 h-20 rounded-[18px] bg-white p-1 border border-[var(--line)] shadow-sm flex items-center justify-center overflow-hidden">
           <Image
             src="/logo.png"
-            alt="Kopi Nuri"
-            width={40}
-            height={40}
-            className="object-contain"
+            alt="Logo Kopi Nuri"
+            width={74}
+            height={74}
+            className="w-full h-full object-contain scale-105"
           />
         </div>
-        <h1 className="text-[19px] font-extrabold text-[var(--ink)] mt-2.5 tracking-tight">
+        <h1 className="text-[19px] font-extrabold text-[var(--ink)] mt-3 tracking-tight">
           Daftar Member Baru
         </h1>
         <p className="text-[12px] text-[var(--mut)]">
