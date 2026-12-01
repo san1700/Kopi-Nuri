@@ -156,7 +156,7 @@ export default function ProfilPage() {
           {/* Info Akun Section */}
           <section className="bg-[var(--card)] border border-[var(--line)] rounded-[20px] p-4.5 shadow-xs">
             <div className="flex items-center gap-2 mb-3.5">
-              <div className="w-8 h-8 rounded-[10px] bg-[var(--mint)] text-[var(--brand)] flex items-center justify-center">
+              <div className="w-8 h-8 rounded-[10px] bg-[var(--in)] border border-[var(--line)] text-[var(--brand)] flex items-center justify-center">
                 <User className="w-4 h-4 stroke-[2.2]" />
               </div>
               <h2 className="text-[13.5px] font-extrabold text-[var(--ink)]">
@@ -217,7 +217,7 @@ export default function ProfilPage() {
           {/* WhatsApp Notification Toggle */}
           <section className="bg-[var(--card)] border border-[var(--line)] rounded-[20px] p-4.5 shadow-xs">
             <div className="flex items-center gap-2 mb-3">
-              <div className="w-8 h-8 rounded-[10px] bg-[var(--mint)] text-[var(--brand)] flex items-center justify-center">
+              <div className="w-8 h-8 rounded-[10px] bg-[var(--in)] border border-[var(--line)] text-[var(--brand)] flex items-center justify-center">
                 <MessageCircle className="w-4 h-4 stroke-[2.2]" />
               </div>
               <h2 className="text-[13.5px] font-extrabold text-[var(--ink)]">
@@ -259,7 +259,7 @@ export default function ProfilPage() {
           {/* Ganti PIN Section */}
           <section className="bg-[var(--card)] border border-[var(--line)] rounded-[20px] p-4.5 shadow-xs">
             <div className="flex items-center gap-2 mb-3.5">
-              <div className="w-8 h-8 rounded-[10px] bg-[var(--mint)] text-[var(--brand)] flex items-center justify-center">
+              <div className="w-8 h-8 rounded-[10px] bg-[var(--in)] border border-[var(--line)] text-[var(--brand)] flex items-center justify-center">
                 <Lock className="w-4 h-4 stroke-[2.2]" />
               </div>
               <h2 className="text-[13.5px] font-extrabold text-[var(--ink)]">

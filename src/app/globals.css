@@ -8,25 +8,25 @@
  * Kopi Nuri — Sistem Poin Member Design Tokens (Light & Dark)
  */
 :root {
-  --bg: #EEF3EE;
+  --bg: #F3F5F1;
   --card: #FFFFFF;
-  --in: #EEF3EE;
+  --in: #EFF3EE;
   --ink: #12261A;
-  --mut: #6B7D70;
-  --line: #E1EAE2;
+  --mut: #5E7064;
+  --line: #DCE4DC;
   --side: #10331F;
   --side2: #174A2E;
   --brand: #1E6B35;
   --btn: #1E6B35;
   --chart: #2E9150;
-  --mint: #DDF3E4;
-  --olive: #A8A93A;
-  --coral: #F2506A;
+  --mint: #E2F2E7;
+  --olive: #9FA631;
+  --coral: #F2495A;
   --warn: #7B7C1A;
-  --warnbg: rgba(168, 169, 58, 0.16);
+  --warnbg: rgba(159, 166, 49, 0.14);
   --bad: #D63A55;
-  --badbg: rgba(242, 80, 106, 0.12);
-  --sh: 0 1px 2px rgba(16, 51, 31, 0.06), 0 8px 24px -12px rgba(16, 51, 31, 0.18);
+  --badbg: rgba(242, 73, 90, 0.11);
+  --sh: 0 1px 2px rgba(16, 51, 31, 0.05), 0 8px 24px -12px rgba(16, 51, 31, 0.14);
   color-scheme: light;
 
   /* shadcn compatibility mapping */
@@ -51,26 +51,81 @@
 }
 
 .dark {
+  --bg: #0E110F;
+  --card: #151A17;
+  --in: #111513;
+  --side: #0C2115;
+  --side2: #173F28;
+  --ink: #EDF2EE;
+  --mut: #94A399;
+  --line: #252D28;
+  --mint: rgba(86, 194, 121, 0.11);
+  --brand: #56C279;
+  --btn: #22743B;
+  --chart: #4AB86E;
+  --olive: #ACB53D;
+  --coral: #F2506A;
+  --warn: #D4D268;
+  --warnbg: rgba(212, 210, 104, 0.11);
+  --bad: #FF8599;
+  --badbg: rgba(255, 133, 153, 0.10);
+  --sh: 0 1px 2px rgba(0, 0, 0, 0.35), 0 10px 26px -14px rgba(0, 0, 0, 0.65);
+  color-scheme: dark;
+}
+
+/* Portal Member (/member/* selain /member/login) selalu memakai UI Light Mode yang bersih */
+:root:has(.member-shell):not(:has([data-portal-login="true"])),
+:root.dark:has(.member-shell):not(:has([data-portal-login="true"])) {
+  --bg: #F3F5F1;
+  --card: #FFFFFF;
+  --in: #EFF3EE;
+  --ink: #12261A;
+  --mut: #5E7064;
+  --line: #DCE4DC;
+  --side: #10331F;
+  --side2: #174A2E;
+  --brand: #1E6B35;
+  --btn: #1E6B35;
+  --chart: #2E9150;
+  --mint: #E2F2E7;
+  --olive: #9FA631;
+  --coral: #F2495A;
+  --warn: #7B7C1A;
+  --warnbg: rgba(159, 166, 49, 0.14);
+  --bad: #D63A55;
+  --badbg: rgba(242, 73, 90, 0.11);
+  --sh: 0 1px 2px rgba(16, 51, 31, 0.05), 0 8px 24px -12px rgba(16, 51, 31, 0.14);
+  color-scheme: light;
+}
+
+/* Pertahankan palet awal khusus halaman portal login (/member/login) */
+:root:has([data-portal-login="true"]) {
+  --bg: #EEF3EE;
+  --card: #FFFFFF;
+  --in: #EEF3EE;
+  --ink: #12261A;
+  --mut: #6B7D70;
+  --line: #E1EAE2;
+  --brand: #1E6B35;
+  --btn: #1E6B35;
+  --mint: #DDF3E4;
+  --bad: #D63A55;
+  --badbg: rgba(242, 80, 106, 0.12);
+}
+
+:root.dark:has([data-portal-login="true"]) {
   --bg: #0D1C15;
   --card: #13261C;
   --in: #0F2018;
-  --side: #08130D;
-  --side2: #143523;
   --ink: #E6F1E9;
   --mut: #8CA396;
   --line: #23402F;
   --mint: rgba(95, 208, 131, 0.14);
   --brand: #5FD083;
   --btn: #1E6B35;
-  --chart: #5FD083;
-  --olive: #A8A93A;
-  --coral: #F2506A;
-  --warn: #D9DA73;
-  --warnbg: rgba(217, 218, 115, 0.12);
   --bad: #FF8FA3;
   --badbg: rgba(255, 143, 163, 0.10);
   --sh: none;
-  color-scheme: dark;
 }
 
 @theme inline {
@@ -108,6 +163,11 @@
     font-size: 14px;
     line-height: 1.5;
     background: var(--bg);
+    color: var(--ink);
+    -webkit-font-smoothing: antialiased;
+  }
+  ::selection {
+    background: var(--mint);
     color: var(--ink);
   }
   :focus-visible {

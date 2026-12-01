@@ -25,24 +25,24 @@ const TYPE_LABEL: Record<LedgerType, string> = {
 function ActivityIcon({ type }: { type: LedgerType }) {
   if (type === "EARN")
     return (
-      <div className="w-9 h-9 rounded-[12px] bg-[var(--mint)] text-[var(--brand)] flex items-center justify-center flex-shrink-0">
+      <div className="w-9 h-9 rounded-[12px] bg-[var(--in)] border border-[var(--line)] text-[var(--brand)] flex items-center justify-center flex-shrink-0">
         <ArrowDownLeft className="w-4 h-4 stroke-[2.5]" />
       </div>
     );
   if (type === "REDEEM")
     return (
-      <div className="w-9 h-9 rounded-[12px] bg-[var(--badbg)] text-[var(--bad)] flex items-center justify-center flex-shrink-0">
+      <div className="w-9 h-9 rounded-[12px] bg-[var(--badbg)] border border-[var(--bad)]/15 text-[var(--bad)] flex items-center justify-center flex-shrink-0">
         <ArrowUpRight className="w-4 h-4 stroke-[2.5]" />
       </div>
     );
   if (type === "BONUS")
     return (
-      <div className="w-9 h-9 rounded-[12px] bg-[var(--mint)] text-[var(--brand)] flex items-center justify-center flex-shrink-0">
+      <div className="w-9 h-9 rounded-[12px] bg-[var(--in)] border border-[var(--line)] text-[var(--brand)] flex items-center justify-center flex-shrink-0">
         <Sparkles className="w-4 h-4 stroke-[2.5]" />
       </div>
     );
   return (
-    <div className="w-9 h-9 rounded-[12px] bg-[var(--warnbg)] text-[var(--warn)] flex items-center justify-center flex-shrink-0">
+    <div className="w-9 h-9 rounded-[12px] bg-[var(--warnbg)] border border-[var(--warn)]/20 text-[var(--warn)] flex items-center justify-center flex-shrink-0">
       <AlertCircle className="w-4 h-4 stroke-[2.5]" />
     </div>
   );
@@ -154,7 +154,7 @@ export default function RiwayatPage() {
                   onClick={() => handleFilterChange(f.value)}
                   className={`flex-shrink-0 px-3.5 py-1.5 rounded-full text-[12px] font-bold transition-all cursor-pointer ${
                     active
-                      ? "bg-[var(--brand)] text-white shadow-xs"
+                      ? "bg-[var(--btn)] text-white shadow-xs"
                       : "bg-[var(--card)] text-[var(--mut)] border border-[var(--line)] hover:text-[var(--ink)]"
                   }`}
                 >
@@ -197,7 +197,7 @@ export default function RiwayatPage() {
                   </p>
                 </div>
                 <span
-                  className={`text-[13.5px] font-black flex-shrink-0 ${
+                  className={`text-[13.5px] font-black tabular-nums flex-shrink-0 ${
                     item.points >= 0 ? "text-[var(--brand)]" : "text-[var(--bad)]"
                   }`}
                 >

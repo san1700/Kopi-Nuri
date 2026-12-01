@@ -43,18 +43,19 @@ export default function LoginPage() {
       <div className="w-full max-w-[380px]">
         {/* Logo di atas kartu */}
         <div className="flex flex-col items-center mb-6">
-          <div className="w-16 h-16 rounded-[16px] bg-white p-1.5 shadow-md flex items-center justify-center">
+          <div className="w-24 h-24 rounded-[20px] bg-white p-1 shadow-md flex items-center justify-center overflow-hidden">
             <Image
               src="/logo.png"
               alt="Logo Kopi Nuri"
-              width={56}
-              height={56}
+              width={88}
+              height={88}
               priority
-              className="object-contain"
+              className="w-full h-full object-contain scale-105"
             />
           </div>
-          <b className="text-white text-[18px] font-extrabold mt-3">Kopi Nuri</b>
-          <span className="text-[#8FB09A] text-[13px]">Sistem Poin Member</span>
+          <span className="text-[#CFE3D5] text-[13.5px] font-semibold mt-3">
+            Sistem Poin Member
+          </span>
         </div>
 
         {/* Kartu putih di tengah */}

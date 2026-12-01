@@ -10,19 +10,22 @@ export default function KasirError({
   reset: () => void;
 }) {
   return (
-    <div className="bg-white dark:bg-kopi-dark-card rounded-2xl border border-red-200 dark:border-red-900/50 p-8 max-w-lg mx-auto mt-10 text-center space-y-4">
-      <div className="w-12 h-12 rounded-full bg-red-50 dark:bg-red-950/40 flex items-center justify-center mx-auto">
-        <AlertTriangle className="w-6 h-6 text-red-500" />
+    <div
+      className="bg-[var(--card)] rounded-[20px] border border-[var(--line)] p-8 max-w-lg mx-auto mt-10 text-center space-y-4"
+      style={{ boxShadow: "var(--sh)" }}
+    >
+      <div className="w-12 h-12 rounded-full bg-[var(--badbg)] flex items-center justify-center mx-auto">
+        <AlertTriangle className="w-6 h-6 text-[var(--bad)]" />
       </div>
-      <h2 className="text-lg font-bold text-gray-900 dark:text-gray-100">
+      <h2 className="text-lg font-bold text-[var(--ink)]">
         Terjadi Kesalahan di Halaman Kasir
       </h2>
-      <p className="text-sm text-gray-500 dark:text-gray-400">
+      <p className="text-sm text-[var(--mut)] break-words">
         {error.message || "Gagal memuat data kasir. Silakan coba lagi."}
       </p>
       <button
         onClick={() => reset()}
-        className="inline-flex items-center gap-2 bg-kopi-green hover:bg-kopi-green/90 text-white px-5 py-2.5 rounded-lg text-sm font-semibold"
+        className="inline-flex items-center gap-2 bg-[var(--btn)] hover:opacity-95 text-white px-5 py-2.5 rounded-[12px] text-sm font-semibold cursor-pointer"
       >
         <RotateCcw className="w-4 h-4" />
         Muat Ulang

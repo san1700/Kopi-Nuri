@@ -94,7 +94,7 @@ export default function VoucherPage() {
                   onClick={() => setFilter(f.value)}
                   className={`px-3.5 py-1.5 rounded-full text-[12px] font-bold transition-all cursor-pointer ${
                     active
-                      ? "bg-[var(--brand)] text-white shadow-xs"
+                      ? "bg-[var(--btn)] text-white shadow-xs"
                       : "bg-[var(--card)] text-[var(--mut)] border border-[var(--line)] hover:text-[var(--ink)]"
                   }`}
                 >
