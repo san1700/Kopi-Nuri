@@ -19,9 +19,11 @@ interface VoucherDetailData {
   id: string;
   voucherCode: string;
   pointsSpent: number;
-  status: "UNUSED" | "USED";
+  status: "UNUSED" | "USED" | "CANCELLED";
   createdAt: Date | string;
   usedAt: Date | string | null;
+  cancelledAt: Date | string | null;
+  cancelReason: string | null;
   qrDataUrl: string;
   member: {
     id: string;
@@ -34,8 +36,21 @@ interface VoucherDetailData {
     name: string;
     description: string | null;
     pointsCost: number;
+    kind: string;
   };
+  items?: Array<{
+    slot: string;
+    reward: {
+      id: string;
+      name: string;
+      category: string | null;
+    };
+  }>;
   usedBy: {
+    id: string;
+    name: string;
+  } | null;
+  cancelledBy?: {
     id: string;
     name: string;
   } | null;
@@ -182,9 +197,13 @@ export default function KasirValidasiVoucherPage() {
                   <StatusPill variant="success">
                     <CheckCircle2 size={13} /> Belum dipakai
                   </StatusPill>
-                ) : (
+                ) : voucher.status === "CANCELLED" ? (
                   <StatusPill variant="danger">
-                    <XCircle size={13} /> Sudah dipakai
+                    <XCircle size={13} /> Dibatalkan
+                  </StatusPill>
+                ) : (
+                  <StatusPill variant="neutral">
+                    <CheckCircle2 size={13} /> Sudah dipakai
                   </StatusPill>
                 )}
               </div>
@@ -193,12 +212,32 @@ export default function KasirValidasiVoucherPage() {
                 {voucher.reward.name} ({voucher.pointsSpent} poin)
               </div>
 
+              {voucher.items && voucher.items.length > 0 && (
+                <div className="bg-[var(--in)] border border-[var(--line)] rounded-[12px] p-3 text-[13px] space-y-1">
+                  <div className="font-bold text-[var(--ink)]">Item pilihan paket:</div>
+                  <ul className="space-y-0.5 text-[var(--mut)]">
+                    {voucher.items.map((it, idx) => (
+                      <li key={idx}>
+                        • {it.slot === "DRINK" ? "Minuman" : it.slot === "SNACK" ? "Snack" : it.slot === "FOOD" ? "Makanan" : it.slot}:{" "}
+                        <b className="text-[var(--ink)]">{it.reward.name}</b>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+
               <div className="text-[13px] text-[var(--mut)] space-y-0.5">
                 <p>
                   Member: <b className="text-[var(--ink)]">{voucher.member.name}</b> ({voucher.member.code})
                 </p>
                 <p>Diterbitkan: {formatTanggalWaktu(voucher.createdAt)}</p>
                 {voucher.usedAt && <p>Dipakai pada: {formatTanggalWaktu(voucher.usedAt)}</p>}
+                {voucher.cancelledAt && (
+                  <p className="text-[var(--bad)] font-semibold">
+                    Dibatalkan pada {formatTanggalWaktu(voucher.cancelledAt)}
+                    {voucher.cancelReason ? ` — Alasan: ${voucher.cancelReason}` : ""}
+                  </p>
+                )}
               </div>
 
               {voucher.status === "UNUSED" && (

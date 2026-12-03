@@ -41,6 +41,7 @@ interface SettingsState {
   earn_points_per_unit: string;
   signup_bonus: string;
   redeem_min_points: string;
+  redeem_daily_limit: string;
   level_silver_min: string;
   level_gold_min: string;
   level_platinum_min: string;
@@ -199,6 +200,16 @@ export function PengaturanClient({
                 min={1}
                 value={settings.redeem_min_points}
                 onChange={(e) => updateField("redeem_min_points", e.target.value)}
+                className="border border-[var(--line)] bg-[var(--in)] text-[var(--ink)] rounded-[12px] px-3.5 py-2.5 text-[14px]"
+              />
+            </FormField>
+            <FormField label="Batas tukar harian" hint="redeem_daily_limit (per member/hari)">
+              <input
+                type="number"
+                min={1}
+                step={1}
+                value={settings.redeem_daily_limit}
+                onChange={(e) => updateField("redeem_daily_limit", e.target.value)}
                 className="border border-[var(--line)] bg-[var(--in)] text-[var(--ink)] rounded-[12px] px-3.5 py-2.5 text-[14px]"
               />
             </FormField>

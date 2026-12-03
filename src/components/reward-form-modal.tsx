@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { X, Gift, Save, Loader2 } from "lucide-react";
 import { toast } from "sonner";
+import { RewardCategory, RewardKind } from "@prisma/client";
 import { createReward, updateReward, RewardFormData } from "@/app/actions/reward";
 
 interface RewardFormModalProps {
@@ -12,6 +13,10 @@ interface RewardFormModalProps {
     description?: string | null;
     pointsCost: number;
     stock?: number | null;
+    category?: RewardCategory | null;
+    kind?: RewardKind;
+    isBundleOption?: boolean;
+    isRedeemableAlone?: boolean;
     isActive: boolean;
   } | null;
   onClose: () => void;
@@ -29,13 +34,44 @@ export function RewardFormModal({
   const [pointsCostStr, setPointsCostStr] = useState(
     initialData?.pointsCost ? String(initialData.pointsCost) : "100"
   );
-  const [hasStockLimit, setHasStockLimit] = useState(initialData?.stock !== null && initialData?.stock !== undefined);
+  const [kind, setKind] = useState<RewardKind>(initialData?.kind ?? "SINGLE");
+  const [category, setCategory] = useState<RewardCategory | "">(
+    initialData?.category ?? "DRINK"
+  );
+  const [isBundleOption, setIsBundleOption] = useState<boolean>(
+    initialData?.isBundleOption ?? false
+  );
+  const [isRedeemableAlone, setIsRedeemableAlone] = useState<boolean>(
+    initialData?.isRedeemableAlone ?? true
+  );
+  const [hasStockLimit, setHasStockLimit] = useState(
+    initialData?.stock !== null && initialData?.stock !== undefined
+  );
   const [stockStr, setStockStr] = useState(
-    initialData?.stock !== null && initialData?.stock !== undefined ? String(initialData.stock) : "50"
+    initialData?.stock !== null && initialData?.stock !== undefined
+      ? String(initialData.stock)
+      : "50"
   );
   const [isActive, setIsActive] = useState(initialData?.isActive ?? true);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  function handleKindChange(nextKind: RewardKind) {
+    setKind(nextKind);
+    if (nextKind === "MERCH") {
+      setCategory("MERCH");
+      setHasStockLimit(true);
+      setIsBundleOption(false);
+      setIsRedeemableAlone(true);
+    } else if (nextKind === "BUNDLE") {
+      setCategory("");
+      setHasStockLimit(false);
+      setIsBundleOption(false);
+      setIsRedeemableAlone(true);
+    } else if (category === "MERCH" || !category) {
+      setCategory("DRINK");
+    }
+  }
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -49,7 +85,15 @@ export function RewardFormModal({
       return;
     }
 
-    const stock = hasStockLimit ? parseInt(stockStr.replace(/\D/g, ""), 10) || 0 : null;
+    const stock = hasStockLimit
+      ? parseInt(stockStr.replace(/\D/g, ""), 10) || 0
+      : null;
+
+    if (kind === "MERCH" && stock === null) {
+      setError("Reward Merchandise wajib memiliki batas stok");
+      setLoading(false);
+      return;
+    }
 
     try {
       const data: RewardFormData = {
@@ -57,6 +101,10 @@ export function RewardFormModal({
         description: description.trim() || undefined,
         pointsCost,
         stock,
+        kind,
+        category: kind === "BUNDLE" ? null : category || null,
+        isBundleOption: kind === "SINGLE" ? isBundleOption : false,
+        isRedeemableAlone: kind === "SINGLE" ? isRedeemableAlone : true,
         isActive,
       };
 
@@ -80,19 +128,23 @@ export function RewardFormModal({
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-in fade-in duration-150">
-      <div className="bg-white dark:bg-kopi-dark-card rounded-2xl max-w-md w-full shadow-2xl overflow-hidden border border-gray-100 dark:border-gray-800">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs">
+      <div
+        className="bg-[var(--card)] rounded-[20px] max-w-md w-full overflow-hidden border border-[var(--line)] max-h-[92vh] overflow-y-auto"
+        style={{ boxShadow: "var(--sh)" }}
+      >
         {/* Header Modal */}
-        <div className="flex items-center justify-between px-6 py-4 border-b border-gray-100 dark:border-gray-800">
+        <div className="flex items-center justify-between px-6 py-4 border-b border-[var(--line)]">
           <div className="flex items-center gap-2">
-            <Gift className="text-kopi-green dark:text-kopi-olive" size={20} />
-            <h2 className="font-semibold text-gray-900 dark:text-gray-100">
+            <Gift className="text-[var(--brand)]" size={20} />
+            <h2 className="font-bold text-[var(--ink)]">
               {isEditing ? "Edit Katalog Reward" : "Tambah Reward Baru"}
             </h2>
           </div>
           <button
+            type="button"
             onClick={onClose}
-            className="p-1.5 text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 rounded-lg"
+            className="p-1.5 text-[var(--mut)] hover:text-[var(--ink)] rounded-lg cursor-pointer"
           >
             <X size={18} />
           </button>
@@ -101,42 +153,82 @@ export function RewardFormModal({
         {/* Form Body */}
         <form onSubmit={handleSubmit} className="p-6 space-y-4">
           {error && (
-            <div className="p-3 text-xs text-kopi-coral bg-red-50 dark:bg-red-950/60 rounded-lg border border-red-200 dark:border-red-900">
+            <div className="p-3 text-xs text-[var(--bad)] bg-[var(--badbg)] rounded-lg border border-[var(--bad)]/20">
               {error}
             </div>
           )}
 
           <div>
-            <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 uppercase tracking-wider mb-1">
-              Nama Produk / Reward <span className="text-kopi-coral">*</span>
+            <label className="block text-xs font-semibold text-[var(--mut)] uppercase tracking-wider mb-1">
+              Nama Produk / Reward <span className="text-[var(--bad)]">*</span>
             </label>
             <input
               type="text"
               value={name}
               onChange={(e) => setName(e.target.value)}
-              placeholder="Contoh: Es Kopi Susu Signature"
+              placeholder="Contoh: Coffee Milk (Reguler)"
               required
               autoFocus
-              className="w-full px-3.5 py-2.5 rounded-lg border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-800 text-gray-900 dark:text-gray-100 text-sm focus:ring-2 focus:ring-kopi-green focus:border-transparent transition-colors"
+              className="w-full px-3.5 py-2.5 rounded-[12px] border border-[var(--line)] bg-[var(--in)] text-[var(--ink)] text-sm focus:outline-none focus:border-[var(--brand)]"
             />
           </div>
 
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label className="block text-xs font-semibold text-[var(--mut)] uppercase tracking-wider mb-1">
+                Jenis Reward
+              </label>
+              <select
+                value={kind}
+                onChange={(e) => handleKindChange(e.target.value as RewardKind)}
+                className="w-full px-3 py-2.5 rounded-[12px] border border-[var(--line)] bg-[var(--in)] text-[var(--ink)] text-sm"
+              >
+                <option value="SINGLE">Tunggal (SINGLE)</option>
+                <option value="BUNDLE">Paket (BUNDLE)</option>
+                <option value="MERCH">Merchandise (MERCH)</option>
+              </select>
+            </div>
+
+            <div>
+              <label className="block text-xs font-semibold text-[var(--mut)] uppercase tracking-wider mb-1">
+                Kategori
+              </label>
+              <select
+                value={kind === "BUNDLE" ? "" : category}
+                disabled={kind === "BUNDLE"}
+                onChange={(e) => setCategory(e.target.value as RewardCategory | "")}
+                className="w-full px-3 py-2.5 rounded-[12px] border border-[var(--line)] bg-[var(--in)] text-[var(--ink)] text-sm disabled:opacity-50"
+              >
+                {kind === "BUNDLE" ? (
+                  <option value="">Paket (3 Slot)</option>
+                ) : (
+                  <>
+                    <option value="DRINK">Minuman (DRINK)</option>
+                    <option value="FOOD">Makanan (FOOD)</option>
+                    <option value="SNACK">Snack (SNACK)</option>
+                    <option value="MERCH">Merchandise (MERCH)</option>
+                  </>
+                )}
+              </select>
+            </div>
+          </div>
+
           <div>
-            <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 uppercase tracking-wider mb-1">
+            <label className="block text-xs font-semibold text-[var(--mut)] uppercase tracking-wider mb-1">
               Deskripsi Singkat
             </label>
             <textarea
               value={description}
               onChange={(e) => setDescription(e.target.value)}
-              placeholder="Contoh: Kopi susu gula aren 250ml dingin/panas"
+              placeholder="Contoh: Minuman reguler pilihan"
               rows={2}
-              className="w-full px-3.5 py-2 rounded-lg border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-800 text-gray-900 dark:text-gray-100 text-sm focus:ring-2 focus:ring-kopi-green focus:border-transparent transition-colors resize-none"
+              className="w-full px-3.5 py-2 rounded-[12px] border border-[var(--line)] bg-[var(--in)] text-[var(--ink)] text-sm resize-none focus:outline-none focus:border-[var(--brand)]"
             />
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 uppercase tracking-wider mb-1">
-              Biaya Poin Penukaran <span className="text-kopi-coral">*</span>
+            <label className="block text-xs font-semibold text-[var(--mut)] uppercase tracking-wider mb-1">
+              Biaya Poin Penukaran <span className="text-[var(--bad)]">*</span>
             </label>
             <div className="relative">
               <input
@@ -146,34 +238,59 @@ export function RewardFormModal({
                 onChange={(e) => setPointsCostStr(e.target.value.replace(/\D/g, ""))}
                 placeholder="100"
                 required
-                className="w-full pl-3.5 pr-14 py-2.5 rounded-lg border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-800 text-gray-900 dark:text-gray-100 text-sm font-mono font-bold focus:ring-2 focus:ring-kopi-green focus:border-transparent transition-colors"
+                className="w-full pl-3.5 pr-14 py-2.5 rounded-[12px] border border-[var(--line)] bg-[var(--in)] text-[var(--ink)] text-sm font-mono font-bold focus:outline-none focus:border-[var(--brand)]"
               />
-              <span className="absolute right-3.5 top-2.5 text-xs font-semibold text-gray-400">
+              <span className="absolute right-3.5 top-2.5 text-xs font-semibold text-[var(--mut)]">
                 Poin
               </span>
             </div>
-            <p className="text-[11px] text-gray-500 mt-1">
-              Minimal penukaran default adalah 100 poin.
-            </p>
           </div>
 
+          {kind === "SINGLE" && (
+            <div className="pt-2 border-t border-[var(--line)] space-y-2.5">
+              <label className="flex items-center gap-2 cursor-pointer select-none">
+                <input
+                  type="checkbox"
+                  checked={isRedeemableAlone}
+                  onChange={(e) => setIsRedeemableAlone(e.target.checked)}
+                  className="h-4 w-4 rounded-sm accent-[var(--btn)]"
+                />
+                <span className="text-xs font-medium text-[var(--ink)]">
+                  Bisa ditukar satuan
+                </span>
+              </label>
+              <label className="flex items-center gap-2 cursor-pointer select-none">
+                <input
+                  type="checkbox"
+                  checked={isBundleOption}
+                  onChange={(e) => setIsBundleOption(e.target.checked)}
+                  className="h-4 w-4 rounded-sm accent-[var(--btn)]"
+                />
+                <span className="text-xs font-medium text-[var(--ink)]">
+                  Boleh dipilih sebagai isi Paket 1000 Poin (`isBundleOption`)
+                </span>
+              </label>
+            </div>
+          )}
+
           {/* Pengaturan Stok */}
-          <div className="pt-2 border-t border-gray-100 dark:border-gray-800 space-y-3">
+          <div className="pt-2 border-t border-[var(--line)] space-y-3">
             <label className="flex items-center gap-2 cursor-pointer select-none">
               <input
                 type="checkbox"
                 checked={hasStockLimit}
+                disabled={kind === "MERCH"}
                 onChange={(e) => setHasStockLimit(e.target.checked)}
-                className="h-4 w-4 rounded-sm border-gray-300 text-kopi-green focus:ring-kopi-green"
+                className="h-4 w-4 rounded-sm accent-[var(--btn)]"
               />
-              <span className="text-xs font-medium text-gray-700 dark:text-gray-300">
-                Batasi stok reward (kuota terbatas)
+              <span className="text-xs font-medium text-[var(--ink)]">
+                Batasi stok reward {kind === "MERCH" ? "(wajib untuk Merchandise)" : "(kuota terbatas)"}
               </span>
             </label>
 
             {hasStockLimit && (
               <div>
-                <label className="block text-xs text-gray-600 dark:text-gray-400 mb-1">
+                <label className="block text-xs text-[var(--mut)] mb-1">
                   Jumlah Stok Tersedia:
                 </label>
                 <input
@@ -183,7 +300,7 @@ export function RewardFormModal({
                   onChange={(e) => setStockStr(e.target.value.replace(/\D/g, ""))}
                   placeholder="50"
                   required
-                  className="w-32 px-3 py-1.5 rounded-lg border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-800 text-gray-900 dark:text-gray-100 text-sm font-mono"
+                  className="w-32 px-3 py-1.5 rounded-[10px] border border-[var(--line)] bg-[var(--in)] text-[var(--ink)] text-sm font-mono"
                 />
               </div>
             )}
@@ -196,28 +313,28 @@ export function RewardFormModal({
                 type="checkbox"
                 checked={isActive}
                 onChange={(e) => setIsActive(e.target.checked)}
-                className="h-4 w-4 rounded-sm border-gray-300 text-kopi-green focus:ring-kopi-green"
+                className="h-4 w-4 rounded-sm accent-[var(--btn)]"
               />
-              <span className="text-xs font-medium text-gray-700 dark:text-gray-300">
-                Status Aktif (dapat ditukar oleh member di kasir)
+              <span className="text-xs font-medium text-[var(--ink)]">
+                Status Aktif (tampil di kasir &amp; portal member)
               </span>
             </label>
           </div>
 
           {/* Tombol Aksi */}
-          <div className="flex justify-end gap-2 pt-4 border-t border-gray-100 dark:border-gray-800">
+          <div className="flex justify-end gap-2 pt-4 border-t border-[var(--line)]">
             <button
               type="button"
               onClick={onClose}
               disabled={loading}
-              className="px-4 py-2 text-sm text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800 rounded-lg transition-colors"
+              className="px-4 py-2 text-sm text-[var(--mut)] hover:text-[var(--ink)] rounded-[12px] border border-[var(--line)] cursor-pointer"
             >
               Batal
             </button>
             <button
               type="submit"
               disabled={loading}
-              className="flex items-center gap-2 px-5 py-2 bg-kopi-green hover:bg-kopi-green/90 text-white text-sm font-semibold rounded-lg transition-colors disabled:opacity-50"
+              className="flex items-center gap-2 px-5 py-2 bg-[var(--btn)] text-white text-sm font-semibold rounded-[12px] cursor-pointer disabled:opacity-50"
             >
               {loading ? (
                 <>
@@ -237,4 +354,3 @@ export function RewardFormModal({
     </div>
   );
 }
-

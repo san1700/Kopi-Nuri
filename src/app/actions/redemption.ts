@@ -2,8 +2,10 @@
 
 import { auth } from "@/lib/auth";
 import { revalidatePath } from "next/cache";
+import { RewardCategory, Shift } from "@prisma/client";
 import {
   executeRedeemReward,
+  executeCancelRedemption,
   executeValidateVoucher,
   getVoucherDetailByCode,
   generateVoucherQrDataUrl,
@@ -14,6 +16,11 @@ export { generateVoucherQrDataUrl };
 export interface RedeemRewardParams {
   memberId: string;
   rewardId: string;
+  shift?: Shift;
+  bundleSelections?: Array<{
+    slot: RewardCategory;
+    rewardId: string;
+  }>;
 }
 
 /**
@@ -31,23 +38,59 @@ export async function redeemReward(params: RedeemRewardParams) {
     memberId: params.memberId,
     rewardId: params.rewardId,
     actorId: user.id,
+    shift: params.shift,
+    bundleSelections: params.bundleSelections,
   });
 
   revalidatePath("/kasir/tukar");
   revalidatePath("/kasir/voucher");
   revalidatePath("/admin/riwayat");
   revalidatePath("/admin/reward");
+  revalidatePath("/admin/laporan");
 
   return {
     success: true,
     voucherCode: result.redemption.voucherCode,
     rewardName: result.redemption.reward.name,
     pointsSpent: result.redemption.pointsSpent,
+    status: result.redemption.status,
+    items: result.redemption.items.map((it) => ({
+      slot: it.slot,
+      name: it.reward.name,
+    })),
     newBalance: result.newBalance,
     qrDataUrl: result.qrDataUrl,
     redemptionId: result.redemption.id,
     createdAt: result.redemption.createdAt,
   };
+}
+
+/**
+ * Pembatalan Penukaran Reward oleh ADMIN (Alasan Wajib)
+ */
+export async function cancelRedemption(params: {
+  redemptionId: string;
+  reason: string;
+}) {
+  const session = await auth();
+  const user = session?.user as { id: string; role: string } | undefined;
+  if (!user || user.role !== "ADMIN") {
+    throw new Error("Akses ditolak: Hanya ADMIN yang dapat membatalkan penukaran");
+  }
+
+  const result = await executeCancelRedemption({
+    redemptionId: params.redemptionId,
+    actorId: user.id,
+    reason: params.reason,
+  });
+
+  revalidatePath("/kasir/tukar");
+  revalidatePath("/kasir/voucher");
+  revalidatePath("/admin/riwayat");
+  revalidatePath("/admin/reward");
+  revalidatePath("/admin/laporan");
+
+  return result;
 }
 
 /**

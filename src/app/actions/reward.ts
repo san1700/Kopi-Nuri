@@ -2,6 +2,7 @@
 
 import prisma from "@/lib/prisma";
 import { auth } from "@/lib/auth";
+import { RewardCategory, RewardKind } from "@prisma/client";
 import { z } from "zod";
 import { revalidatePath } from "next/cache";
 
@@ -15,6 +16,10 @@ const RewardSchema = z.object({
     .min(0, "Stok tidak boleh negatif")
     .nullable()
     .optional(),
+  category: z.nativeEnum(RewardCategory).nullable().optional(),
+  kind: z.nativeEnum(RewardKind).default("SINGLE"),
+  isBundleOption: z.boolean().default(false),
+  isRedeemableAlone: z.boolean().default(true),
   isActive: z.boolean().default(true),
 });
 
@@ -35,17 +40,25 @@ export async function getRewardsList(onlyActive = false) {
 
   const rewards = await prisma.reward.findMany({
     where,
-    orderBy: [{ isActive: "desc" }, { pointsCost: "asc" }, { createdAt: "desc" }],
+    orderBy: [
+      { isActive: "desc" },
+      { kind: "asc" },
+      { pointsCost: "asc" },
+      { name: "asc" },
+    ],
     include: {
       _count: {
-        select: { redemptions: true },
+        select: {
+          redemptions: true,
+          bundleSelections: true,
+        },
       },
     },
   });
 
   return rewards.map((r) => ({
     ...r,
-    redemptionCount: r._count.redemptions,
+    redemptionCount: r._count.redemptions + r._count.bundleSelections,
   }));
 }
 
@@ -67,12 +80,17 @@ export async function createReward(data: RewardFormData) {
       description: validated.description || null,
       pointsCost: validated.pointsCost,
       stock: validated.stock ?? null,
+      category: validated.category ?? (validated.kind === "MERCH" ? "MERCH" : null),
+      kind: validated.kind,
+      isBundleOption: validated.kind === "SINGLE" ? validated.isBundleOption : false,
+      isRedeemableAlone: validated.kind === "SINGLE" ? validated.isRedeemableAlone : true,
       isActive: validated.isActive,
     },
   });
 
   revalidatePath("/admin/reward");
   revalidatePath("/kasir/tukar");
+  revalidatePath("/member/reward");
   return { success: true, reward };
 }
 
@@ -95,12 +113,17 @@ export async function updateReward(id: string, data: RewardFormData) {
       description: validated.description || null,
       pointsCost: validated.pointsCost,
       stock: validated.stock ?? null,
+      category: validated.category ?? (validated.kind === "MERCH" ? "MERCH" : null),
+      kind: validated.kind,
+      isBundleOption: validated.kind === "SINGLE" ? validated.isBundleOption : false,
+      isRedeemableAlone: validated.kind === "SINGLE" ? validated.isRedeemableAlone : true,
       isActive: validated.isActive,
     },
   });
 
   revalidatePath("/admin/reward");
   revalidatePath("/kasir/tukar");
+  revalidatePath("/member/reward");
   return { success: true, reward: updated };
 }
 
@@ -128,6 +151,7 @@ export async function toggleRewardActive(id: string) {
 
   revalidatePath("/admin/reward");
   revalidatePath("/kasir/tukar");
+  revalidatePath("/member/reward");
   return { success: true, isActive: updated.isActive };
 }
 
@@ -142,13 +166,16 @@ export async function deleteReward(id: string) {
     throw new Error("Akses ditolak: Hanya ADMIN yang dapat mengelola reward");
   }
 
-  const redemptionsCount = await prisma.redemption.count({
-    where: { rewardId: id },
-  });
+  const [redemptionsCount, bundleItemsCount] = await Promise.all([
+    prisma.redemption.count({ where: { rewardId: id } }),
+    prisma.redemptionItem.count({ where: { rewardId: id } }),
+  ]);
 
-  if (redemptionsCount > 0) {
+  if (redemptionsCount + bundleItemsCount > 0) {
     throw new Error(
-      `Reward tidak dapat dihapus permanen karena sudah memiliki ${redemptionsCount} riwayat penukaran voucher. Silakan nonaktifkan reward ini.`
+      `Reward tidak dapat dihapus permanen karena sudah memiliki ${
+        redemptionsCount + bundleItemsCount
+      } riwayat penukaran. Silakan nonaktifkan reward ini.`
     );
   }
 
@@ -156,6 +183,6 @@ export async function deleteReward(id: string) {
 
   revalidatePath("/admin/reward");
   revalidatePath("/kasir/tukar");
+  revalidatePath("/member/reward");
   return { success: true };
 }
-

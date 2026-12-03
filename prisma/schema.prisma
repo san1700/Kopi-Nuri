@@ -28,6 +28,20 @@ enum LedgerType {
 enum VoucherStatus {
   UNUSED
   USED
+  CANCELLED
+}
+
+enum RewardCategory {
+  DRINK
+  FOOD
+  SNACK
+  MERCH
+}
+
+enum RewardKind {
+  SINGLE
+  BUNDLE
+  MERCH
 }
 
 enum Shift {
@@ -64,7 +78,8 @@ model User {
   createdAt         DateTime      @default(now())
   transactions      Transaction[]
   ledgerEntries     PointLedger[]
-  validatedVouchers Redemption[]
+  validatedVouchers Redemption[]  @relation("ValidatedBy")
+  cancelledVouchers Redemption[]  @relation("CancelledBy")
 }
 
 model Member {
@@ -129,30 +144,57 @@ model PointLedger {
 }
 
 model Reward {
-  id          String       @id @default(cuid())
-  name        String
-  description String?
-  pointsCost  Int
-  stock       Int?
-  isActive    Boolean      @default(true)
-  createdAt   DateTime     @default(now())
-  redemptions Redemption[]
+  id               String           @id @default(cuid())
+  name             String
+  description      String?
+  pointsCost       Int
+  stock            Int?
+  category           RewardCategory?
+  kind               RewardKind       @default(SINGLE)
+  isBundleOption     Boolean          @default(false)
+  isRedeemableAlone  Boolean          @default(true)
+  isActive           Boolean          @default(true)
+  createdAt        DateTime         @default(now())
+  redemptions      Redemption[]
+  bundleSelections RedemptionItem[] @relation("ChosenBundleItem")
 }
 
 model Redemption {
-  id          String        @id @default(cuid())
-  memberId    String
-  member      Member        @relation(fields: [memberId], references: [id])
-  rewardId    String
-  reward      Reward        @relation(fields: [rewardId], references: [id])
-  pointsSpent Int
-  voucherCode String        @unique
-  status      VoucherStatus @default(UNUSED)
-  usedAt      DateTime?
-  usedById    String?
-  usedBy      User?         @relation(fields: [usedById], references: [id])
-  createdAt   DateTime      @default(now())
-  ledger      PointLedger?
+  id            String           @id @default(cuid())
+  memberId      String
+  member        Member           @relation(fields: [memberId], references: [id])
+  rewardId      String
+  reward        Reward           @relation(fields: [rewardId], references: [id])
+  pointsSpent   Int
+  voucherCode   String           @unique
+  status        VoucherStatus    @default(UNUSED)
+  shift         Shift?
+  usedAt        DateTime?
+  usedById      String?
+  usedBy        User?            @relation("ValidatedBy", fields: [usedById], references: [id])
+  cancelledAt   DateTime?
+  cancelledById String?
+  cancelledBy   User?            @relation("CancelledBy", fields: [cancelledById], references: [id])
+  cancelReason  String?
+  createdAt     DateTime         @default(now())
+  ledger        PointLedger?
+  items         RedemptionItem[]
+
+  @@index([memberId, createdAt])
+  @@index([createdAt])
+}
+
+model RedemptionItem {
+  id           String         @id @default(cuid())
+  redemptionId String
+  redemption   Redemption     @relation(fields: [redemptionId], references: [id])
+  rewardId     String
+  reward       Reward         @relation("ChosenBundleItem", fields: [rewardId], references: [id])
+  slot         RewardCategory
+  createdAt    DateTime       @default(now())
+
+  @@index([redemptionId])
+  @@index([rewardId])
 }
 
 model Setting {

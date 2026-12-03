@@ -43,6 +43,34 @@ interface LaporanProps {
       transaction: { shift: string } | null;
       createdBy: { name: string } | null;
     }>;
+    redemptions?: Array<{
+      id: string;
+      voucherCode: string;
+      pointsSpent: number;
+      status: "UNUSED" | "USED" | "CANCELLED";
+      shift: "PAGI" | "SIANG" | "MALAM" | null;
+      createdAt: string | Date;
+      cancelReason: string | null;
+      member: { code: string; name: string };
+      reward: { id: string; name: string; kind: string; category: string | null };
+      items: Array<{
+        slot: string;
+        reward: { id: string; name: string; category: string | null };
+      }>;
+    }>;
+    redemptionShiftSummary?: Record<
+      "PAGI" | "SIANG" | "MALAM" | "UNSPECIFIED",
+      { count: number; pointsSpent: number }
+    >;
+    redemptionByItem?: Array<{
+      rewardId: string;
+      name: string;
+      category: string | null;
+      singleCount: number;
+      bundleCount: number;
+      totalCount: number;
+      byShift: Record<"PAGI" | "SIANG" | "MALAM", number>;
+    }>;
   };
 }
 
@@ -51,7 +79,7 @@ export function LaporanClient({ data }: LaporanProps) {
   const [from, setFrom] = useState(data.filters.from);
   const [to, setTo] = useState(data.filters.to);
   const [shift, setShift] = useState(data.filters.shift);
-  const [tab, setTab] = useState<"transactions" | "ledger">("transactions");
+  const [tab, setTab] = useState<"transactions" | "ledger" | "redemptions">("transactions");
 
   function applyFilter(e: React.FormEvent) {
     e.preventDefault();
@@ -187,6 +215,7 @@ export function LaporanClient({ data }: LaporanProps) {
             options={[
               { label: `Transaksi (${data.transactions.length})`, value: "transactions" },
               { label: `Riwayat poin (${data.ledgerEntries.length})`, value: "ledger" },
+              { label: `Penukaran reward (${data.redemptions?.length ?? 0})`, value: "redemptions" },
             ]}
           />
         </div>
@@ -233,7 +262,7 @@ export function LaporanClient({ data }: LaporanProps) {
               </tr>
             ))}
           </DataTable>
-        ) : (
+        ) : tab === "ledger" ? (
           <DataTable
             columns={["Waktu", "Member", "Tipe", "Catatan", "Poin"]}
             isEmpty={data.ledgerEntries.length === 0}
@@ -277,6 +306,131 @@ export function LaporanClient({ data }: LaporanProps) {
               </tr>
             ))}
           </DataTable>
+        ) : (
+          <div className="space-y-6">
+            {/* Ringkasan Penukaran Per Shift */}
+            {data.redemptionShiftSummary && (
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                {(["PAGI", "SIANG", "MALAM"] as const).map((s) => {
+                  const rs = data.redemptionShiftSummary![s];
+                  return (
+                    <div
+                      key={s}
+                      className="rounded-[14px] bg-[var(--in)] border border-[var(--line)] px-4 py-3"
+                    >
+                      <div className="flex items-center justify-between text-[12.5px] text-[var(--mut)]">
+                        <span className="font-semibold">Penukaran Shift {s.toLowerCase()}</span>
+                        <b>{rs.count} voucher</b>
+                      </div>
+                      <div className="text-[18px] font-extrabold text-[var(--ink)] mt-1 tabular-nums">
+                        {rs.pointsSpent.toLocaleString("id-ID")} poin
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+
+            {/* Tabel Agregasi Per Item yang Dipilih & Per Shift */}
+            <div>
+              <h3 className="text-[14px] font-bold text-[var(--ink)] mb-2">
+                Jumlah Penukaran per Item Dipilih &amp; per Shift (Aktif)
+              </h3>
+              <DataTable
+                columns={["Item Dipilih", "Kategori", "Tunggal", "Dari Paket", "Total", "Pagi / Siang / Malam"]}
+                isEmpty={(data.redemptionByItem?.length ?? 0) === 0}
+                empty={
+                  <EmptyState
+                    icon={<FileSpreadsheet size={24} />}
+                    title="Belum ada item penukaran"
+                    description="Belum ada penukaran reward aktif pada rentang tanggal & shift ini."
+                  />
+                }
+              >
+                {(data.redemptionByItem ?? []).map((it) => (
+                  <tr key={it.rewardId}>
+                    <td className="px-3.5 py-3 font-semibold text-[var(--ink)]">{it.name}</td>
+                    <td className="px-3.5 py-3 text-[12.5px] text-[var(--mut)]">{it.category ?? "—"}</td>
+                    <td className="px-3.5 py-3 tabular-nums">{it.singleCount}</td>
+                    <td className="px-3.5 py-3 tabular-nums">{it.bundleCount}</td>
+                    <td className="px-3.5 py-3 font-bold text-[var(--brand)] tabular-nums">
+                      {it.totalCount}
+                    </td>
+                    <td className="px-3.5 py-3 text-[12.5px] text-[var(--mut)] tabular-nums">
+                      {it.byShift.PAGI} / {it.byShift.SIANG} / {it.byShift.MALAM}
+                    </td>
+                  </tr>
+                ))}
+              </DataTable>
+            </div>
+
+            {/* Tabel Detail Penukaran */}
+            <div>
+              <h3 className="text-[14px] font-bold text-[var(--ink)] mb-2">
+                Daftar Penukaran &amp; Isi Paket
+              </h3>
+              <DataTable
+                columns={["Waktu", "Shift", "Member", "Reward & Isi Paket", "Poin", "Status"]}
+                isEmpty={(data.redemptions?.length ?? 0) === 0}
+                empty={
+                  <EmptyState
+                    icon={<FileSpreadsheet size={24} />}
+                    title="Tidak ada data penukaran"
+                    description="Belum ada penukaran pada rentang tanggal ini."
+                  />
+                }
+              >
+                {(data.redemptions ?? []).map((r) => (
+                  <tr key={r.id}>
+                    <td className="px-3.5 py-3 text-[13px] text-[var(--mut)] whitespace-nowrap">
+                      {new Date(r.createdAt).toLocaleString("id-ID", {
+                        day: "2-digit",
+                        month: "short",
+                        year: "numeric",
+                        hour: "2-digit",
+                        minute: "2-digit",
+                      })}
+                    </td>
+                    <td className="px-3.5 py-3">{r.shift ? shiftPill(r.shift) : "—"}</td>
+                    <td className="px-3.5 py-3 font-medium text-[var(--ink)]">
+                      {r.member.name}{" "}
+                      <span className="text-[12px] font-mono text-[var(--mut)]">
+                        ({r.member.code})
+                      </span>
+                    </td>
+                    <td className="px-3.5 py-3 text-[13px]">
+                      <b className="text-[var(--ink)]">{r.reward.name}</b>{" "}
+                      <span className="font-mono text-[11.5px] text-[var(--mut)]">
+                        ({r.voucherCode})
+                      </span>
+                      {r.items && r.items.length > 0 && (
+                        <div className="text-[12px] text-[var(--brand)] mt-0.5">
+                          Isi: {r.items.map((it) => it.reward.name).join(" + ")}
+                        </div>
+                      )}
+                      {r.cancelReason && (
+                        <div className="text-[11.5px] text-[var(--bad)] mt-0.5">
+                          Alasan batal: {r.cancelReason}
+                        </div>
+                      )}
+                    </td>
+                    <td className="px-3.5 py-3 font-bold text-[var(--bad)] whitespace-nowrap tabular-nums">
+                      -{r.pointsSpent}
+                    </td>
+                    <td className="px-3.5 py-3">
+                      {r.status === "CANCELLED" ? (
+                        <StatusPill variant="danger">Dibatalkan</StatusPill>
+                      ) : r.status === "USED" ? (
+                        <StatusPill variant="success">Selesai</StatusPill>
+                      ) : (
+                        <StatusPill variant="warn">Belum dipakai</StatusPill>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </DataTable>
+            </div>
+          </div>
         )}
       </div>
     </div>

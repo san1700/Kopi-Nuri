@@ -10,6 +10,7 @@ import {
   LevelInfo,
 } from "@/lib/points";
 import { normalizePhone } from "@/lib/phone";
+import { getMemberTodayRedemptionStatus } from "@/lib/redemption";
 import { Shift } from "@prisma/client";
 import { revalidatePath } from "next/cache";
 
@@ -21,6 +22,11 @@ export interface CashierMemberProfile {
   isActive: boolean;
   balance: number;
   levelInfo: LevelInfo;
+  todayRedemption?: {
+    todayCount: number;
+    dailyLimit: number;
+    limitReached: boolean;
+  };
 }
 
 /**
@@ -74,9 +80,10 @@ export async function findMemberForCashier(
     };
   }
 
-  const [balance, levelInfo] = await Promise.all([
+  const [balance, levelInfo, todayRedemption] = await Promise.all([
     getMemberBalance(member.id),
     getMemberLevelInfo(member.id),
+    getMemberTodayRedemptionStatus(member.id),
   ]);
 
   return {
@@ -89,6 +96,7 @@ export async function findMemberForCashier(
       isActive: member.isActive,
       balance,
       levelInfo,
+      todayRedemption,
     },
   };
 }

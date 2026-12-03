@@ -90,9 +90,23 @@ export async function getLedgerList(params: GetLedgerParams) {
           select: {
             id: true,
             voucherCode: true,
+            status: true,
+            cancelledAt: true,
+            cancelReason: true,
             reward: {
               select: {
                 name: true,
+                kind: true,
+              },
+            },
+            items: {
+              select: {
+                slot: true,
+                reward: {
+                  select: {
+                    name: true,
+                  },
+                },
               },
             },
           },

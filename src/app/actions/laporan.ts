@@ -2,7 +2,7 @@
 
 import { auth } from "@/lib/auth";
 import prisma from "@/lib/prisma";
-import { Shift } from "@prisma/client";
+import { RewardCategory, Shift } from "@prisma/client";
 
 async function requireAdmin() {
   const session = await auth();
@@ -65,31 +65,71 @@ export async function getLaporanData(params: {
     ...(shiftFilter ? { transaction: { shift: shiftFilter } } : {}),
   };
 
-  const [transactions, allPeriodTransactions, ledgerEntries] = await Promise.all([
-    prisma.transaction.findMany({
-      where: txWhere,
-      orderBy: { createdAt: "desc" },
-      take: 100,
-      include: {
-        member: { select: { code: true, name: true } },
-        cashier: { select: { name: true } },
-      },
-    }),
-    prisma.transaction.findMany({
-      where: { createdAt: { gte: startDate, lte: endDate } },
-      select: { shift: true, amount: true, pointsEarned: true },
-    }),
-    prisma.pointLedger.findMany({
-      where: ledgerWhere,
-      orderBy: { createdAt: "desc" },
-      take: 100,
-      include: {
-        member: { select: { code: true, name: true } },
-        transaction: { select: { shift: true } },
-        createdBy: { select: { name: true } },
-      },
-    }),
-  ]);
+  const redemptionWhere = {
+    createdAt: { gte: startDate, lte: endDate },
+    ...(shiftFilter ? { shift: shiftFilter } : {}),
+  };
+
+  const [transactions, allPeriodTransactions, ledgerEntries, redemptions] =
+    await Promise.all([
+      prisma.transaction.findMany({
+        where: txWhere,
+        orderBy: { createdAt: "desc" },
+        take: 100,
+        include: {
+          member: { select: { code: true, name: true } },
+          cashier: { select: { name: true } },
+        },
+      }),
+      prisma.transaction.findMany({
+        where: { createdAt: { gte: startDate, lte: endDate } },
+        select: { shift: true, amount: true, pointsEarned: true },
+      }),
+      prisma.pointLedger.findMany({
+        where: ledgerWhere,
+        orderBy: { createdAt: "desc" },
+        take: 100,
+        include: {
+          member: { select: { code: true, name: true } },
+          transaction: { select: { shift: true } },
+          createdBy: { select: { name: true } },
+          redemption: {
+            select: {
+              id: true,
+              voucherCode: true,
+              status: true,
+              reward: { select: { name: true } },
+              items: {
+                select: {
+                  slot: true,
+                  reward: { select: { name: true } },
+                },
+              },
+            },
+          },
+        },
+      }),
+      prisma.redemption.findMany({
+        where: redemptionWhere,
+        orderBy: { createdAt: "desc" },
+        take: 200,
+        include: {
+          member: { select: { code: true, name: true } },
+          reward: {
+            select: { id: true, name: true, kind: true, category: true },
+          },
+          usedBy: { select: { name: true } },
+          cancelledBy: { select: { name: true } },
+          items: {
+            include: {
+              reward: {
+                select: { id: true, name: true, category: true },
+              },
+            },
+          },
+        },
+      }),
+    ]);
 
   const shiftSummary: Record<
     Shift,
@@ -106,6 +146,89 @@ export async function getLaporanData(params: {
     shiftSummary[tx.shift].points += tx.pointsEarned;
   }
 
+  // Hitung ringkasan penukaran per item yang dipilih & per shift (abaikan CANCELLED)
+  const redemptionShiftSummary: Record<
+    Shift | "UNSPECIFIED",
+    { count: number; pointsSpent: number }
+  > = {
+    PAGI: { count: 0, pointsSpent: 0 },
+    SIANG: { count: 0, pointsSpent: 0 },
+    MALAM: { count: 0, pointsSpent: 0 },
+    UNSPECIFIED: { count: 0, pointsSpent: 0 },
+  };
+
+  const itemAggMap = new Map<
+    string,
+    {
+      rewardId: string;
+      name: string;
+      category: RewardCategory | null;
+      singleCount: number;
+      bundleCount: number;
+      totalCount: number;
+      byShift: Record<Shift, number>;
+    }
+  >();
+
+  function addItemUsage(
+    rewardId: string,
+    name: string,
+    category: RewardCategory | null,
+    isBundleItem: boolean,
+    shift: Shift | null
+  ) {
+    let entry = itemAggMap.get(rewardId);
+    if (!entry) {
+      entry = {
+        rewardId,
+        name,
+        category,
+        singleCount: 0,
+        bundleCount: 0,
+        totalCount: 0,
+        byShift: { PAGI: 0, SIANG: 0, MALAM: 0 },
+      };
+      itemAggMap.set(rewardId, entry);
+    }
+    if (isBundleItem) entry.bundleCount += 1;
+    else entry.singleCount += 1;
+    entry.totalCount += 1;
+    if (shift) {
+      entry.byShift[shift] += 1;
+    }
+  }
+
+  for (const r of redemptions) {
+    if (r.status === "CANCELLED") continue;
+    const shiftKey = r.shift ?? "UNSPECIFIED";
+    redemptionShiftSummary[shiftKey].count += 1;
+    redemptionShiftSummary[shiftKey].pointsSpent += r.pointsSpent;
+
+    if (r.reward.kind === "BUNDLE" && r.items.length > 0) {
+      for (const it of r.items) {
+        addItemUsage(
+          it.reward.id,
+          it.reward.name,
+          it.reward.category ?? it.slot,
+          true,
+          r.shift
+        );
+      }
+    } else {
+      addItemUsage(
+        r.reward.id,
+        r.reward.name,
+        r.reward.category,
+        false,
+        r.shift
+      );
+    }
+  }
+
+  const redemptionByItem = Array.from(itemAggMap.values()).sort(
+    (a, b) => b.totalCount - a.totalCount || a.name.localeCompare(b.name)
+  );
+
   return {
     filters: {
       from: fromStr,
@@ -115,6 +238,8 @@ export async function getLaporanData(params: {
     shiftSummary,
     transactions,
     ledgerEntries,
+    redemptions,
+    redemptionShiftSummary,
+    redemptionByItem,
   };
 }
-

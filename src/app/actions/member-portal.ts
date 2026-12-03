@@ -364,6 +364,19 @@ export async function getMemberLedger(
         points: true,
         note: true,
         createdAt: true,
+        redemption: {
+          select: {
+            voucherCode: true,
+            status: true,
+            reward: { select: { name: true, kind: true } },
+            items: {
+              select: {
+                slot: true,
+                reward: { select: { name: true } },
+              },
+            },
+          },
+        },
       },
     }),
   ]);
@@ -392,9 +405,18 @@ export async function getMemberVouchers() {
     select: {
       id: true,
       voucherCode: true,
+      status: true,
       usedAt: true,
+      cancelledAt: true,
+      cancelReason: true,
       createdAt: true,
-      reward: { select: { name: true, pointsCost: true } },
+      reward: { select: { name: true, pointsCost: true, kind: true } },
+      items: {
+        select: {
+          slot: true,
+          reward: { select: { name: true } },
+        },
+      },
     },
   });
 
@@ -403,15 +425,26 @@ export async function getMemberVouchers() {
     data: vouchers.map((v) => ({
       id: v.id,
       voucherCode: v.voucherCode,
+      status: v.status,
       usedAt: v.usedAt,
+      cancelledAt: v.cancelledAt,
+      cancelReason: v.cancelReason,
       createdAt: v.createdAt,
-      reward: { name: v.reward.name, pointCost: v.reward.pointsCost },
+      reward: {
+        name: v.reward.name,
+        pointCost: v.reward.pointsCost,
+        kind: v.reward.kind,
+      },
+      items: v.items.map((it) => ({
+        slot: it.slot,
+        name: it.reward.name,
+      })),
     })),
   };
 }
 
 /**
- * Ambil katalog reward aktif dengan info kelayakan
+ * Ambil katalog reward aktif dengan info kelayakan, kategori, dan opsi paket
  */
 export async function getMemberRewardCatalog() {
   const session = await getMemberSession();
@@ -420,13 +453,17 @@ export async function getMemberRewardCatalog() {
   const [rewards, balance, redeemMinPoints] = await Promise.all([
     prisma.reward.findMany({
       where: { isActive: true },
-      orderBy: { pointsCost: "asc" },
+      orderBy: [{ kind: "asc" }, { pointsCost: "asc" }, { name: "asc" }],
       select: {
         id: true,
         name: true,
         description: true,
         pointsCost: true,
         stock: true,
+        category: true,
+        kind: true,
+        isBundleOption: true,
+        isRedeemableAlone: true,
       },
     }),
     getMemberBalance(session.memberId),
@@ -442,6 +479,10 @@ export async function getMemberRewardCatalog() {
         description: r.description,
         pointCost: r.pointsCost,
         stock: r.stock,
+        category: r.category,
+        kind: r.kind,
+        isBundleOption: r.isBundleOption,
+        isRedeemableAlone: r.isRedeemableAlone,
       })),
       balance,
       redeemMinPoints,
