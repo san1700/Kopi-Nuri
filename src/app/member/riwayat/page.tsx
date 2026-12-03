@@ -13,6 +13,12 @@ interface LedgerEntry {
   points: number;
   note: string | null;
   createdAt: string | Date;
+  redemption?: {
+    voucherCode: string;
+    status: string;
+    reward: { name: string; kind: string };
+    items: Array<{ slot: string; reward: { name: string } }>;
+  } | null;
 }
 
 const TYPE_LABEL: Record<LedgerType, string> = {
@@ -195,6 +201,11 @@ export default function RiwayatPage() {
                   <p className="text-[11px] text-[var(--mut)] truncate mt-0.5">
                     {item.note || "—"} · {formatDate(item.createdAt)}
                   </p>
+                  {item.redemption?.items && item.redemption.items.length > 0 && (
+                    <p className="text-[11px] text-[var(--brand)] font-medium truncate mt-0.5">
+                      Isi paket: {item.redemption.items.map((it) => it.reward.name).join(" + ")}
+                    </p>
+                  )}
                 </div>
                 <span
                   className={`text-[13.5px] font-black tabular-nums flex-shrink-0 ${

@@ -3,7 +3,10 @@
 import { useState, useEffect } from "react";
 import { getMemberRewardCatalog } from "@/app/actions/member-portal";
 import { BottomNav } from "@/components/member/bottom-nav";
-import { Loader2, Gift, Info } from "lucide-react";
+import { Loader2, Gift, Info, Package } from "lucide-react";
+
+type RewardCategory = "DRINK" | "FOOD" | "SNACK" | "MERCH";
+type RewardKind = "SINGLE" | "BUNDLE" | "MERCH";
 
 interface Reward {
   id: string;
@@ -11,6 +14,10 @@ interface Reward {
   description: string | null;
   pointCost: number;
   stock: number | null;
+  category: RewardCategory | null;
+  kind: RewardKind;
+  isBundleOption: boolean;
+  isRedeemableAlone: boolean;
 }
 
 interface CatalogData {
@@ -18,6 +25,39 @@ interface CatalogData {
   balance: number;
   redeemMinPoints: number;
 }
+
+const SECTIONS: Array<{
+  key: string;
+  title: string;
+  filter: (r: Reward) => boolean;
+}> = [
+  { key: "BUNDLE", title: "Paket 1.000 Poin", filter: (r) => r.kind === "BUNDLE" },
+  {
+    key: "DRINK",
+    title: "Minuman",
+    filter: (r) => r.kind === "SINGLE" && r.category === "DRINK",
+  },
+  {
+    key: "FOOD",
+    title: "Makanan",
+    filter: (r) => r.kind === "SINGLE" && r.category === "FOOD",
+  },
+  {
+    key: "SNACK",
+    title: "Snack",
+    filter: (r) => r.kind === "SINGLE" && r.category === "SNACK",
+  },
+  {
+    key: "MERCH",
+    title: "Merchandise",
+    filter: (r) => r.kind === "MERCH" || (r.kind === "SINGLE" && r.category === "MERCH"),
+  },
+  {
+    key: "OTHER",
+    title: "Lainnya",
+    filter: (r) => r.kind === "SINGLE" && r.category === null,
+  },
+];
 
 export default function RewardPage() {
   const [data, setData] = useState<CatalogData | null>(null);
@@ -31,6 +71,11 @@ export default function RewardPage() {
       setLoading(false);
     });
   }, []);
+
+  const drinkBundleOpts = data?.rewards.filter((r) => r.isBundleOption && r.category === "DRINK") ?? [];
+  const snackBundleOpts = data?.rewards.filter((r) => r.isBundleOption && r.category === "SNACK") ?? [];
+  const foodBundleOpts = data?.rewards.filter((r) => r.isBundleOption && r.category === "FOOD") ?? [];
+  const displayRewards = data?.rewards.filter((r) => r.isRedeemableAlone) ?? [];
 
   return (
     <>
@@ -78,60 +123,145 @@ export default function RewardPage() {
             </p>
           </div>
         ) : (
-          <div className="px-4 pt-3.5 grid grid-cols-2 gap-3">
-            {data.rewards.map((reward) => {
-              const canRedeem =
-                data.balance >= reward.pointCost &&
-                data.balance >= data.redeemMinPoints;
-              const deficit = reward.pointCost - data.balance;
+          <div className="px-4 pt-4 space-y-5">
+            {SECTIONS.map((sec) => {
+              const items = displayRewards.filter(sec.filter);
+              if (items.length === 0) return null;
+
+              const isBundleSection = sec.key === "BUNDLE";
 
               return (
-                <div
-                  key={reward.id}
-                  className="bg-[var(--card)] border border-[var(--line)] rounded-[20px] p-3.5 shadow-xs flex flex-col justify-between"
-                >
-                  <div>
-                    <div className="w-10 h-10 rounded-[12px] bg-[var(--in)] border border-[var(--line)] text-[var(--brand)] flex items-center justify-center mb-2.5">
-                      <Gift className="w-5 h-5 stroke-[2.2]" />
-                    </div>
+                <section key={sec.key}>
+                  <h2 className="text-[13.5px] font-extrabold text-[var(--ink)] mb-2.5">
+                    {sec.title}
+                  </h2>
 
-                    <h3 className="text-[13px] font-bold text-[var(--ink)] leading-snug line-clamp-2">
-                      {reward.name}
-                    </h3>
+                  <div className={isBundleSection ? "space-y-3" : "grid grid-cols-2 gap-3"}>
+                    {items.map((reward) => {
+                      const outOfStock = reward.stock !== null && reward.stock <= 0;
+                      const canRedeem =
+                        !outOfStock &&
+                        data.balance >= reward.pointCost &&
+                        data.balance >= data.redeemMinPoints;
+                      const deficit = reward.pointCost - data.balance;
 
-                    {reward.description && (
-                      <p className="text-[11px] text-[var(--mut)] leading-normal line-clamp-2 mt-1">
-                        {reward.description}
-                      </p>
-                    )}
+                      if (reward.kind === "BUNDLE") {
+                        return (
+                          <div
+                            key={reward.id}
+                            className="bg-[var(--card)] border border-[var(--line)] rounded-[20px] p-4 shadow-xs space-y-3"
+                          >
+                            <div className="flex items-start justify-between gap-2">
+                              <div className="flex items-center gap-2.5">
+                                <div className="w-10 h-10 rounded-[12px] bg-[var(--mint)] text-[var(--brand)] flex items-center justify-center flex-shrink-0">
+                                  <Package className="w-5 h-5 stroke-[2.2]" />
+                                </div>
+                                <div>
+                                  <h3 className="text-[14px] font-extrabold text-[var(--ink)]">
+                                    {reward.name}
+                                  </h3>
+                                  <p className="text-[11.5px] text-[var(--mut)]">
+                                    Pilih 1 Minuman + 1 Snack + 1 Makanan
+                                  </p>
+                                </div>
+                              </div>
+                              <span className="text-[14px] font-black text-[var(--brand)] tabular-nums whitespace-nowrap">
+                                {reward.pointCost.toLocaleString("id-ID")} poin
+                              </span>
+                            </div>
+
+                            {/* Daftar isi pilihan paket */}
+                            <div className="bg-[var(--in)] border border-[var(--line)] rounded-[14px] p-3 space-y-2 text-[11.5px]">
+                              <div>
+                                <span className="font-bold text-[var(--ink)] block">Minuman (pilih 1):</span>
+                                <span className="text-[var(--mut)]">
+                                  {drinkBundleOpts.map((o) => o.name).join(", ") || "—"}
+                                </span>
+                              </div>
+                              <div>
+                                <span className="font-bold text-[var(--ink)] block">Snack (pilih 1):</span>
+                                <span className="text-[var(--mut)]">
+                                  {snackBundleOpts.map((o) => o.name).join(", ") || "—"}
+                                </span>
+                              </div>
+                              <div>
+                                <span className="font-bold text-[var(--ink)] block">Makanan (pilih 1):</span>
+                                <span className="text-[var(--mut)]">
+                                  {foodBundleOpts.map((o) => o.name).join(", ") || "—"}
+                                </span>
+                              </div>
+                            </div>
+
+                            <div>
+                              {canRedeem ? (
+                                <span className="inline-block w-full text-[11px] font-extrabold text-[var(--brand)] bg-[var(--mint)] rounded-[10px] py-1.5 text-center">
+                                  ✓ Poin Cukup — Tukarkan di kasir
+                                </span>
+                              ) : (
+                                <span className="inline-block w-full text-[11px] font-semibold text-[var(--mut)] bg-[var(--in)] rounded-[10px] py-1.5 text-center">
+                                  Kurang {Math.max(deficit, 0).toLocaleString("id-ID")} poin lagi
+                                </span>
+                              )}
+                            </div>
+                          </div>
+                        );
+                      }
+
+                      return (
+                        <div
+                          key={reward.id}
+                          className="bg-[var(--card)] border border-[var(--line)] rounded-[20px] p-3.5 shadow-xs flex flex-col justify-between"
+                        >
+                          <div>
+                            <div className="w-10 h-10 rounded-[12px] bg-[var(--in)] border border-[var(--line)] text-[var(--brand)] flex items-center justify-center mb-2.5">
+                              <Gift className="w-5 h-5 stroke-[2.2]" />
+                            </div>
+
+                            <h3 className="text-[13px] font-bold text-[var(--ink)] leading-snug line-clamp-2">
+                              {reward.name}
+                            </h3>
+
+                            {reward.description && (
+                              <p className="text-[11px] text-[var(--mut)] leading-normal line-clamp-2 mt-1">
+                                {reward.description}
+                              </p>
+                            )}
+                          </div>
+
+                          <div className="mt-3 pt-2.5 border-t border-[var(--line)]">
+                            <p className="text-[14px] font-black text-[var(--brand)] tabular-nums">
+                              {reward.pointCost.toLocaleString("id-ID")}{" "}
+                              <span className="text-[11px] font-semibold text-[var(--mut)]">
+                                poin
+                              </span>
+                            </p>
+                            {reward.stock !== null && (
+                              <p className="text-[10.5px] text-[var(--mut)] mt-0.5">
+                                Stok: {reward.stock}
+                              </p>
+                            )}
+
+                            <div className="mt-2">
+                              {outOfStock ? (
+                                <span className="inline-block w-full text-[10.5px] font-semibold text-[var(--bad)] bg-[var(--badbg)] rounded-[8px] py-1 text-center">
+                                  Stok Habis
+                                </span>
+                              ) : canRedeem ? (
+                                <span className="inline-block w-full text-[10.5px] font-extrabold text-[var(--brand)] bg-[var(--mint)] rounded-[8px] py-1 text-center">
+                                  ✓ Poin Cukup
+                                </span>
+                              ) : (
+                                <span className="inline-block w-full text-[10.5px] font-semibold text-[var(--mut)] bg-[var(--in)] rounded-[8px] py-1 text-center truncate px-1">
+                                  Kurang {Math.max(deficit, 0).toLocaleString("id-ID")} poin
+                                </span>
+                              )}
+                            </div>
+                          </div>
+                        </div>
+                      );
+                    })}
                   </div>
-
-                  <div className="mt-3 pt-2.5 border-t border-[var(--line)]">
-                    <p className="text-[14px] font-black text-[var(--brand)] tabular-nums">
-                      {reward.pointCost.toLocaleString("id-ID")}{" "}
-                      <span className="text-[11px] font-semibold text-[var(--mut)]">
-                        poin
-                      </span>
-                    </p>
-                    {reward.stock !== null && (
-                      <p className="text-[10.5px] text-[var(--mut)] mt-0.5">
-                        Stok: {reward.stock}
-                      </p>
-                    )}
-
-                    <div className="mt-2">
-                      {canRedeem ? (
-                        <span className="inline-block w-full text-[10.5px] font-extrabold text-[var(--brand)] bg-[var(--mint)] rounded-[8px] py-1 text-center">
-                          ✓ Poin Cukup
-                        </span>
-                      ) : (
-                        <span className="inline-block w-full text-[10.5px] font-semibold text-[var(--mut)] bg-[var(--in)] rounded-[8px] py-1 text-center truncate px-1">
-                          Kurang {Math.max(deficit, 0).toLocaleString("id-ID")}
-                        </span>
-                      )}
-                    </div>
-                  </div>
-                </div>
+                </section>
               );
             })}
           </div>

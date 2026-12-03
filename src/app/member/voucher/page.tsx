@@ -9,9 +9,13 @@ import QRCode from "qrcode";
 interface Voucher {
   id: string;
   voucherCode: string;
+  status?: "UNUSED" | "USED" | "CANCELLED";
   usedAt: string | Date | null;
+  cancelledAt?: string | Date | null;
+  cancelReason?: string | null;
   createdAt: string | Date;
-  reward: { name: string; pointCost: number };
+  reward: { name: string; pointCost: number; kind?: string };
+  items?: Array<{ slot: string; name: string }>;
 }
 
 function VoucherQR({ code }: { code: string }) {
@@ -66,8 +70,10 @@ export default function VoucherPage() {
   }, []);
 
   const filtered = vouchers.filter((v) => {
-    if (filter === "ACTIVE") return !v.usedAt;
-    if (filter === "USED") return !!v.usedAt;
+    const isCancelled = v.status === "CANCELLED";
+    const isUsed = v.status === "USED" || Boolean(v.usedAt);
+    if (filter === "ACTIVE") return !isCancelled && !isUsed;
+    if (filter === "USED") return !isCancelled && isUsed;
     return true;
   });
 
@@ -152,14 +158,28 @@ export default function VoucherPage() {
                     {voucher.voucherCode}
                   </p>
 
+                  {voucher.items && voucher.items.length > 0 && (
+                    <ul className="mt-1.5 text-[11px] text-[var(--mut)] space-y-0.5">
+                      {voucher.items.map((it, idx) => (
+                        <li key={idx} className="truncate">
+                          • {it.name}
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+
                   <div className="flex items-center justify-between mt-2 pt-2 border-t border-[var(--line)]">
                     <span className="text-[11px] text-[var(--mut)]">
                       {formatDate(voucher.createdAt)}
                     </span>
-                    {voucher.usedAt ? (
+                    {voucher.status === "CANCELLED" ? (
+                      <span className="inline-flex items-center gap-1 text-[10.5px] font-bold text-[var(--bad)] bg-[var(--badbg)] px-2.5 py-0.5 rounded-full">
+                        Dibatalkan
+                      </span>
+                    ) : voucher.usedAt || voucher.status === "USED" ? (
                       <span className="inline-flex items-center gap-1 text-[10.5px] font-bold text-[var(--mut)] bg-[var(--in)] px-2.5 py-0.5 rounded-full">
                         <CheckCircle2 className="w-3 h-3" />
-                        Terpakai
+                        Selesai
                       </span>
                     ) : (
                       <span className="inline-flex items-center gap-1 text-[10.5px] font-bold text-[var(--brand)] bg-[var(--mint)] px-2.5 py-0.5 rounded-full">

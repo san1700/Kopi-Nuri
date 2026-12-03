@@ -13,7 +13,8 @@ interface VoucherCardModalProps {
     pointsSpent: number;
     memberName?: string;
     memberCode?: string;
-    status?: "UNUSED" | "USED";
+    status?: "UNUSED" | "USED" | "CANCELLED";
+    items?: Array<{ slot: string; name: string }>;
     createdAt: Date | string;
     qrDataUrl?: string;
     usedAt?: Date | string | null;
@@ -92,7 +93,16 @@ export function VoucherCardModal({ voucher, onClose }: VoucherCardModalProps) {
               <h4 className="text-lg font-extrabold text-white print:text-black mt-0.5">
                 {voucher.rewardName}
               </h4>
-              <p className="text-xs font-semibold text-kopi-olive-light print:text-black mt-0.5">
+              {voucher.items && voucher.items.length > 0 && (
+                <ul className="mt-1.5 space-y-0.5 text-[11px] text-emerald-100 print:text-black">
+                  {voucher.items.map((it, idx) => (
+                    <li key={idx}>
+                      • {it.slot === "DRINK" ? "Minuman" : it.slot === "SNACK" ? "Snack" : it.slot === "FOOD" ? "Makanan" : it.slot}: <b>{it.name}</b>
+                    </li>
+                  ))}
+                </ul>
+              )}
+              <p className="text-xs font-semibold text-kopi-olive-light print:text-black mt-1">
                 -{voucher.pointsSpent} Poin
               </p>
             </div>
@@ -139,8 +149,13 @@ export function VoucherCardModal({ voucher, onClose }: VoucherCardModalProps) {
             </p>
 
             {voucher.status === "USED" && (
+              <div className="mt-2 py-1 px-3 rounded-full bg-emerald-700 text-white font-bold text-xs uppercase tracking-wider">
+                Penukaran Selesai / Diserahkan
+              </div>
+            )}
+            {voucher.status === "CANCELLED" && (
               <div className="mt-2 py-1 px-3 rounded-full bg-red-600 text-white font-bold text-xs uppercase tracking-wider">
-                Voucher Sudah Digunakan
+                Voucher Dibatalkan
               </div>
             )}
           </div>

@@ -39,6 +39,7 @@ export const SETTING_KEYS = {
   EARN_POINTS_PER_UNIT: "earn_points_per_unit",
   SIGNUP_BONUS: "signup_bonus",
   REDEEM_MIN_POINTS: "redeem_min_points",
+  REDEEM_DAILY_LIMIT: "redeem_daily_limit",
   LEVEL_SILVER_MIN: "level_silver_min",
   LEVEL_GOLD_MIN: "level_gold_min",
   LEVEL_PLATINUM_MIN: "level_platinum_min",

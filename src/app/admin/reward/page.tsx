@@ -10,6 +10,7 @@ import {
   RefreshCw,
   Loader2,
 } from "lucide-react";
+import { RewardCategory, RewardKind } from "@prisma/client";
 import {
   getRewardsList,
   toggleRewardActive,
@@ -21,6 +22,7 @@ import {
   PageHeader,
   StatusPill,
   EmptyState,
+  FilterChips,
 } from "@/components/ui/kopi-ui";
 
 interface RewardItem {
@@ -29,13 +31,20 @@ interface RewardItem {
   description: string | null;
   pointsCost: number;
   stock: number | null;
+  category: RewardCategory | null;
+  kind: RewardKind;
+  isBundleOption: boolean;
+  isRedeemableAlone: boolean;
   isActive: boolean;
   createdAt: Date | string;
   redemptionCount: number;
 }
 
+type CategoryFilter = "ALL" | "BUNDLE" | "DRINK" | "FOOD" | "SNACK" | "MERCH" | "BUNDLE_OPT";
+
 export default function AdminRewardPage() {
   const [rewards, setRewards] = useState<RewardItem[]>([]);
+  const [filter, setFilter] = useState<CategoryFilter>("ALL");
   const [loading, setLoading] = useState(true);
   const [formModalOpen, setFormModalOpen] = useState(false);
   const [editingReward, setEditingReward] = useState<RewardItem | null>(null);
@@ -96,11 +105,21 @@ export default function AdminRewardPage() {
     }
   }
 
+  const filteredRewards = rewards.filter((r) => {
+    if (filter === "BUNDLE") return r.kind === "BUNDLE";
+    if (filter === "MERCH") return r.kind === "MERCH" || r.category === "MERCH";
+    if (filter === "BUNDLE_OPT") return r.isBundleOption;
+    if (filter === "DRINK" || filter === "FOOD" || filter === "SNACK") {
+      return r.category === filter;
+    }
+    return true;
+  });
+
   return (
     <div>
       <PageHeader
         title="Katalog reward &amp; voucher"
-        subtitle="Kelola produk yang bisa ditukar dengan poin member."
+        subtitle="Kelola item tunggal, Paket 1000 Poin (isBundleOption), dan stok merchandise."
         actions={
           <>
             <button
@@ -128,6 +147,22 @@ export default function AdminRewardPage() {
         }
       />
 
+      <div className="mb-4">
+        <FilterChips
+          value={filter}
+          onChange={setFilter}
+          options={[
+            { label: `Semua (${rewards.length})`, value: "ALL" },
+            { label: "Paket 1000", value: "BUNDLE" },
+            { label: "Minuman", value: "DRINK" },
+            { label: "Makanan", value: "FOOD" },
+            { label: "Snack", value: "SNACK" },
+            { label: "Merchandise", value: "MERCH" },
+            { label: "Pilihan Paket", value: "BUNDLE_OPT" },
+          ]}
+        />
+      </div>
+
       {loading ? (
         <div
           className="bg-[var(--card)] border border-[var(--line)] rounded-[20px] p-14 text-center text-[var(--mut)]"
@@ -136,20 +171,20 @@ export default function AdminRewardPage() {
           <Loader2 size={26} className="animate-spin mx-auto mb-2 text-[var(--brand)]" />
           Memuat katalog reward...
         </div>
-      ) : rewards.length === 0 ? (
+      ) : filteredRewards.length === 0 ? (
         <div
           className="bg-[var(--card)] border border-[var(--line)] rounded-[20px] p-6"
           style={{ boxShadow: "var(--sh)" }}
         >
           <EmptyState
             icon={<Gift size={24} />}
-            title="Belum ada reward"
-            description="Klik tombol “Tambah reward baru” untuk menambahkan produk ke katalog."
+            title="Tidak ada reward pada kategori ini"
+            description="Ubah filter kategori atau tambahkan reward baru."
           />
         </div>
       ) : (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
-          {rewards.map((r) => (
+          {filteredRewards.map((r) => (
             <div
               key={r.id}
               className={`bg-[var(--card)] border border-[var(--line)] rounded-[20px] px-5 py-[18px] flex flex-col justify-between gap-4 transition-opacity ${
@@ -159,12 +194,34 @@ export default function AdminRewardPage() {
             >
               <div>
                 <div className="flex items-center justify-between gap-2">
-                  <span className="w-9 h-9 rounded-[11px] bg-[var(--mint)] text-[var(--brand)] grid place-items-center">
+                  <span className="w-9 h-9 rounded-[11px] bg-[var(--in)] border border-[var(--line)] text-[var(--brand)] grid place-items-center">
                     <Gift size={18} />
                   </span>
-                  <StatusPill variant={r.isActive ? "success" : "neutral"}>
-                    {r.isActive ? "Aktif" : "Nonaktif"}
-                  </StatusPill>
+                  <div className="flex items-center gap-1 flex-wrap justify-end">
+                    <StatusPill variant={r.isActive ? "success" : "neutral"}>
+                      {r.isActive ? "Aktif" : "Nonaktif"}
+                    </StatusPill>
+                  </div>
+                </div>
+
+                <div className="flex flex-wrap gap-1 mt-2.5">
+                  <span className="text-[11px] font-bold px-2 py-0.5 rounded-md bg-[var(--in)] border border-[var(--line)] text-[var(--mut)]">
+                    {r.kind === "BUNDLE"
+                      ? "BUNDLE"
+                      : r.kind === "MERCH"
+                      ? "MERCH"
+                      : r.category ?? "SINGLE"}
+                  </span>
+                  {r.isBundleOption && (
+                    <span className="text-[11px] font-bold px-2 py-0.5 rounded-md bg-[var(--mint)] text-[var(--brand)]">
+                      Pilihan Paket
+                    </span>
+                  )}
+                  {!r.isRedeemableAlone && (
+                    <span className="text-[11px] font-bold px-2 py-0.5 rounded-md bg-amber-500/15 text-amber-700 border border-amber-500/20">
+                      Khusus Paket
+                    </span>
+                  )}
                 </div>
 
                 <h3 className="font-bold text-[15px] text-[var(--ink)] mt-3 leading-snug">

@@ -8,9 +8,12 @@ import {
   Loader2,
   RefreshCw,
   SlidersHorizontal,
+  Ban,
+  X,
 } from "lucide-react";
 import { LedgerType } from "@prisma/client";
 import { getLedgerList } from "@/app/actions/ledger";
+import { cancelRedemption } from "@/app/actions/redemption";
 import { formatTanggalWaktu } from "@/lib/format";
 import { toast } from "sonner";
 import { AdjustPointsModal } from "@/components/adjust-points-modal";
@@ -52,9 +55,19 @@ interface LedgerItem {
   redemption: {
     id: string;
     voucherCode: string;
+    status?: "UNUSED" | "USED" | "CANCELLED";
+    cancelledAt?: Date | string | null;
+    cancelReason?: string | null;
     reward: {
       name: string;
+      kind?: string;
     };
+    items?: Array<{
+      slot: string;
+      reward: {
+        name: string;
+      };
+    }>;
   } | null;
 }
 
@@ -74,6 +87,14 @@ export function LedgerHistoryView({
   const [totalPages, setTotalPages] = useState(1);
   const [totalCount, setTotalCount] = useState(0);
   const [adjustModalOpen, setAdjustModalOpen] = useState(false);
+  const [cancelTarget, setCancelTarget] = useState<{
+    redemptionId: string;
+    voucherCode: string;
+    rewardName: string;
+    memberName: string;
+  } | null>(null);
+  const [cancelReason, setCancelReason] = useState("");
+  const [cancelling, setCancelling] = useState(false);
 
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -131,6 +152,28 @@ export function LedgerHistoryView({
     if (t === "REDEEM") return { label: "Tukar", variant: "warn" as const };
     if (t === "BONUS") return { label: "Bonus daftar", variant: "neutral" as const };
     return { label: "Koreksi", variant: "danger" as const };
+  }
+
+  async function handleConfirmCancel(e: React.FormEvent) {
+    e.preventDefault();
+    if (!cancelTarget) return;
+    setCancelling(true);
+    try {
+      await cancelRedemption({
+        redemptionId: cancelTarget.redemptionId,
+        reason: cancelReason,
+      });
+      toast.success(
+        `Penukaran ${cancelTarget.voucherCode} dibatalkan; poin & stok dikembalikan.`
+      );
+      setCancelTarget(null);
+      setCancelReason("");
+      loadData();
+    } catch (err: unknown) {
+      toast.error(err instanceof Error ? err.message : "Gagal membatalkan penukaran");
+    } finally {
+      setCancelling(false);
+    }
   }
 
   return (
@@ -281,13 +324,49 @@ export function LedgerHistoryView({
                   <td className="px-3.5 py-3 text-[13px] text-[var(--ink)]">
                     {item.note || "—"}
                     {item.redemption && (
-                      <span className="block text-[12px] font-mono text-[var(--mut)]">
-                        Voucher: {item.redemption.voucherCode}
-                      </span>
+                      <div className="mt-0.5 space-y-0.5">
+                        <span className="block text-[12px] font-mono text-[var(--mut)]">
+                          Voucher: {item.redemption.voucherCode}
+                          {item.redemption.status === "CANCELLED" && (
+                            <span className="ml-2 font-sans font-bold text-[var(--bad)]">
+                              (DIBATALKAN)
+                            </span>
+                          )}
+                        </span>
+                        {item.redemption.items && item.redemption.items.length > 0 && (
+                          <span className="block text-[11.5px] text-[var(--brand)] font-medium">
+                            Isi paket: {item.redemption.items.map((it) => it.reward.name).join(" + ")}
+                          </span>
+                        )}
+                      </div>
                     )}
                   </td>
                   <td className="px-3.5 py-3 text-[13px] text-[var(--mut)] whitespace-nowrap">
-                    {item.createdBy ? item.createdBy.name : "Sistem"}
+                    <div className="flex items-center gap-2">
+                      <span>{item.createdBy ? item.createdBy.name : "Sistem"}</span>
+                      {allowAdjust &&
+                        item.type === "REDEEM" &&
+                        item.redemption &&
+                        item.redemption.status !== "CANCELLED" && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setCancelTarget({
+                                redemptionId: item.redemption!.id,
+                                voucherCode: item.redemption!.voucherCode,
+                                rewardName: item.redemption!.reward.name,
+                                memberName: item.member.name,
+                              });
+                              setCancelReason("");
+                            }}
+                            className="inline-flex items-center gap-1 px-2 py-1 rounded-md text-[11.5px] font-semibold bg-[var(--badbg)] text-[var(--bad)] hover:opacity-90 cursor-pointer"
+                            title="Batalkan penukaran (Admin)"
+                          >
+                            <Ban size={12} />
+                            Batalkan
+                          </button>
+                        )}
+                    </div>
                   </td>
                 </tr>
               );
@@ -330,6 +409,66 @@ export function LedgerHistoryView({
           onClose={() => setAdjustModalOpen(false)}
           onSuccess={() => loadData()}
         />
+      )}
+
+      {cancelTarget && (
+        <div className="fixed inset-0 bg-black/55 z-50 flex items-center justify-center p-4">
+          <form
+            onSubmit={handleConfirmCancel}
+            className="bg-[var(--card)] border border-[var(--line)] rounded-[20px] max-w-md w-full p-6 space-y-4"
+            style={{ boxShadow: "var(--sh)" }}
+          >
+            <div className="flex items-center justify-between">
+              <h3 className="text-[17px] font-bold text-[var(--ink)]">
+                Batalkan Penukaran Reward
+              </h3>
+              <button
+                type="button"
+                onClick={() => setCancelTarget(null)}
+                className="p-1 text-[var(--mut)] hover:text-[var(--ink)] cursor-pointer"
+              >
+                <X size={18} />
+              </button>
+            </div>
+            <p className="text-[13px] text-[var(--mut)] leading-relaxed">
+              Penukaran <b className="text-[var(--ink)]">{cancelTarget.rewardName}</b> milik{" "}
+              <b className="text-[var(--ink)]">{cancelTarget.memberName}</b> (kode{" "}
+              <span className="font-mono">{cancelTarget.voucherCode}</span>) akan ditandai
+              dibatalkan. Sistem akan menulis entri koreksi poin baru dan mengembalikan stok.
+            </p>
+            <div>
+              <label className="block text-[12.5px] font-bold text-[var(--ink)] mb-1">
+                Alasan pembatalan (wajib) <span className="text-[var(--bad)]">*</span>
+              </label>
+              <textarea
+                required
+                minLength={3}
+                rows={3}
+                value={cancelReason}
+                onChange={(e) => setCancelReason(e.target.value)}
+                placeholder="Contoh: Salah pilih menu / member batal ambil"
+                className="w-full border border-[var(--line)] bg-[var(--in)] text-[var(--ink)] rounded-[12px] px-3.5 py-2.5 text-[13.5px] focus:outline-none focus:border-[var(--brand)]"
+              />
+            </div>
+            <div className="flex justify-end gap-2 pt-2">
+              <button
+                type="button"
+                onClick={() => setCancelTarget(null)}
+                className="border border-[var(--line)] bg-[var(--card)] text-[var(--ink)] rounded-[12px] px-4 py-2 text-[13.5px] font-semibold cursor-pointer"
+              >
+                Tutup
+              </button>
+              <button
+                type="submit"
+                disabled={cancelling || cancelReason.trim().length < 3}
+                className="bg-[var(--bad)] text-white rounded-[12px] px-4 py-2 text-[13.5px] font-semibold cursor-pointer disabled:opacity-50 inline-flex items-center gap-1.5"
+              >
+                {cancelling && <Loader2 size={15} className="animate-spin" />}
+                Ya, batalkan penukaran
+              </button>
+            </div>
+          </form>
+        </div>
       )}
     </div>
   );
