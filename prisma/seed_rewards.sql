@@ -20,10 +20,10 @@
 
 BEGIN;
 
--- 1. Setting batas penukaran harian per member (default: 2)
+-- 1. Setting batas penukaran harian per member (0 = tanpa batas)
 INSERT INTO "Setting" ("key", "value")
-VALUES ('redeem_daily_limit', '2')
-ON CONFLICT ("key") DO NOTHING;
+VALUES ('redeem_daily_limit', '0')
+ON CONFLICT ("key") DO UPDATE SET "value" = '0';
 
 -- 2. Daftar 17 reward aktif + 1 Merchandise placeholder resmi (sumber kebenaran sama dengan prisma/seed.ts)
 CREATE TEMP TABLE _official_rewards (

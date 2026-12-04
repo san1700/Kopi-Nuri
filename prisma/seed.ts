@@ -53,7 +53,7 @@ async function main() {
     { key: "earn_points_per_unit", value: "5" },
     { key: "signup_bonus", value: "10" },
     { key: "redeem_min_points", value: "100" },
-    { key: "redeem_daily_limit", value: "2" },
+    { key: "redeem_daily_limit", value: "0" },
     { key: "level_silver_min", value: "0" },
     { key: "level_gold_min", value: "500" },
     { key: "level_platinum_min", value: "1500" },

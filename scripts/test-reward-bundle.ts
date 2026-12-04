@@ -4,8 +4,8 @@ import { executeRedeemReward, executeCancelRedemption } from "../src/lib/redempt
 async function syncOfficialRewards() {
   await prisma.setting.upsert({
     where: { key: "redeem_daily_limit" },
-    update: {},
-    create: { key: "redeem_daily_limit", value: "2" },
+    update: { value: "0" },
+    create: { key: "redeem_daily_limit", value: "0" },
   });
 
   const official = [
@@ -56,7 +56,7 @@ async function syncOfficialRewards() {
   }
 }
 
-async function cleanupTest(code: string) {
+async function cleanupTest(code: string, cleanMerch = true) {
   const m = await prisma.member.findUnique({ where: { code } });
   if (m) {
     const reds = await prisma.redemption.findMany({ where: { memberId: m.id }, select: { id: true } });
@@ -68,7 +68,9 @@ async function cleanupTest(code: string) {
     await prisma.redemption.deleteMany({ where: { memberId: m.id } });
     await prisma.member.delete({ where: { id: m.id } });
   }
-  await prisma.reward.deleteMany({ where: { name: "TEST Merch Stok 1" } });
+  if (cleanMerch) {
+    await prisma.reward.deleteMany({ where: { name: "TEST Merch Stok 1" } });
+  }
 }
 
 async function main() {
@@ -335,11 +337,76 @@ async function main() {
   );
   if (!test9Pass) throw new Error("Uji 9 gagal");
 
-  // Restore setting & bersihkan data uji
-  if (prevLimit) {
-    await prisma.setting.update({ where: { key: "redeem_daily_limit" }, data: { value: prevLimit.value } });
+  // 10. Uji batas penukaran harian (0 = tanpa batas vs 2 = tolak penukaran ke-3)
+  await cleanupTest("TEST-LIM01", false);
+  await cleanupTest("TEST-LIM02", false);
+
+  // 10a. Batas 0 -> 3 penukaran beruntun berhasil
+  await prisma.setting.update({ where: { key: "redeem_daily_limit" }, data: { value: "0" } });
+  const lim0Member = await prisma.member.create({
+    data: {
+      code: "TEST-LIM01",
+      name: "Uji Tanpa Batas",
+      phone: "6281999888001",
+      pinHash: "hash",
+      isActive: true,
+    },
+  });
+  await prisma.pointLedger.create({
+    data: { memberId: lim0Member.id, points: 1000, type: "BONUS", note: "Modal uji limit 0" },
+  });
+  const lim0r1 = await executeRedeemReward({ memberId: lim0Member.id, rewardId: mineralWaterReward.id, actorId: adminUser.id, shift: "PAGI" });
+  const lim0r2 = await executeRedeemReward({ memberId: lim0Member.id, rewardId: mineralWaterReward.id, actorId: adminUser.id, shift: "PAGI" });
+  const lim0r3 = await executeRedeemReward({ memberId: lim0Member.id, rewardId: mineralWaterReward.id, actorId: adminUser.id, shift: "PAGI" });
+  const test10aPass = lim0r1.newBalance === 900 && lim0r2.newBalance === 800 && lim0r3.newBalance === 700;
+  console.log(
+    "10a. Batas 0: 3 penukaran beruntun berhasil:",
+    test10aPass ? "✅ LULUS" : "❌ GAGAL",
+    `(saldo akhir=${lim0r3.newBalance})`
+  );
+  if (!test10aPass) throw new Error("Uji 10a gagal");
+
+  // 10b. Batas 2 -> penukaran ke-3 ditolak
+  await prisma.setting.update({ where: { key: "redeem_daily_limit" }, data: { value: "2" } });
+  const lim2Member = await prisma.member.create({
+    data: {
+      code: "TEST-LIM02",
+      name: "Uji Batas 2",
+      phone: "6281999888002",
+      pinHash: "hash",
+      isActive: true,
+    },
+  });
+  await prisma.pointLedger.create({
+    data: { memberId: lim2Member.id, points: 1000, type: "BONUS", note: "Modal uji limit 2" },
+  });
+  await executeRedeemReward({ memberId: lim2Member.id, rewardId: mineralWaterReward.id, actorId: adminUser.id, shift: "PAGI" });
+  await executeRedeemReward({ memberId: lim2Member.id, rewardId: mineralWaterReward.id, actorId: adminUser.id, shift: "PAGI" });
+  let test10bPass = false;
+  let test10bDetail = "";
+  try {
+    await executeRedeemReward({ memberId: lim2Member.id, rewardId: mineralWaterReward.id, actorId: adminUser.id, shift: "PAGI" });
+    test10bDetail = "Penukaran ke-3 tidak ditolak";
+  } catch (e: unknown) {
+    const msg = e instanceof Error ? e.message : String(e);
+    test10bPass = msg.includes("Batas penukaran harian tercapai (2/2");
+    test10bDetail = msg;
   }
+  console.log(
+    "10b. Batas 2: penukaran ke-3 ditolak:",
+    test10bPass ? "✅ LULUS" : "❌ GAGAL",
+    `(${test10bDetail})`
+  );
+  if (!test10bPass) throw new Error(`Uji 10b gagal: ${test10bDetail}`);
+
+  // Restore setting (default '0') & bersihkan semua data uji
+  await prisma.setting.update({
+    where: { key: "redeem_daily_limit" },
+    data: { value: prevLimit ? prevLimit.value : "0" },
+  });
   await cleanupTest(testCode);
+  await cleanupTest("TEST-LIM01", false);
+  await cleanupTest("TEST-LIM02", false);
   void singleDrink;
   void singleFood;
   console.log("=== SEMUA PENGUJIAN SELESAI & LULUS 100% 🎉 ===");

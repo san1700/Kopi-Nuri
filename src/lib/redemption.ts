@@ -27,7 +27,7 @@ export function getWibTodayStart(): Date {
  */
 export async function getMemberTodayRedemptionStatus(memberId: string) {
   const todayStart = getWibTodayStart();
-  const [todayCount, dailyLimit] = await Promise.all([
+  const [todayCount, rawDailyLimit] = await Promise.all([
     prisma.redemption.count({
       where: {
         memberId,
@@ -35,13 +35,17 @@ export async function getMemberTodayRedemptionStatus(memberId: string) {
         status: { not: "CANCELLED" },
       },
     }),
-    getSettingNumber(SETTING_KEYS.REDEEM_DAILY_LIMIT).catch(() => 2),
+    getSettingNumber(SETTING_KEYS.REDEEM_DAILY_LIMIT).catch(() => 0),
   ]);
+
+  // Nilai <= 0 atau tidak valid berarti tanpa batas harian
+  const dailyLimit =
+    Number.isFinite(rawDailyLimit) && rawDailyLimit > 0 ? rawDailyLimit : 0;
 
   return {
     todayCount,
     dailyLimit,
-    limitReached: todayCount >= dailyLimit,
+    limitReached: dailyLimit > 0 && todayCount >= dailyLimit,
   };
 }
 
@@ -100,9 +104,10 @@ export async function executeRedeemReward(params: ExecuteRedeemParams) {
 
   const [redeemMinPoints, redeemDailyLimit] = await Promise.all([
     getSettingNumber(SETTING_KEYS.REDEEM_MIN_POINTS).catch(() => 100),
-    getSettingNumber(SETTING_KEYS.REDEEM_DAILY_LIMIT).catch(() => 2),
+    getSettingNumber(SETTING_KEYS.REDEEM_DAILY_LIMIT).catch(() => 0),
   ]);
 
+  const hasDailyLimit = Number.isFinite(redeemDailyLimit) && redeemDailyLimit > 0;
   const todayStart = getWibTodayStart();
 
   const result = await prisma.$transaction(
@@ -119,18 +124,20 @@ export async function executeRedeemReward(params: ExecuteRedeemParams) {
       if (!member) throw new Error("Member tidak ditemukan");
       if (!member.isActive) throw new Error("Member sedang nonaktif");
 
-      // 2. Cek batas penukaran harian
-      const todayCount = await tx.redemption.count({
-        where: {
-          memberId,
-          createdAt: { gte: todayStart },
-          status: { not: "CANCELLED" },
-        },
-      });
-      if (todayCount >= redeemDailyLimit) {
-        throw new Error(
-          `Batas penukaran harian tercapai (${todayCount}/${redeemDailyLimit} kali hari ini). Silakan coba lagi besok.`
-        );
+      // 2. Cek batas penukaran harian (lewati sepenuhnya jika redeem_daily_limit <= 0 atau tidak ada)
+      if (hasDailyLimit) {
+        const todayCount = await tx.redemption.count({
+          where: {
+            memberId,
+            createdAt: { gte: todayStart },
+            status: { not: "CANCELLED" },
+          },
+        });
+        if (todayCount >= redeemDailyLimit) {
+          throw new Error(
+            `Batas penukaran harian tercapai (${todayCount}/${redeemDailyLimit} kali hari ini). Silakan coba lagi besok.`
+          );
+        }
       }
 
       // 3. Cek Saldo Ulang di dalam transaksi
