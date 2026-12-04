@@ -267,8 +267,9 @@ export default function KasirTukarRewardPage() {
                       ...prev.todayRedemption,
                       todayCount: prev.todayRedemption.todayCount + 1,
                       limitReached:
+                        prev.todayRedemption.dailyLimit > 0 &&
                         prev.todayRedemption.todayCount + 1 >=
-                        prev.todayRedemption.dailyLimit,
+                          prev.todayRedemption.dailyLimit,
                     }
                   : undefined,
               }
@@ -296,7 +297,8 @@ export default function KasirTukarRewardPage() {
     }
   }
 
-  const limitReached = Boolean(member?.todayRedemption?.limitReached);
+  const hasDailyLimit = (member?.todayRedemption?.dailyLimit ?? 0) > 0;
+  const limitReached = Boolean(hasDailyLimit && member?.todayRedemption?.limitReached);
 
   return (
     <div>
@@ -371,7 +373,7 @@ export default function KasirTukarRewardPage() {
               </div>
             </div>
             <div className="flex items-center gap-5">
-              {member.todayRedemption && (
+              {hasDailyLimit && member.todayRedemption && (
                 <div className="text-right">
                   <span className="text-[11.5px] text-[var(--mut)] block">Tukar hari ini</span>
                   <StatusPill variant={limitReached ? "danger" : "neutral"}>

@@ -203,10 +203,10 @@ export function PengaturanClient({
                 className="border border-[var(--line)] bg-[var(--in)] text-[var(--ink)] rounded-[12px] px-3.5 py-2.5 text-[14px]"
               />
             </FormField>
-            <FormField label="Batas tukar harian" hint="redeem_daily_limit (per member/hari)">
+            <FormField label="Batas tukar harian" hint="redeem_daily_limit (0 = tanpa batas)">
               <input
                 type="number"
-                min={1}
+                min={0}
                 step={1}
                 value={settings.redeem_daily_limit}
                 onChange={(e) => updateField("redeem_daily_limit", e.target.value)}
