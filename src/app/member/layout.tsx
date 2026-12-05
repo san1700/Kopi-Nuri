@@ -1,10 +1,13 @@
 import type { Metadata, Viewport } from "next";
 import { SwRegister } from "@/app/member/sw-register";
 import { Toaster } from "sonner";
+import { buildShareMetadata } from "@/lib/metadata";
 
 export const metadata: Metadata = {
-  title: "Kopi Nuri — Portal Member",
-  description: "Program loyalitas Kopi Nuri Coffee & Space",
+  ...buildShareMetadata({
+    title: "Kopi Nuri — Portal Member",
+    description: "Program loyalitas Kopi Nuri Coffee & Space",
+  }),
   manifest: "/manifest.json",
   appleWebApp: {
     capable: true,

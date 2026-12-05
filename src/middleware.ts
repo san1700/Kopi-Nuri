@@ -85,7 +85,7 @@ export default auth((req) => {
 
 export const config = {
   matcher: [
-    "/((?!api/auth|api/cron|api/wa|_next/static|_next/image|favicon.ico|logo.png|icon-192.png|icon-512.png|manifest.json|sw.js).*)",
+    "/((?!api/auth|api/cron|api/wa|_next/static|_next/image|favicon.ico|logo.png|og-image.png|icon-192.png|icon-512.png|manifest.json|sw.js).*)",
   ],
 };
 
