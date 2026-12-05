@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Plus_Jakarta_Sans } from "next/font/google";
+import { buildShareMetadata, getMetadataBase } from "@/lib/metadata";
 import "./globals.css";
 
 const plusJakarta = Plus_Jakarta_Sans({
@@ -10,8 +11,18 @@ const plusJakarta = Plus_Jakarta_Sans({
 });
 
 export const metadata: Metadata = {
-  title: "Kopi Nuri — Sistem Poin Member",
-  description: "Sistem poin member berbasis QR Code untuk Kopi Nuri Coffee & Space",
+  metadataBase: getMetadataBase(),
+  ...buildShareMetadata({
+    title: "Kopi Nuri — Sistem Poin Member",
+    description: "Sistem poin member berbasis QR Code untuk Kopi Nuri Coffee & Space",
+  }),
+  icons: {
+    icon: [
+      { url: "/favicon.ico" },
+      { url: "/icon-192.png", sizes: "192x192", type: "image/png" },
+    ],
+    apple: [{ url: "/icon-192.png", sizes: "192x192", type: "image/png" }],
+  },
 };
 
 export default function RootLayout({
