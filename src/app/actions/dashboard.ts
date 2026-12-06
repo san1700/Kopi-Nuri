@@ -1,21 +1,14 @@
 "use server";
 
-import { auth } from "@/lib/auth";
 import prisma from "@/lib/prisma";
+import {
+  requireManager,
+  resolveBrandScope,
+  resolveBranchScope,
+} from "@/lib/auth-guard";
 import { getLevelFromTotal } from "@/lib/points";
 import { Shift } from "@prisma/client";
 
-async function requireAdmin() {
-  const session = await auth();
-  if (!session?.user || session.user.role !== "ADMIN") {
-    throw new Error("Akses ditolak: hanya ADMIN yang diizinkan");
-  }
-  return session.user;
-}
-
-/**
- * Helper konversi Date ke string tanggal WIB YYYY-MM-DD
- */
 function toWibDateKey(date: Date): string {
   return new Intl.DateTimeFormat("en-CA", {
     timeZone: "Asia/Jakarta",
@@ -25,33 +18,52 @@ function toWibDateKey(date: Date): string {
   }).format(date);
 }
 
-/**
- * Awal hari ini dalam WIB sebagai UTC Date
- */
 function getWibDayStart(daysAgo = 0): Date {
   const now = new Date();
   const wibTodayStr = toWibDateKey(now);
   const [y, m, d] = wibTodayStr.split("-").map(Number);
-  // 00:00:00 WIB = 17:00:00 UTC hari sebelumnya
   const startUtc = new Date(Date.UTC(y, m - 1, d, 0, 0, 0) - 7 * 60 * 60 * 1000);
   startUtc.setUTCDate(startUtc.getUTCDate() - daysAgo);
   return startUtc;
 }
 
-export async function getAdminDashboardData() {
-  await requireAdmin();
+export async function getAdminDashboardData(filters?: {
+  brandId?: string;
+  branchId?: string;
+}) {
+  const user = await requireManager();
+
+  const scopedBrandId =
+    user.role === "GM"
+      ? filters?.brandId && filters.brandId !== "ALL"
+        ? filters.brandId
+        : undefined
+      : resolveBrandScope(user, filters?.brandId);
+
+  const scopedBranchId =
+    user.role === "GM"
+      ? filters?.branchId && filters.branchId !== "ALL"
+        ? filters.branchId
+        : undefined
+      : resolveBranchScope(user, filters?.branchId);
+
+  const scopeWhere: { brandId?: string; branchId?: string } = {
+    ...(scopedBrandId ? { brandId: scopedBrandId } : {}),
+    ...(scopedBranchId ? { branchId: scopedBranchId } : {}),
+  };
 
   const todayStart = getWibDayStart(0);
-  const sevenDaysStart = getWibDayStart(6); // 7 hari termasuk hari ini
+  const sevenDaysStart = getWibDayStart(6);
   const weekAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000);
 
-  // Awal bulan ini dalam WIB (UTC Date)
   const now = new Date();
   const wibTodayStr = toWibDateKey(now);
   const [currentYear, currentMonth] = wibTodayStr.split("-").map(Number);
   const startOfMonth = new Date(
     Date.UTC(currentYear, currentMonth - 1, 1, 0, 0, 0) - 7 * 60 * 60 * 1000
   );
+
+  const waWhereBrand = scopedBrandId ? { brandId: scopedBrandId } : {};
 
   const [
     totalMembers,
@@ -66,25 +78,31 @@ export async function getAdminDashboardData() {
     recentActivities,
     waLogsLast7Days,
     waLogsThisMonth,
+    brands,
+    outlets,
   ] = await Promise.all([
-    prisma.member.count(),
-    prisma.member.count({ where: { isActive: true } }),
-    prisma.member.count({ where: { createdAt: { gte: weekAgo } } }),
+    prisma.member.count({ where: scopeWhere }),
+    prisma.member.count({ where: { ...scopeWhere, isActive: true } }),
+    prisma.member.count({ where: { ...scopeWhere, createdAt: { gte: weekAgo } } }),
     prisma.transaction.findMany({
-      where: { createdAt: { gte: todayStart } },
+      where: { ...scopeWhere, createdAt: { gte: todayStart } },
       select: { shift: true, amount: true, pointsEarned: true },
     }),
-    prisma.pointLedger.aggregate({ _sum: { points: true } }),
     prisma.pointLedger.aggregate({
-      where: { type: "REDEEM" },
+      where: scopeWhere,
+      _sum: { points: true },
+    }),
+    prisma.pointLedger.aggregate({
+      where: { ...scopeWhere, type: "REDEEM" },
       _sum: { points: true },
     }),
     prisma.transaction.findMany({
-      where: { createdAt: { gte: sevenDaysStart } },
+      where: { ...scopeWhere, createdAt: { gte: sevenDaysStart } },
       select: { amount: true, pointsEarned: true, createdAt: true },
     }),
     prisma.pointLedger.groupBy({
       by: ["memberId"],
+      where: scopeWhere,
       _sum: { points: true },
       orderBy: { _sum: { points: "desc" } },
       take: 10,
@@ -92,6 +110,7 @@ export async function getAdminDashboardData() {
     prisma.pointLedger.groupBy({
       by: ["memberId"],
       where: {
+        ...scopeWhere,
         OR: [
           { type: "EARN" },
           { type: "BONUS" },
@@ -101,25 +120,38 @@ export async function getAdminDashboardData() {
       _sum: { points: true },
     }),
     prisma.pointLedger.findMany({
+      where: scopeWhere,
       orderBy: { createdAt: "desc" },
       take: 5,
       include: {
         member: { select: { name: true, code: true } },
+        branch: { select: { name: true } },
       },
     }),
     prisma.waMessageLog.groupBy({
       by: ["status"],
-      where: { createdAt: { gte: weekAgo } },
+      where: { ...waWhereBrand, createdAt: { gte: weekAgo } },
       _count: { _all: true },
     }),
     prisma.waMessageLog.groupBy({
       by: ["status"],
-      where: { createdAt: { gte: startOfMonth } },
+      where: { ...waWhereBrand, createdAt: { gte: startOfMonth } },
       _count: { _all: true },
     }),
+    user.role === "GM"
+      ? prisma.brand.findMany({
+          orderBy: { name: "asc" },
+          select: { id: true, slug: true, name: true, isActive: true, primaryColor: true },
+        })
+      : Promise.resolve([]),
+    user.role === "GM"
+      ? prisma.branch.findMany({
+          orderBy: [{ isActive: "desc" }, { name: "asc" }],
+          select: { id: true, slug: true, name: true, brandId: true, isActive: true },
+        })
+      : Promise.resolve([]),
   ]);
 
-  // Transaksi & omzet hari ini per shift
   const shiftSummary: Record<Shift, { count: number; omzet: number; points: number }> = {
     PAGI: { count: 0, omzet: 0, points: 0 },
     SIANG: { count: 0, omzet: 0, points: 0 },
@@ -133,7 +165,6 @@ export async function getAdminDashboardData() {
     shiftSummary[tx.shift].points += tx.pointsEarned;
   }
 
-  // Grafik 7 hari
   const chartMap = new Map<
     string,
     { dateKey: string; label: string; omzet: number; transaksi: number; poin: number }
@@ -159,7 +190,6 @@ export async function getAdminDashboardData() {
   }
   const chart7Days = Array.from(chartMap.values());
 
-  // Top 5 member aktif berdasarkan saldo poin
   const earnedMap = new Map<string, number>();
   for (const g of earnedGroups) {
     earnedMap.set(g.memberId, g._sum.points ?? 0);
@@ -169,7 +199,7 @@ export async function getAdminDashboardData() {
     topIds.length > 0
       ? await prisma.member.findMany({
           where: { id: { in: topIds }, isActive: true },
-          select: { id: true, code: true, name: true },
+          select: { id: true, code: true, name: true, brandId: true },
         })
       : [];
   const memberInfoMap = new Map(topMembersData.map((m) => [m.id, m]));
@@ -186,7 +216,7 @@ export async function getAdminDashboardData() {
     const info = memberInfoMap.get(g.memberId);
     if (!info) continue;
     const totalEarned = earnedMap.get(g.memberId) ?? 0;
-    const level = await getLevelFromTotal(totalEarned);
+    const level = await getLevelFromTotal(totalEarned, info.brandId);
     topMembers.push({
       id: info.id,
       code: info.code,
@@ -197,13 +227,11 @@ export async function getAdminDashboardData() {
     if (topMembers.length >= 5) break;
   }
 
-  // Ringkasan WhatsApp 7 hari terakhir
   const waSummary = { SENT: 0, FAILED: 0, SKIPPED: 0, QUEUED: 0 };
   for (const row of waLogsLast7Days) {
     waSummary[row.status] = row._count._all;
   }
 
-  // Ringkasan WhatsApp bulan ini & perkiraan biaya (Rp 586 per pesan marketing Meta)
   const COST_PER_MARKETING_MSG = 586;
   const waThisMonth = {
     sent: 0,
@@ -220,7 +248,109 @@ export async function getAdminDashboardData() {
   waThisMonth.estimatedCost = waThisMonth.sent * COST_PER_MARKETING_MSG;
   waThisMonth.dryRunEstimatedCost = waThisMonth.skipped * COST_PER_MARKETING_MSG;
 
+  // Perbandingan antar outlet & antar brand (khusus GM)
+  let brandComparisons: Array<{
+    brandId: string;
+    brandName: string;
+    isActive: boolean;
+    memberCount: number;
+    txCount: number;
+    omzet: number;
+    pointsEarned: number;
+  }> = [];
+
+  let outletComparisons: Array<{
+    branchId: string;
+    branchName: string;
+    brandId: string;
+    brandName: string;
+    isActive: boolean;
+    memberCount: number;
+    txCount: number;
+    omzet: number;
+    pointsEarned: number;
+  }> = [];
+
+  if (user.role === "GM") {
+    const [txByBranch, membersByBranch] = await Promise.all([
+      prisma.transaction.groupBy({
+        by: ["branchId"],
+        where: scopedBrandId ? { brandId: scopedBrandId } : undefined,
+        _count: { _all: true },
+        _sum: { amount: true, pointsEarned: true },
+      }),
+      prisma.member.groupBy({
+        by: ["branchId"],
+        where: scopedBrandId ? { brandId: scopedBrandId } : undefined,
+        _count: { _all: true },
+      }),
+    ]);
+
+    const txBranchMap = new Map(txByBranch.map((t) => [t.branchId, t]));
+    const memBranchMap = new Map(membersByBranch.map((m) => [m.branchId, m._count._all]));
+    const brandLookup = new Map(brands.map((b) => [b.id, b]));
+
+    outletComparisons = outlets
+      .filter((o) => !scopedBrandId || o.brandId === scopedBrandId)
+      .map((o) => {
+        const txAgg = txBranchMap.get(o.id);
+        return {
+          branchId: o.id,
+          branchName: o.name,
+          brandId: o.brandId,
+          brandName: brandLookup.get(o.brandId)?.name ?? "-",
+          isActive: o.isActive,
+          memberCount: memBranchMap.get(o.id) ?? 0,
+          txCount: txAgg?._count._all ?? 0,
+          omzet: txAgg?._sum.amount ?? 0,
+          pointsEarned: txAgg?._sum.pointsEarned ?? 0,
+        };
+      });
+
+    const brandAggMap = new Map<
+      string,
+      { memberCount: number; txCount: number; omzet: number; pointsEarned: number }
+    >();
+    for (const o of outletComparisons) {
+      const curr = brandAggMap.get(o.brandId) ?? {
+        memberCount: 0,
+        txCount: 0,
+        omzet: 0,
+        pointsEarned: 0,
+      };
+      curr.memberCount += o.memberCount;
+      curr.txCount += o.txCount;
+      curr.omzet += o.omzet;
+      curr.pointsEarned += o.pointsEarned;
+      brandAggMap.set(o.brandId, curr);
+    }
+
+    brandComparisons = brands.map((b) => {
+      const agg = brandAggMap.get(b.id) ?? {
+        memberCount: 0,
+        txCount: 0,
+        omzet: 0,
+        pointsEarned: 0,
+      };
+      return {
+        brandId: b.id,
+        brandName: b.name,
+        isActive: b.isActive,
+        ...agg,
+      };
+    });
+  }
+
   return {
+    role: user.role,
+    scope: {
+      brandId: scopedBrandId ?? "ALL",
+      branchId: scopedBranchId ?? "ALL",
+      brandName: user.brandName,
+      branchName: user.branchName,
+    },
+    brands,
+    outlets,
     kpis: {
       totalMembers,
       activeMembers,
@@ -236,6 +366,7 @@ export async function getAdminDashboardData() {
     recentActivities,
     waSummary,
     waThisMonth,
+    brandComparisons,
+    outletComparisons,
   };
 }
-

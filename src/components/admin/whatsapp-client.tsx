@@ -2,7 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { sendTestWhatsapp } from "@/app/actions/whatsapp";
+import { sendTestWhatsapp, updateBrandWaConfig } from "@/app/actions/whatsapp";
 import { formatPhoneDisplay } from "@/lib/phone";
 import { toast } from "sonner";
 import {
@@ -11,6 +11,7 @@ import {
   AlertTriangle,
   CheckCircle2,
   Loader2,
+  Save,
 } from "lucide-react";
 import {
   PageHeader,
@@ -37,13 +38,34 @@ interface WaLogItem {
   };
 }
 
+interface BrandWaItem {
+  id: string;
+  slug: string;
+  name: string;
+  isActive: boolean;
+  waProvider: string;
+  waBaseUrl: string | null;
+  waDeviceId: string | null;
+  waTemplateComeback: string | null;
+  waDryRun: boolean;
+}
+
 interface DashboardProps {
   data: {
+    brands: BrandWaItem[];
+    selectedBrand: BrandWaItem;
     config: {
+      provider: "gateway" | "meta";
       dryRun: boolean;
+      envDryRun: boolean;
+      brandDryRun: boolean;
       templateName: string;
+      baseUrl: string;
+      deviceId: string;
       apiVersion: string;
       hasCredentials: boolean;
+      hasGatewayKey: boolean;
+      hasMetaCredentials: boolean;
       inactiveDays: number;
       cooldownDays: number;
       templatePreview: string;
@@ -80,6 +102,15 @@ export function WhatsappClient({ data, currentStatus }: DashboardProps) {
   const [phone, setPhone] = useState("");
   const [testName, setTestName] = useState("Sahabat Nuri");
   const [testPoints, setTestPoints] = useState("120");
+  const [waProvider, setWaProvider] = useState<"gateway" | "meta">(
+    data.config.provider
+  );
+  const [waBaseUrl, setWaBaseUrl] = useState(data.config.baseUrl);
+  const [waDeviceId, setWaDeviceId] = useState(data.config.deviceId);
+  const [waTemplateComeback, setWaTemplateComeback] = useState(
+    data.config.templateName
+  );
+  const [waDryRun, setWaDryRun] = useState(data.config.brandDryRun);
   const [lastPreview, setLastPreview] = useState<{
     to: string;
     status: string;
@@ -87,17 +118,45 @@ export function WhatsappClient({ data, currentStatus }: DashboardProps) {
     loggedToMember: boolean;
   } | null>(null);
 
-  function handleStatusFilter(status: string) {
+  function buildUrl(next: { brandId?: string; status?: string; page?: number }) {
     const params = new URLSearchParams();
-    if (status !== "ALL") params.set("status", status);
-    router.push(`/admin/whatsapp${params.toString() ? `?${params.toString()}` : ""}`);
+    params.set("brandId", next.brandId ?? data.selectedBrand.id);
+    const st = next.status ?? currentStatus;
+    if (st !== "ALL") params.set("status", st);
+    if (next.page && next.page > 1) params.set("page", String(next.page));
+    return `/admin/whatsapp?${params.toString()}`;
+  }
+
+  function handleStatusFilter(status: string) {
+    router.push(buildUrl({ status, page: 1 }));
   }
 
   function handlePageChange(newPage: number) {
-    const params = new URLSearchParams();
-    if (currentStatus !== "ALL") params.set("status", currentStatus);
-    params.set("page", String(newPage));
-    router.push(`/admin/whatsapp?${params.toString()}`);
+    router.push(buildUrl({ page: newPage }));
+  }
+
+  function handleSaveConfig(e: React.FormEvent) {
+    e.preventDefault();
+    startTransition(async () => {
+      try {
+        const res = await updateBrandWaConfig({
+          brandId: data.selectedBrand.id,
+          waProvider,
+          waBaseUrl: waBaseUrl.trim() || undefined,
+          waDeviceId: waDeviceId.trim() || undefined,
+          waTemplateComeback: waTemplateComeback.trim() || "comeback_template",
+          waDryRun,
+        });
+        if (!res.success) {
+          toast.error(res.error || "Gagal menyimpan konfigurasi WhatsApp");
+          return;
+        }
+        toast.success(`Konfigurasi WhatsApp ${data.selectedBrand.name} disimpan`);
+        router.refresh();
+      } catch (err: unknown) {
+        toast.error(err instanceof Error ? err.message : "Terjadi kesalahan");
+      }
+    });
   }
 
   function handleSendTest(e: React.FormEvent) {
@@ -108,54 +167,74 @@ export function WhatsappClient({ data, currentStatus }: DashboardProps) {
     }
 
     startTransition(async () => {
-      const fd = new FormData();
-      fd.set("phone", phone.trim());
-      fd.set("name", testName.trim() || "Sahabat Nuri");
-      fd.set("points", testPoints.trim() || "120");
+      try {
+        const fd = new FormData();
+        fd.set("brandId", data.selectedBrand.id);
+        fd.set("phone", phone.trim());
+        fd.set("name", testName.trim() || "Sahabat Nuri");
+        fd.set("points", testPoints.trim() || "120");
 
-      const res = await sendTestWhatsapp(fd);
-      if (!res.success) {
-        toast.error(res.error || "Gagal mengirim uji WhatsApp");
-        return;
+        const res = await sendTestWhatsapp(fd);
+        if (!res.success) {
+          toast.error(res.error || "Gagal mengirim uji WhatsApp");
+          return;
+        }
+
+        setLastPreview({
+          to: res.to!,
+          status: res.status!,
+          previewMessage: res.previewMessage!,
+          loggedToMember: Boolean(res.loggedToMember),
+        });
+
+        if (res.dryRun) {
+          toast.success(`Simulasi DRY RUN (${res.provider}) berhasil ke ${res.to}`);
+        } else {
+          toast.success(`Pesan uji terkirim via ${res.provider} ke ${res.to}`);
+        }
+        router.refresh();
+      } catch (err: unknown) {
+        toast.error(err instanceof Error ? err.message : "Gagal mengirim uji");
       }
-
-      setLastPreview({
-        to: res.to!,
-        status: res.status!,
-        previewMessage: res.previewMessage!,
-        loggedToMember: Boolean(res.loggedToMember),
-      });
-
-      if (res.dryRun) {
-        toast.success(`Simulasi DRY RUN berhasil (${res.to})`);
-      } else {
-        toast.success(`Pesan uji terkirim ke ${res.to}`);
-      }
-      router.refresh();
     });
   }
 
   return (
     <div>
       <PageHeader
-        title="WhatsApp comeback"
-        subtitle="Pantau log pesan ajakan kembali dan uji kirim template Meta Cloud API."
+        title="WhatsApp comeback (GM)"
+        subtitle={`Penyedia utama WAGateway + cadangan Meta Cloud API per brand (${data.selectedBrand.name}). API key dikelola melalui environment variable.`}
         actions={
-          data.config.dryRun ? (
-            <span className="inline-flex items-center gap-2 font-semibold text-[13px] px-3.5 py-2 rounded-[12px] bg-[var(--warnbg)] text-[var(--warn)]">
-              <AlertTriangle size={16} />
-              Mode dry run aktif (WA_DRY_RUN=true)
-            </span>
-          ) : (
-            <span className="inline-flex items-center gap-2 font-semibold text-[13px] px-3.5 py-2 rounded-[12px] bg-[var(--mint)] text-[var(--brand)]">
-              <CheckCircle2 size={16} />
-              Mode live ({data.config.apiVersion})
-            </span>
-          )
+          <div className="flex flex-wrap items-center gap-2">
+            <select
+              aria-label="Pilih Brand WhatsApp"
+              value={data.selectedBrand.id}
+              onChange={(e) =>
+                router.push(buildUrl({ brandId: e.target.value, page: 1 }))
+              }
+              className="border border-[var(--line)] bg-[var(--card)] text-[var(--ink)] rounded-[12px] px-3 py-2 text-[13.5px] font-semibold"
+            >
+              {data.brands.map((b) => (
+                <option key={b.id} value={b.id}>
+                  {b.name} {b.isActive ? "" : "(Belum Rilis)"}
+                </option>
+              ))}
+            </select>
+            {data.config.dryRun ? (
+              <span className="inline-flex items-center gap-2 font-semibold text-[13px] px-3.5 py-2 rounded-[12px] bg-[var(--warnbg)] text-[var(--warn)]">
+                <AlertTriangle size={16} />
+                Dry run aktif ({data.config.provider})
+              </span>
+            ) : (
+              <span className="inline-flex items-center gap-2 font-semibold text-[13px] px-3.5 py-2 rounded-[12px] bg-[var(--mint)] text-[var(--brand)]">
+                <CheckCircle2 size={16} />
+                Live ({data.config.provider})
+              </span>
+            )}
+          </div>
         }
       />
 
-      {/* 4 StatCard */}
       <section className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
         <StatCard label="Member opt-in WA" value={data.stats.optInCount} />
         <StatCard
@@ -175,59 +254,91 @@ export function WhatsappClient({ data, currentStatus }: DashboardProps) {
         />
       </section>
 
-      {/* Template Info + Send Test Grid */}
       <section className="grid grid-cols-1 lg:grid-cols-2 gap-4 mt-4">
-        {/* Template & Rules */}
-        <div
-          className="bg-[var(--card)] border border-[var(--line)] rounded-[20px] px-5 py-[18px]"
+        {/* Konfigurasi Driver & Template */}
+        <form
+          onSubmit={handleSaveConfig}
+          className="bg-[var(--card)] border border-[var(--line)] rounded-[20px] px-5 py-[18px] space-y-3.5"
           style={{ boxShadow: "var(--sh)" }}
         >
-          <h2 className="text-[16px] font-bold text-[var(--ink)] mb-3.5">
-            Template &amp; aturan pengiriman
-          </h2>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-            <div className="bg-[var(--bg)] rounded-[14px] px-3.5 py-3">
-              <small className="block text-[var(--mut)] text-[12px]">Nama template</small>
-              <b className="font-mono text-[var(--ink)]">{data.config.templateName}</b>
-            </div>
-            <div className="bg-[var(--bg)] rounded-[14px] px-3.5 py-3">
-              <small className="block text-[var(--mut)] text-[12px]">
-                Graph API &amp; kredensial
-              </small>
-              <b className="text-[var(--ink)]">
-                {data.config.apiVersion} ·{" "}
-                {data.config.hasCredentials ? "terisi" : "belum diisi"}
-              </b>
-            </div>
-            <div className="bg-[var(--bg)] rounded-[14px] px-3.5 py-3">
-              <small className="block text-[var(--mut)] text-[12px]">
-                Batas tidak berkunjung
-              </small>
-              <b className="text-[var(--ink)]">&gt; {data.config.inactiveDays} hari</b>
-            </div>
-            <div className="bg-[var(--bg)] rounded-[14px] px-3.5 py-3">
-              <small className="block text-[var(--mut)] text-[12px]">
-                Cooldown &amp; jam kirim
-              </small>
-              <b className="text-[var(--ink)]">
-                {data.config.cooldownDays} hari · 09.00–20.00 WIB
-              </b>
-            </div>
+          <div className="flex items-center justify-between gap-2">
+            <h2 className="text-[16px] font-bold text-[var(--ink)]">
+              Konfigurasi provider ({data.selectedBrand.name})
+            </h2>
+            <StatusPill variant={data.config.hasCredentials ? "success" : "warn"}>
+              {data.config.hasCredentials ? "Key Env Terisi" : "Key Env Kosong"}
+            </StatusPill>
           </div>
 
-          <div className="bg-[var(--mint)] rounded-[16px] p-4 mt-3">
-            <b className="text-[var(--brand)] block text-[13.5px]">Pratinjau isi template Meta</b>
-            <p className="text-[13px] text-[var(--ink)] mt-1.5 leading-relaxed whitespace-pre-line font-medium">
-              {data.config.templatePreview}
-            </p>
-            <div className="flex flex-wrap gap-1.5 mt-2.5">
-              <StatusPill variant="success">Sapaan: Bestie Nuri</StatusPill>
-              <StatusPill variant="neutral">Kategori: Marketing</StatusPill>
-              <StatusPill variant="warn">Trigger: 3 hari tidak berkunjung</StatusPill>
-            </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <FormField label="Penyedia utama">
+              <select
+                value={waProvider}
+                onChange={(e) => setWaProvider(e.target.value as "gateway" | "meta")}
+                className="border border-[var(--line)] bg-[var(--in)] text-[var(--ink)] rounded-[12px] px-3.5 py-2.5 text-[14px]"
+              >
+                <option value="gateway">WAGateway (Utama / Non-resmi)</option>
+                <option value="meta">Meta Cloud API (Cadangan)</option>
+              </select>
+            </FormField>
+
+            <FormField label="Nama template / referensi">
+              <input
+                type="text"
+                value={waTemplateComeback}
+                onChange={(e) => setWaTemplateComeback(e.target.value)}
+                className="border border-[var(--line)] bg-[var(--in)] text-[var(--ink)] rounded-[12px] px-3.5 py-2.5 text-[14px]"
+              />
+            </FormField>
           </div>
-        </div>
+
+          {waProvider === "gateway" && (
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <FormField label="Base URL WAGateway" hint="Endpoint tanpa /messages/send">
+                <input
+                  type="url"
+                  value={waBaseUrl}
+                  onChange={(e) => setWaBaseUrl(e.target.value)}
+                  placeholder="https://eatoreh.alifauzan.my.id/api"
+                  className="border border-[var(--line)] bg-[var(--in)] text-[var(--ink)] rounded-[12px] px-3.5 py-2.5 text-[14px]"
+                />
+              </FormField>
+              <FormField label="Device ID (opsional)" hint="Kosongkan jika hanya 1 device">
+                <input
+                  type="text"
+                  value={waDeviceId}
+                  onChange={(e) => setWaDeviceId(e.target.value)}
+                  placeholder="opsional"
+                  className="border border-[var(--line)] bg-[var(--in)] text-[var(--ink)] rounded-[12px] px-3.5 py-2.5 text-[14px]"
+                />
+              </FormField>
+            </div>
+          )}
+
+          <label className="flex items-center gap-2.5 text-[13.5px] font-medium text-[var(--ink)] cursor-pointer pt-1">
+            <input
+              type="checkbox"
+              checked={waDryRun}
+              onChange={(e) => setWaDryRun(e.target.checked)}
+              className="h-4 w-4 rounded-sm accent-[var(--btn)]"
+            />
+            <span>Mode dry run khusus brand ini (simulasi tanpa kirim WA sungguhan)</span>
+          </label>
+
+          <div className="bg-[var(--bg)] rounded-[14px] px-3.5 py-2.5 text-[12.5px] text-[var(--mut)]">
+            Aturan brand: tidak berkunjung &gt; <b>{data.config.inactiveDays} hari</b> · cooldown{" "}
+            <b>{data.config.cooldownDays} hari</b> · jam kirim 09.00–20.00 WIB.
+          </div>
+
+          <button
+            type="submit"
+            disabled={isPending}
+            className="w-full inline-flex items-center justify-center gap-2 border border-[var(--line)] bg-[var(--in)] hover:bg-[var(--mint)] text-[var(--ink)] rounded-[12px] py-2.5 text-[14px] font-semibold cursor-pointer disabled:opacity-50"
+          >
+            {isPending ? <Loader2 size={16} className="animate-spin" /> : <Save size={16} />}
+            Simpan pengaturan WhatsApp brand
+          </button>
+        </form>
 
         {/* Form Kirim Uji */}
         <div
@@ -277,12 +388,19 @@ export function WhatsappClient({ data, currentStatus }: DashboardProps) {
               {isPending ? <Loader2 size={17} className="animate-spin" /> : <Send size={17} />}
               {data.config.dryRun
                 ? "Simulasikan kirim uji (dry run)"
-                : "Kirim uji sekarang"}
+                : `Kirim uji sekarang (${data.config.provider})`}
             </button>
           </form>
 
+          <div className="bg-[var(--mint)] rounded-[16px] p-3.5 mt-3.5">
+            <b className="text-[var(--brand)] block text-[13px]">Pratinjau isi pesan</b>
+            <p className="text-[12.5px] text-[var(--ink)] mt-1 whitespace-pre-line leading-relaxed">
+              {data.config.templatePreview}
+            </p>
+          </div>
+
           {lastPreview && (
-            <div className="mt-3.5 bg-[var(--bg)] border border-[var(--line)] rounded-[14px] p-3.5 text-[12.5px] space-y-1">
+            <div className="mt-3 bg-[var(--bg)] border border-[var(--line)] rounded-[14px] p-3.5 text-[12.5px] space-y-1">
               <b className="text-[var(--ink)]">
                 Hasil uji: {lastPreview.status} → {lastPreview.to}
                 {lastPreview.loggedToMember ? " (Tercatat di WaMessageLog)" : ""}

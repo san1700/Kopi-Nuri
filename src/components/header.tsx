@@ -27,7 +27,11 @@ export function Header() {
   }
 
   const roleBadge =
-    session?.user?.role === "ADMIN" ? "Admin" : "Kasir";
+    session?.user?.role === "GM"
+      ? "General Manager"
+      : session?.user?.role === "SM"
+      ? "Store Manager"
+      : "Kasir";
 
   return (
     <header className="h-14 bg-white dark:bg-kopi-dark-card border-b border-gray-100 dark:border-gray-800 flex items-center justify-between px-6 sticky top-0 z-10">

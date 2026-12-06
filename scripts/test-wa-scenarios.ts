@@ -7,9 +7,15 @@ async function main() {
   console.log("=== PENGUJIAN SKENARIO LOGIKA WHATSAPP COMEBACK ===");
   process.env.WA_DRY_RUN = "true";
 
+  const pilotBranch = await prisma.branch.findFirst({
+    where: { isActive: true },
+    select: { id: true, brandId: true },
+  });
+  if (!pilotBranch) throw new Error("Pilot branch tidak ditemukan");
+
   const [inactiveDays, cooldownDays] = await Promise.all([
-    getSettingNumber(SETTING_KEYS.WA_INACTIVE_DAYS).catch(() => 3),
-    getSettingNumber(SETTING_KEYS.WA_COOLDOWN_DAYS).catch(() => 7),
+    getSettingNumber(SETTING_KEYS.WA_INACTIVE_DAYS, pilotBranch.brandId).catch(() => 3),
+    getSettingNumber(SETTING_KEYS.WA_COOLDOWN_DAYS, pilotBranch.brandId).catch(() => 7),
   ]);
 
   console.log(`Setting aktif: wa_inactive_days = ${inactiveDays}, wa_cooldown_days = ${cooldownDays}`);
@@ -35,6 +41,8 @@ async function main() {
   // Member A: transaksi 2 hari lalu (baseline = 2 hari lalu) -> TIDAK DIKIRIM (karena < 3 hari)
   const memberA = await prisma.member.create({
     data: {
+      brandId: pilotBranch.brandId,
+      branchId: pilotBranch.id,
       code: "TEST-A",
       name: "Member A (2 Hari)",
       phone: "081299990001",
@@ -50,6 +58,8 @@ async function main() {
   // Member B: transaksi 4 hari lalu (baseline = 4 hari lalu) -> DIKIRIM
   const memberB = await prisma.member.create({
     data: {
+      brandId: pilotBranch.brandId,
+      branchId: pilotBranch.id,
       code: "TEST-B",
       name: "Member B (4 Hari)",
       phone: "081299990002",
@@ -65,6 +75,8 @@ async function main() {
   // Member C: belum pernah transaksi, daftar 5 hari lalu (baseline = 5 hari lalu) -> DIKIRIM
   const memberC = await prisma.member.create({
     data: {
+      brandId: pilotBranch.brandId,
+      branchId: pilotBranch.id,
       code: "TEST-C",
       name: "Member C (Baru 5 Hari)",
       phone: "081299990003",
@@ -80,6 +92,8 @@ async function main() {
   // Member D: waOptIn = false -> TIDAK DIKIRIM
   const memberD = await prisma.member.create({
     data: {
+      brandId: pilotBranch.brandId,
+      branchId: pilotBranch.id,
       code: "TEST-D",
       name: "Member D (OptOut)",
       phone: "081299990004",

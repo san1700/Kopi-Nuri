@@ -18,15 +18,16 @@ export default async function KasirLayout({
   const session = await auth();
 
   if (!session) redirect("/login");
-  if (session.user.role !== "ADMIN" && session.user.role !== "CASHIER") {
+  if (session.user.role === "GM") {
+    redirect("/admin");
+  }
+  if (session.user.role !== "SM" && session.user.role !== "CASHIER") {
     redirect("/login");
   }
 
-  const sidebarRole = session.user.role === "ADMIN" ? "ADMIN" : "CASHIER";
-
   return (
     <Providers>
-      <AppShell role={sidebarRole}>{children}</AppShell>
+      <AppShell role={session.user.role}>{children}</AppShell>
     </Providers>
   );
 }

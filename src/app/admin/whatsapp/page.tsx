@@ -8,11 +8,11 @@ export const dynamic = "force-dynamic";
 export default async function AdminWhatsappPage({
   searchParams,
 }: {
-  searchParams: Promise<{ status?: string; page?: string }>;
+  searchParams: Promise<{ brandId?: string; status?: string; page?: string }>;
 }) {
   const session = await auth();
-  if (!session?.user || session.user.role !== "ADMIN") {
-    redirect("/login");
+  if (!session?.user || session.user.role !== "GM") {
+    redirect("/admin");
   }
 
   const sp = await searchParams;
@@ -20,10 +20,10 @@ export default async function AdminWhatsappPage({
   const page = Number(sp.page || "1") || 1;
 
   const data = await getWhatsappDashboardData({
+    brandId: sp.brandId,
     status: status === "ALL" ? undefined : status,
     page,
   });
 
   return <WhatsappClient data={data} currentStatus={status} />;
 }
-

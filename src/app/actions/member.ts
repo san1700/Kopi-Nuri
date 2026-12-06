@@ -1,39 +1,48 @@
 "use server";
 
 import prisma from "@/lib/prisma";
-import { auth } from "@/lib/auth";
+import {
+  requireStaff,
+  requireSM,
+  resolveBrandScope,
+  resolveBranchScope,
+  assertOutletAccess,
+} from "@/lib/auth-guard";
 import { normalizePhone } from "@/lib/phone";
 import { getSettingNumber, SETTING_KEYS } from "@/lib/settings";
 import { getMemberBalance, getMemberLevel } from "@/lib/points";
+import { generateMemberQrDataUrl } from "@/lib/qr";
 import { z } from "zod";
 import { revalidatePath } from "next/cache";
+
+export { generateMemberQrDataUrl };
 
 const MemberSchema = z.object({
   name: z.string().trim().min(2, "Nama minimal 2 karakter"),
   phone: z.string().trim().min(8, "Nomor HP minimal 8 digit"),
-  email: z.string().trim().email("Format email tidak valid").optional().or(z.literal("")),
+  email: z
+    .string()
+    .trim()
+    .email("Format email tidak valid")
+    .optional()
+    .or(z.literal("")),
   waOptIn: z.boolean().default(false),
+  branchId: z.string().optional(),
 });
 
 export type MemberFormData = z.infer<typeof MemberSchema>;
 
 /**
- * Generate next sequential member code: MBR-000001
- * Aman dari race condition dengan retry loop
+ * Generate kode member berurutan per brand: MBR-000001
  */
-async function getNextMemberCode(): Promise<string> {
+async function getNextMemberCode(brandId: string): Promise<string> {
   const lastMember = await prisma.member.findFirst({
     where: {
-      code: {
-        startsWith: "MBR-",
-      },
+      brandId,
+      code: { startsWith: "MBR-" },
     },
-    orderBy: {
-      code: "desc",
-    },
-    select: {
-      code: true,
-    },
+    orderBy: { code: "desc" },
+    select: { code: true },
   });
 
   if (!lastMember) {
@@ -46,57 +55,71 @@ async function getNextMemberCode(): Promise<string> {
 }
 
 /**
- * Buat Member Baru (Hanya ADMIN)
- * Otomatis memasukkan bonus pendaftaran (BONUS, 10 poin dari Setting)
+ * Buat Member Baru (hanya SM untuk outletnya sendiri; GM hanya lihat saja)
+ * - Nomor HP unik per Brand
  */
 export async function createMember(data: MemberFormData) {
-  const session = await auth();
-  const user = session?.user as { id: string; role: string } | undefined;
-  if (!user || user.role !== "ADMIN") {
-    throw new Error("Akses ditolak: Hanya ADMIN yang dapat mendaftarkan member");
-  }
-
+  const user = await requireSM();
   const validated = MemberSchema.parse(data);
   const normalizedPhone = normalizePhone(validated.phone);
 
-  // Cek keunikan nomor HP
+  const targetBranchId = resolveBranchScope(user, validated.branchId);
+  if (!targetBranchId) {
+    throw new Error("Akun SM belum terikat ke outlet");
+  }
+
+  const branch = await prisma.branch.findUnique({
+    where: { id: targetBranchId },
+    select: { id: true, brandId: true },
+  });
+  if (!branch) throw new Error("Outlet tidak ditemukan");
+
+  const brandId = branch.brandId;
+
   const existingPhone = await prisma.member.findUnique({
-    where: { phone: normalizedPhone },
+    where: { brandId_phone: { brandId, phone: normalizedPhone } },
   });
 
   if (existingPhone) {
-    throw new Error(`Nomor HP ${normalizedPhone} sudah terdaftar atas nama ${existingPhone.name}`);
+    throw new Error(
+      `Nomor HP ${normalizedPhone} sudah terdaftar di brand ini atas nama ${existingPhone.name}`
+    );
   }
 
-  const signupBonus = await getSettingNumber(SETTING_KEYS.SIGNUP_BONUS).catch(() => 10);
+  const signupBonus = await getSettingNumber(
+    SETTING_KEYS.SIGNUP_BONUS,
+    brandId
+  ).catch(() => 10);
 
-  // Retry loop untuk mencegah race condition kode member unik
   let attempts = 0;
   const maxAttempts = 5;
 
   while (attempts < maxAttempts) {
     attempts++;
-    const code = await getNextMemberCode();
+    const code = await getNextMemberCode(brandId);
 
     try {
       const result = await prisma.$transaction(async (tx) => {
         const member = await tx.member.create({
           data: {
+            brandId,
+            branchId: branch.id,
             code,
             name: validated.name,
             phone: normalizedPhone,
             email: validated.email || null,
-            source: "ADMIN",
+            source: "SM",
             isActive: true,
             waOptIn: validated.waOptIn,
             waOptInAt: validated.waOptIn ? new Date() : null,
           },
         });
 
-        // Masukkan bonus pendaftaran
         if (signupBonus > 0) {
           await tx.pointLedger.create({
             data: {
+              brandId,
+              branchId: branch.id,
               memberId: member.id,
               points: signupBonus,
               type: "BONUS",
@@ -113,7 +136,6 @@ export async function createMember(data: MemberFormData) {
       return { success: true, member: result };
     } catch (err: unknown) {
       const error = err as { code?: string; message?: string };
-      // Prisma P2002 adalah Unique Constraint Failed
       if (error?.code === "P2002" && attempts < maxAttempts) {
         continue;
       }
@@ -125,28 +147,36 @@ export async function createMember(data: MemberFormData) {
 }
 
 /**
- * Update Member (Hanya ADMIN)
+ * Update Member (hanya SM untuk outlet sendiri; GM bersifat lihat saja)
  */
 export async function updateMember(id: string, data: MemberFormData) {
-  const session = await auth();
-  const user = session?.user as { id: string; role: string } | undefined;
-  if (!user || user.role !== "ADMIN") {
-    throw new Error("Akses ditolak: Hanya ADMIN yang dapat mengubah member");
+  const user = await requireSM();
+  const existingMember = await prisma.member.findUnique({
+    where: { id },
+    select: { id: true, brandId: true, branchId: true },
+  });
+
+  if (!existingMember) {
+    throw new Error("Member tidak ditemukan");
   }
+
+  assertOutletAccess(user, existingMember.branchId, existingMember.brandId);
 
   const validated = MemberSchema.parse(data);
   const normalizedPhone = normalizePhone(validated.phone);
 
-  // Cek nomor HP jika berubah
-  const existing = await prisma.member.findFirst({
+  const phoneConflict = await prisma.member.findFirst({
     where: {
+      brandId: existingMember.brandId,
       phone: normalizedPhone,
       NOT: { id },
     },
   });
 
-  if (existing) {
-    throw new Error(`Nomor HP ${normalizedPhone} sudah digunakan oleh member lain (${existing.name})`);
+  if (phoneConflict) {
+    throw new Error(
+      `Nomor HP ${normalizedPhone} sudah digunakan oleh member lain (${phoneConflict.name})`
+    );
   }
 
   const updated = await prisma.member.update({
@@ -164,23 +194,21 @@ export async function updateMember(id: string, data: MemberFormData) {
 }
 
 /**
- * Toggle Status Aktif / Nonaktif Member (Hanya ADMIN)
+ * Toggle Status Aktif / Nonaktif Member (hanya SM untuk outlet sendiri; GM bersifat lihat saja)
  */
 export async function toggleMemberActive(id: string) {
-  const session = await auth();
-  const user = session?.user as { id: string; role: string } | undefined;
-  if (!user || user.role !== "ADMIN") {
-    throw new Error("Akses ditolak: Hanya ADMIN yang dapat mengubah status member");
-  }
+  const user = await requireSM();
 
   const member = await prisma.member.findUnique({
     where: { id },
-    select: { isActive: true },
+    select: { isActive: true, brandId: true, branchId: true },
   });
 
   if (!member) {
     throw new Error("Member tidak ditemukan");
   }
+
+  assertOutletAccess(user, member.branchId, member.brandId);
 
   const updated = await prisma.member.update({
     where: { id },
@@ -193,22 +221,20 @@ export async function toggleMemberActive(id: string) {
   return { success: true, isActive: updated.isActive };
 }
 
-import { generateMemberQrDataUrl } from "@/lib/qr";
-export { generateMemberQrDataUrl };
-
 /**
- * Ambil daftar member dengan paginasi, pencarian, dan kalkulasi saldo & level
+ * Ambil daftar member dengan paginasi & scoping Brand/Outlet:
+ * - GM: opsional filter brandId / branchId
+ * - SM: terkunci ke outlet sendiri (branchId)
+ * - CASHIER: terkunci ke brand outlet sendiri
  */
 export async function getMembersList(params: {
   search?: string;
   page?: number;
   limit?: number;
+  brandId?: string;
+  branchId?: string;
 }) {
-  const session = await auth();
-  const role = (session?.user as { role?: string } | undefined)?.role;
-  if (!session?.user || (role !== "ADMIN" && role !== "CASHIER")) {
-    throw new Error("Akses ditolak: hanya staf yang diizinkan");
-  }
+  const user = await requireStaff();
 
   const search = params.search?.trim();
   const page = Math.max(1, params.page || 1);
@@ -216,6 +242,25 @@ export async function getMembersList(params: {
   const skip = (page - 1) * limit;
 
   const whereClause: Record<string, unknown> = {};
+
+  if (user.role === "GM") {
+    if (params.brandId && params.brandId !== "ALL") {
+      whereClause.brandId = params.brandId;
+    }
+    if (params.branchId && params.branchId !== "ALL") {
+      whereClause.branchId = params.branchId;
+    }
+  } else if (user.role === "SM") {
+    const scopedBranchId = resolveBranchScope(user, params.branchId);
+    const scopedBrandId = resolveBrandScope(user, params.brandId);
+    whereClause.branchId = scopedBranchId;
+    whereClause.brandId = scopedBrandId;
+  } else {
+    whereClause.brandId = resolveBrandScope(user, params.brandId);
+    if (params.branchId) {
+      whereClause.branchId = resolveBranchScope(user, params.branchId);
+    }
+  }
 
   if (search) {
     const normalizedPhoneSearch = search.replace(/\D/g, "");
@@ -236,6 +281,8 @@ export async function getMembersList(params: {
       skip,
       take: limit,
       include: {
+        branch: { select: { id: true, name: true } },
+        brand: { select: { id: true, name: true, slug: true, logoUrl: true, primaryColor: true } },
         _count: {
           select: { transactions: true },
         },
@@ -243,12 +290,11 @@ export async function getMembersList(params: {
     }),
   ]);
 
-  // Hitung saldo dan level untuk tiap member
   const enrichedMembers = await Promise.all(
     members.map(async (m) => {
       const [balance, level] = await Promise.all([
         getMemberBalance(m.id),
-        getMemberLevel(m.id),
+        getMemberLevel(m.id, m.brandId),
       ]);
       return {
         ...m,

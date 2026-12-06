@@ -1,6 +1,5 @@
 import prisma from "../src/lib/prisma";
 import {
-  calcEarnedPoints,
   createTransaction,
   getMemberBalance,
   getMemberLevel,
@@ -17,7 +16,7 @@ async function runTahap2DoDTests() {
   // Ambil user admin dan kasir
   const admin = await prisma.user.findUnique({ where: { username: "admin" } });
   const cashier = await prisma.user.findUnique({ where: { username: "kasir" } });
-  const branch = await prisma.branch.findFirst();
+  const branch = await prisma.branch.findFirst({ where: { isActive: true } });
 
   if (!admin || !cashier || !branch) {
     throw new Error("Admin/Kasir/Branch belum ter-seed!");
@@ -29,16 +28,18 @@ async function runTahap2DoDTests() {
   const normalizedPhone = normalizePhone(testPhone);
 
   // Bersihkan data tes jika sebelumnya sudah ada
-  const existingMember = await prisma.member.findUnique({ where: { phone: normalizedPhone } });
+  const existingMember = await prisma.member.findUnique({
+    where: { brandId_phone: { brandId: branch.brandId, phone: normalizedPhone } },
+  });
   if (existingMember) {
     await prisma.pointLedger.deleteMany({ where: { memberId: existingMember.id } });
     await prisma.transaction.deleteMany({ where: { memberId: existingMember.id } });
     await prisma.member.delete({ where: { id: existingMember.id } });
   }
 
-  // Cari kode terakhir
+  // Cari kode terakhir per brand
   const lastMember = await prisma.member.findFirst({
-    where: { code: { startsWith: "MBR-" } },
+    where: { brandId: branch.brandId, code: { startsWith: "MBR-" } },
     orderBy: { code: "desc" },
   });
   const nextNum = lastMember ? parseInt(lastMember.code.replace("MBR-", ""), 10) + 1 : 1;
@@ -47,17 +48,21 @@ async function runTahap2DoDTests() {
   const member = await prisma.$transaction(async (tx) => {
     const m = await tx.member.create({
       data: {
+        brandId: branch.brandId,
+        branchId: branch.id,
         code: testCode,
         name: "Member Uji DoD",
         phone: normalizedPhone,
         email: "uji@kopinuri.test",
-        source: "ADMIN",
+        source: "SM",
         isActive: true,
       },
     });
 
     await tx.pointLedger.create({
       data: {
+        brandId: branch.brandId,
+        branchId: branch.id,
         memberId: m.id,
         points: 10,
         type: "BONUS",
@@ -134,7 +139,7 @@ async function runTahap2DoDTests() {
   // --- UJI 5: Level Member dan Total Poin Terakumulasi ---
   console.log("--- UJI 5: Evaluasi Level Member ---");
   const totalEarned = await getMemberTotalEarned(member.id);
-  const level = await getMemberLevel(member.id);
+  const level = await getMemberLevel(member.id, branch.brandId);
   console.log(`✓ Total poin diperoleh historis: ${totalEarned} poin`);
   console.log(`✓ Tier Level: ${level} (Silver: 0-499, Gold: 500-1499, Platinum: 1500+)`);
   console.log("-> HASIL UJI 5: LULUS (PASS)\n");

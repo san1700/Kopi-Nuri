@@ -7,8 +7,10 @@ import { RewardCategory, RewardKind } from "@prisma/client";
 import { createReward, updateReward, RewardFormData } from "@/app/actions/reward";
 
 interface RewardFormModalProps {
+  brandId?: string;
   initialData?: {
     id: string;
+    brandId?: string;
     name: string;
     description?: string | null;
     pointsCost: number;
@@ -24,6 +26,7 @@ interface RewardFormModalProps {
 }
 
 export function RewardFormModal({
+  brandId,
   initialData,
   onClose,
   onSuccess,
@@ -97,6 +100,7 @@ export function RewardFormModal({
 
     try {
       const data: RewardFormData = {
+        brandId: initialData?.brandId ?? brandId,
         name: name.trim(),
         description: description.trim() || undefined,
         pointsCost,

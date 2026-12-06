@@ -1,13 +1,33 @@
+import { Prisma, PrismaClient } from "@prisma/client";
 import prisma from "@/lib/prisma";
+
+export type SettingsClient = PrismaClient | Prisma.TransactionClient;
 
 export type SettingsMap = Record<string, string>;
 
+export const DEFAULT_BRAND_SETTINGS_MAP: Record<string, string> = {
+  earn_rupiah_unit: "10000",
+  earn_points_per_unit: "5",
+  signup_bonus: "10",
+  redeem_min_points: "100",
+  redeem_daily_limit: "0",
+  level_silver_min: "0",
+  level_gold_min: "500",
+  level_platinum_min: "1500",
+  wa_inactive_days: "3",
+  wa_cooldown_days: "7",
+  wa_enable_comeback: "true",
+  wa_enable_welcome: "false",
+  wa_enable_transaction: "false",
+  wa_enable_redemption: "false",
+};
+
 /**
- * Baca semua Setting dari database
+ * Baca semua Setting untuk 1 Brand dari database
  */
-export async function getAllSettings(): Promise<SettingsMap> {
-  const rows = await prisma.setting.findMany();
-  const map: SettingsMap = {};
+export async function getAllSettings(brandId: string): Promise<SettingsMap> {
+  const rows = await prisma.setting.findMany({ where: { brandId } });
+  const map: SettingsMap = { ...DEFAULT_BRAND_SETTINGS_MAP };
   for (const row of rows) {
     map[row.key] = row.value;
   }
@@ -15,18 +35,28 @@ export async function getAllSettings(): Promise<SettingsMap> {
 }
 
 /**
- * Baca satu Setting berdasarkan key
+ * Baca satu Setting berdasarkan key & brandId
  */
-export async function getSetting(key: string): Promise<string | null> {
-  const row = await prisma.setting.findUnique({ where: { key } });
-  return row?.value ?? null;
+export async function getSetting(
+  key: string,
+  brandId: string,
+  db: SettingsClient = prisma
+): Promise<string | null> {
+  const row = await db.setting.findUnique({
+    where: { brandId_key: { brandId, key } },
+  });
+  return row?.value ?? DEFAULT_BRAND_SETTINGS_MAP[key] ?? null;
 }
 
 /**
- * Baca satu Setting berdasarkan key, kembalikan sebagai number
+ * Baca satu Setting berdasarkan key & brandId, kembalikan sebagai number
  */
-export async function getSettingNumber(key: string): Promise<number> {
-  const val = await getSetting(key);
+export async function getSettingNumber(
+  key: string,
+  brandId: string,
+  db: SettingsClient = prisma
+): Promise<number> {
+  const val = await getSetting(key, brandId, db);
   if (val === null) throw new Error(`Setting "${key}" tidak ditemukan`);
   return Number(val);
 }
@@ -50,4 +80,3 @@ export const SETTING_KEYS = {
   WA_ENABLE_TRANSACTION: "wa_enable_transaction",
   WA_ENABLE_REDEMPTION: "wa_enable_redemption",
 } as const;
-

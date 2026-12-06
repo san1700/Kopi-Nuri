@@ -1,78 +1,65 @@
 import { PrismaClient } from "@prisma/client";
 import { hash } from "bcryptjs";
+import { ensureBrandsOutletsAndSettings } from "./brand-outlet-data";
 
 const prisma = new PrismaClient();
 
 async function main() {
   console.log("🌱 Seeding database...");
 
-  // 1. Branch
-  const branch = await prisma.branch.upsert({
-    where: { id: "branch-pusat" },
-    update: {},
-    create: {
-      id: "branch-pusat",
-      name: "Kopi Nuri Pusat",
-      address: "Jl. Contoh No. 1, Jakarta",
-    },
+  // 1. Brands (5), Outlets (16, pilot aktif = Kopi Nuri Concat), & Settings per Brand
+  const { brandMap, outletMap } = await ensureBrandsOutletsAndSettings(prisma, {
+    overwriteSettings: true,
   });
-  console.log("✅ Branch:", branch.name);
+  const kopiNuri = brandMap.get("kopi-nuri-indonesia")!;
+  const branch = outletMap.get("kopi-nuri-concat")!;
+  console.log("✅ Brands & Outlets seeded (pilot aktif:", branch.name + ")");
 
-  // 2. Users (ADMIN + CASHIER)
+  // 2. Users (GM + SM Concat + CASHIER Concat)
+  const gmHash = await hash("gm123456", 12);
   const adminHash = await hash("admin123", 12);
   const cashierHash = await hash("kasir123", 12);
 
-  const admin = await prisma.user.upsert({
-    where: { username: "admin" },
+  await prisma.user.upsert({
+    where: { username: "gm" },
     update: {},
     create: {
-      name: "Administrator",
+      name: "General Manager Bento Group",
+      username: "gm",
+      passwordHash: gmHash,
+      role: "GM",
+      brandId: null,
+      branchId: null,
+    },
+  });
+
+  const sm = await prisma.user.upsert({
+    where: { username: "admin" },
+    update: { role: "SM", brandId: kopiNuri.id, branchId: branch.id },
+    create: {
+      name: "SM Kopi Nuri Concat",
       username: "admin",
       passwordHash: adminHash,
-      role: "ADMIN",
+      role: "SM",
+      brandId: kopiNuri.id,
       branchId: branch.id,
     },
   });
 
   const cashier = await prisma.user.upsert({
     where: { username: "kasir" },
-    update: {},
+    update: { brandId: kopiNuri.id, branchId: branch.id },
     create: {
       name: "Kasir 1",
       username: "kasir",
       passwordHash: cashierHash,
       role: "CASHIER",
+      brandId: kopiNuri.id,
       branchId: branch.id,
     },
   });
-  console.log("✅ Users: admin, kasir");
-
-  // 3. Settings
-  const settings = [
-    { key: "earn_rupiah_unit", value: "10000" },
-    { key: "earn_points_per_unit", value: "5" },
-    { key: "signup_bonus", value: "10" },
-    { key: "redeem_min_points", value: "100" },
-    { key: "redeem_daily_limit", value: "0" },
-    { key: "level_silver_min", value: "0" },
-    { key: "level_gold_min", value: "500" },
-    { key: "level_platinum_min", value: "1500" },
-    { key: "wa_inactive_days", value: "3" },
-    { key: "wa_cooldown_days", value: "7" },
-    { key: "wa_enable_comeback", value: "true" },
-    { key: "wa_enable_welcome", value: "false" },
-    { key: "wa_enable_transaction", value: "false" },
-    { key: "wa_enable_redemption", value: "false" },
-  ];
-
-  for (const s of settings) {
-    await prisma.setting.upsert({
-      where: { key: s.key },
-      update: { value: s.value },
-      create: s,
-    });
-  }
-  console.log("✅ Settings:", settings.length, "entries");
+  console.log("✅ Users: gm (GM), admin (SM), kasir (CASHIER)");
+  console.log("✅ Settings seeded for all 5 brands");
 
   // 4. Rewards (Single 100/500, Pilihan Paket isBundleOption, Paket 1000 Poin, Merchandise)
   const rewards = [
@@ -283,18 +270,18 @@ async function main() {
 
   for (const r of rewards) {
     const existing = await prisma.reward.findFirst({
-      where: { name: r.name },
+      where: { brandId: kopiNuri.id, name: r.name },
     });
     if (existing) {
       await prisma.reward.update({
         where: { id: existing.id },
-        data: r,
+        data: { ...r, brandId: kopiNuri.id },
       });
     } else {
-      await prisma.reward.create({ data: r });
+      await prisma.reward.create({ data: { ...r, brandId: kopiNuri.id } });
     }
   }
-  console.log("✅ Rewards:", rewards.length, "items");
+  console.log("✅ Rewards (Kopi Nuri):", rewards.length, "items");
 
   // 5. Members + Transaksi + Ledger
   const memberData = [
@@ -326,15 +313,17 @@ async function main() {
     const md = memberData[i];
     const code = `MBR-${String(i + 1).padStart(6, "0")}`;
 
-    // Upsert member
+    // Upsert member per brand
     const member = await prisma.member.upsert({
-      where: { code },
+      where: { brandId_code: { brandId: kopiNuri.id, code } },
       update: {},
       create: {
+        brandId: kopiNuri.id,
+        branchId: branch.id,
         code,
         name: md.name,
         phone: md.phone,
-        source: "ADMIN",
+        source: "SM",
         waOptIn: i % 3 === 0, // Beberapa opt-in WA
         waOptInAt: i % 3 === 0 ? new Date() : null,
       },
@@ -349,11 +338,13 @@ async function main() {
       // Bonus signup: 10 poin
       await prisma.pointLedger.create({
         data: {
+          brandId: kopiNuri.id,
+          branchId: branch.id,
           memberId: member.id,
           points: signupBonus,
           type: "BONUS",
           note: "Bonus pendaftaran member baru",
-          createdById: admin.id,
+          createdById: sm.id,
         },
       });
     }
@@ -377,8 +368,9 @@ async function main() {
 
         const tx = await prisma.transaction.create({
           data: {
+            brandId: kopiNuri.id,
             memberId: member.id,
-            cashierId: t % 2 === 0 ? admin.id : cashier.id,
+            cashierId: t % 2 === 0 ? sm.id : cashier.id,
             branchId: branch.id,
             shift,
             amount,
@@ -392,12 +384,14 @@ async function main() {
         if (pointsEarned > 0) {
           await prisma.pointLedger.create({
             data: {
+              brandId: kopiNuri.id,
+              branchId: branch.id,
               memberId: member.id,
               points: pointsEarned,
               type: "EARN",
               note: `Transaksi ${formatRp(amount)}`,
               transactionId: tx.id,
-              createdById: t % 2 === 0 ? admin.id : cashier.id,
+              createdById: t % 2 === 0 ? sm.id : cashier.id,
               createdAt: txDate,
             },
           });

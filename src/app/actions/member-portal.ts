@@ -5,7 +5,8 @@ import { normalizePhone } from "@/lib/phone";
 import { getSettingNumber, SETTING_KEYS } from "@/lib/settings";
 import { getMemberBalance, getMemberLevelInfo } from "@/lib/points";
 import { generateMemberQrDataUrl } from "@/lib/qr";
-import { LedgerType } from "@prisma/client";
+import { sendTemplate } from "@/lib/whatsapp";
+import { LedgerType, type MemberSegment } from "@prisma/client";
 import {
   setMemberSession,
   getMemberSession,
@@ -21,21 +22,116 @@ import {
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 
+const MEMBER_SEGMENT_VALUES = [
+  "MAHASISWA",
+  "PELAJAR",
+  "PEKERJA",
+  "UMUM",
+] as const satisfies readonly MemberSegment[];
+
+const MemberSegmentSchema = z.enum(MEMBER_SEGMENT_VALUES, {
+  message:
+    "Kategori status wajib dipilih (Mahasiswa, Pelajar, Pekerja, atau Umum)",
+});
+
 const RegisterSchema = z.object({
   name: z.string().trim().min(2, "Nama minimal 2 karakter"),
   phone: z.string().trim().min(8, "Nomor HP minimal 8 digit"),
-  email: z.string().trim().email("Format email tidak valid").optional().or(z.literal("")),
-  pin: z.string().trim().regex(/^\d{4,6}$/, "PIN harus 4-6 digit angka"),
+  email: z
+    .string()
+    .trim()
+    .email("Format email tidak valid")
+    .optional()
+    .or(z.literal("")),
+  pin: z
+    .string()
+    .min(6, "Kata sandi minimal 6 karakter")
+    .max(64, "Kata sandi maksimal 64 karakter")
+    .refine((val) => !/\s/.test(val), "Kata sandi tidak boleh mengandung spasi"),
+  segment: MemberSegmentSchema,
   waOptIn: z.boolean().default(false),
+  brandId: z.string().optional(),
+  branchId: z.string().optional(),
 });
 
-const LoginSchema = z.object({
-  phone: z.string().trim().min(8, "Nomor HP minimal 8 digit"),
-  pin: z.string().trim().regex(/^\d{4,6}$/, "PIN harus 4-6 digit"),
-});
+async function resolveTargetBrandAndOutlet(input?: {
+  brandId?: string;
+  brandSlug?: string;
+  branchId?: string;
+}) {
+  if (input?.branchId) {
+    const branch = await prisma.branch.findUnique({
+      where: { id: input.branchId },
+      include: { brand: true },
+    });
+    if (branch) {
+      return { brand: branch.brand, branch };
+    }
+  }
+
+  if (input?.brandId) {
+    const brand = await prisma.brand.findUnique({
+      where: { id: input.brandId },
+    });
+    if (brand) {
+      const branch = await prisma.branch.findFirst({
+        where: { brandId: brand.id },
+        orderBy: [{ isActive: "desc" }, { createdAt: "asc" }],
+      });
+      if (branch) return { brand, branch };
+    }
+  }
+
+  if (input?.brandSlug) {
+    const brand = await prisma.brand.findUnique({
+      where: { slug: input.brandSlug },
+    });
+    if (brand) {
+      const branch = await prisma.branch.findFirst({
+        where: { brandId: brand.id },
+        orderBy: [{ isActive: "desc" }, { createdAt: "asc" }],
+      });
+      if (branch) return { brand, branch };
+    }
+  }
+
+  // Default pilot: Kopi Nuri Indonesia -> Kopi Nuri Concat
+  const pilotBranch = await prisma.branch.findFirst({
+    where: { isActive: true },
+    orderBy: { createdAt: "asc" },
+    include: { brand: true },
+  });
+  if (!pilotBranch) {
+    throw new Error("Outlet aktif tidak ditemukan");
+  }
+  return { brand: pilotBranch.brand, branch: pilotBranch };
+}
 
 /**
- * Langkah 1 registrasi: validasi data dan kirim OTP simulasi
+ * Daftar brand & outlet aktif yang boleh tampil di Portal Member (fase pilot: hanya Kopi Nuri Concat)
+ */
+export async function getActivePortalBrands() {
+  const brands = await prisma.brand.findMany({
+    where: { isActive: true },
+    orderBy: { name: "asc" },
+    select: {
+      id: true,
+      slug: true,
+      name: true,
+      logoUrl: true,
+      primaryColor: true,
+      branches: {
+        where: { isActive: true },
+        orderBy: { name: "asc" },
+        select: { id: true, slug: true, name: true },
+      },
+    },
+  });
+  return brands;
+}
+
+/**
+ * Langkah 1 registrasi: validasi data dan kirim OTP (scoped ke brand)
  */
 export async function requestMemberOtp(formData: FormData) {
   const rawData = {
@@ -43,7 +139,10 @@ export async function requestMemberOtp(formData: FormData) {
     phone: formData.get("phone") as string,
     email: formData.get("email") as string,
     pin: formData.get("pin") as string,
+    segment: formData.get("segment") as string,
     waOptIn: formData.get("waOptIn") === "true",
+    brandId: (formData.get("brandId") as string) || undefined,
+    branchId: (formData.get("branchId") as string) || undefined,
   };
 
   const validated = RegisterSchema.safeParse(rawData);
@@ -54,19 +153,25 @@ export async function requestMemberOtp(formData: FormData) {
     };
   }
 
+  const { brand, branch } = await resolveTargetBrandAndOutlet({
+    brandId: validated.data.brandId,
+    branchId: validated.data.branchId,
+  });
+
   const phone = normalizePhone(validated.data.phone);
 
-  // Cek apakah nomor sudah terdaftar
-  const existing = await prisma.member.findUnique({ where: { phone } });
+  // Cek keunikan nomor HP per Brand
+  const existing = await prisma.member.findUnique({
+    where: { brandId_phone: { brandId: brand.id, phone } },
+  });
   if (existing) {
     return {
       success: false,
-      error: `Nomor HP ${phone} sudah terdaftar. Silakan login.`,
+      error: `Nomor HP ${phone} sudah terdaftar di ${brand.name}. Silakan login.`,
     };
   }
 
-  // Generate OTP simulasi (di production: kirim via WhatsApp)
-  const otpResult = await generateOtp(phone);
+  const otpResult = await generateOtp(phone, brand.id);
   if (!otpResult.ok) {
     return {
       success: false,
@@ -74,58 +179,102 @@ export async function requestMemberOtp(formData: FormData) {
     };
   }
 
-  // Mode simulasi: kembalikan OTP di response (akan dihapus saat WhatsApp aktif)
+  // Opsional kirim OTP via WAGateway jika WA_SEND_OTP="true" dan mode live
+  const shouldSendRealOtp =
+    process.env.WA_SEND_OTP === "true" &&
+    process.env.WA_DRY_RUN === "false" &&
+    !brand.waDryRun;
+
+  if (shouldSendRealOtp) {
+    await sendTemplate(phone, "member_otp", [otpResult.otp], {
+      brandId: brand.id,
+      brandSlug: brand.slug,
+      provider: brand.waProvider,
+      baseUrl: brand.waBaseUrl,
+      deviceId: brand.waDeviceId,
+      dryRun: brand.waDryRun,
+      customBody: `Kode OTP pendaftaran member ${brand.name} Anda adalah *${otpResult.otp}*. Berlaku 5 menit. Jangan bagikan kode ini kepada siapa pun.`,
+    });
+  }
+
   return {
     success: true,
     phone,
-    // OTP dikembalikan hanya untuk mode simulasi
-    // Ganti dengan: success: true (tanpa OTP) saat WhatsApp aktif
-    simulatedOtp: otpResult.otp,
+    brandId: brand.id,
+    branchId: branch.id,
+    simulatedOtp: shouldSendRealOtp ? undefined : otpResult.otp,
     message: `Kode OTP telah dikirim ke ${phone}`,
   };
 }
 
 /**
- * Langkah 2 registrasi: verifikasi OTP dan buat akun member
+ * Langkah 2 registrasi: verifikasi OTP dan buat akun member (terikat Brand + Outlet)
  */
 export async function verifyOtpAndRegister(formData: FormData) {
-  const phone = formData.get("phone") as string;
+  const phone = normalizePhone((formData.get("phone") as string) || "");
   const otp = formData.get("otp") as string;
   const name = formData.get("name") as string;
   const email = formData.get("email") as string;
   const pin = formData.get("pin") as string;
+  const rawSegment = formData.get("segment") as string;
   const waOptIn = formData.get("waOptIn") === "true";
+  const reqBrandId = (formData.get("brandId") as string) || undefined;
+  const reqBranchId = (formData.get("branchId") as string) || undefined;
 
   if (!phone || !otp || !name || !pin) {
     return { success: false, error: "Data tidak lengkap" };
   }
 
-  // Verifikasi OTP
-  const otpCheck = await verifyOtp(phone, otp);
+  if (pin.length < 6 || pin.length > 64 || /\s/.test(pin)) {
+    return {
+      success: false,
+      error: "Kata sandi minimal 6 karakter dan tanpa spasi",
+    };
+  }
+
+  const parsedSegment = MemberSegmentSchema.safeParse(rawSegment);
+  if (!parsedSegment.success) {
+    return {
+      success: false,
+      error: "Kategori status wajib dipilih (Mahasiswa, Pelajar, Pekerja, atau Umum)",
+    };
+  }
+
+  const { brand, branch } = await resolveTargetBrandAndOutlet({
+    brandId: reqBrandId,
+    branchId: reqBranchId,
+  });
+
+  const otpCheck = await verifyOtp(phone, otp, brand.id);
   if (!otpCheck.valid) {
     return {
       success: false,
-      error: otpCheck.error || "Kode OTP tidak valid atau sudah kadaluarsa. Silakan minta kode baru.",
+      error:
+        otpCheck.error ||
+        "Kode OTP tidak valid atau sudah kadaluarsa. Silakan minta kode baru.",
     };
   }
 
-  // Cek sekali lagi apakah nomor sudah terdaftar (race condition)
-  const existing = await prisma.member.findUnique({ where: { phone } });
+  const existing = await prisma.member.findUnique({
+    where: { brandId_phone: { brandId: brand.id, phone } },
+  });
   if (existing) {
     return {
       success: false,
-      error: `Nomor HP ${phone} sudah terdaftar.`,
+      error: `Nomor HP ${phone} sudah terdaftar di ${brand.name}.`,
     };
   }
 
-  // Generate kode member berikutnya
-  const signupBonus = await getSettingNumber(SETTING_KEYS.SIGNUP_BONUS).catch(() => 10);
+  const signupBonus = await getSettingNumber(
+    SETTING_KEYS.SIGNUP_BONUS,
+    brand.id
+  ).catch(() => 10);
 
   let attempts = 0;
   while (attempts < 5) {
     attempts++;
     const members = await prisma.member.findMany({
-      where: { code: { startsWith: "MBR-" } },
+      where: { brandId: brand.id, code: { startsWith: "MBR-" } },
       select: { code: true },
     });
     let maxNum = 0;
@@ -145,22 +294,26 @@ export async function verifyOtpAndRegister(formData: FormData) {
       const member = await prisma.$transaction(async (tx) => {
         const m = await tx.member.create({
           data: {
+            brandId: brand.id,
+            branchId: branch.id,
             code,
             name: name.trim(),
             phone,
             email: email?.trim() || null,
             pinHash,
             source: "SELF",
+            segment: parsedSegment.data,
             isActive: true,
             waOptIn,
             waOptInAt: waOptIn ? now : null,
           },
         });
 
-        // Bonus daftar
         if (signupBonus > 0) {
           await tx.pointLedger.create({
             data: {
+              brandId: brand.id,
+              branchId: branch.id,
               memberId: m.id,
               points: signupBonus,
               type: "BONUS",
@@ -172,10 +325,11 @@ export async function verifyOtpAndRegister(formData: FormData) {
         return m;
       });
 
-      // Set session cookie
       await setMemberSession({
         memberId: member.id,
         memberCode: member.code,
+        brandId: brand.id,
+        branchId: branch.id,
       });
 
       return {
@@ -184,6 +338,8 @@ export async function verifyOtpAndRegister(formData: FormData) {
           id: member.id,
           code: member.code,
           name: member.name,
+          brandId: brand.id,
+          branchId: branch.id,
         },
         bonusPoints: signupBonus,
       };
@@ -198,20 +354,26 @@ export async function verifyOtpAndRegister(formData: FormData) {
 }
 
 /**
- * Login member dengan HP + PIN
+ * Login member dengan HP + PIN per Brand
  */
 export async function loginMember(formData: FormData) {
   const rawPhone = formData.get("phone") as string;
   const pin = formData.get("pin") as string;
+  const reqBrandId = (formData.get("brandId") as string) || undefined;
+  const reqBrandSlug = (formData.get("brandSlug") as string) || undefined;
 
   if (!rawPhone || !pin) {
-    return { success: false, error: "Nomor HP dan PIN wajib diisi" };
+    return { success: false, error: "Nomor HP dan kata sandi wajib diisi" };
   }
+
+  const { brand } = await resolveTargetBrandAndOutlet({
+    brandId: reqBrandId,
+    brandSlug: reqBrandSlug,
+  });
 
   const phone = normalizePhone(rawPhone);
 
-  // Rate limiting (berbasis DB)
-  const rateCheck = await checkRateLimit(phone);
+  const rateCheck = await checkRateLimit(phone, brand.id);
   if (!rateCheck.allowed) {
     const remainingMin = Math.ceil((rateCheck.remainingMs ?? 0) / 60000);
     return {
@@ -220,10 +382,12 @@ export async function loginMember(formData: FormData) {
     };
   }
 
-  const member = await prisma.member.findUnique({ where: { phone } });
+  const member = await prisma.member.findUnique({
+    where: { brandId_phone: { brandId: brand.id, phone } },
+  });
 
   if (!member || !member.isActive) {
-    await recordFailedAttempt(phone);
+    await recordFailedAttempt(phone, brand.id);
     return {
       success: false,
       error: "Nomor HP tidak terdaftar atau akun dinonaktifkan.",
@@ -231,43 +395,53 @@ export async function loginMember(formData: FormData) {
   }
 
   if (!member.pinHash) {
-    return { success: false, error: "Akun ini belum memiliki PIN. Hubungi kasir." };
+    return {
+      success: false,
+      error: "Akun ini belum memiliki kata sandi. Hubungi kasir.",
+    };
   }
 
   const pinValid = await verifyPin(pin, member.pinHash);
   if (!pinValid) {
-    await recordFailedAttempt(phone);
-    return { success: false, error: "PIN salah. Periksa kembali PIN Anda." };
+    await recordFailedAttempt(phone, brand.id);
+    return {
+      success: false,
+      error: "Kata sandi salah. Periksa kembali kata sandi Anda.",
+    };
   }
 
-  // Login berhasil
-  await clearLoginAttempts(phone);
+  await clearLoginAttempts(phone, brand.id);
   await setMemberSession({
     memberId: member.id,
     memberCode: member.code,
+    brandId: member.brandId,
+    branchId: member.branchId,
   });
 
-  return { success: true, member: { id: member.id, code: member.code, name: member.name } };
+  return {
+    success: true,
+    member: { id: member.id, code: member.code, name: member.name },
+  };
 }
 
-/**
- * Logout member
- */
 export async function logoutMember() {
   await clearMemberSession();
 }
 
 /**
- * Ambil data beranda member (berdasarkan session)
+ * Ambil data beranda member (termasuk branding Brand-nya)
  */
 export async function getMemberHome() {
   const session = await getMemberSession();
-  if (!session) return { success: false, error: "Tidak terautentikasi", data: null };
+  if (!session)
+    return { success: false, error: "Tidak terautentikasi", data: null };
 
   const member = await prisma.member.findUnique({
     where: { id: session.memberId },
     select: {
       id: true,
+      brandId: true,
+      branchId: true,
       code: true,
       name: true,
       phone: true,
@@ -276,21 +450,36 @@ export async function getMemberHome() {
       waOptIn: true,
       source: true,
       createdAt: true,
+      brand: {
+        select: {
+          id: true,
+          slug: true,
+          name: true,
+          logoUrl: true,
+          primaryColor: true,
+        },
+      },
+      branch: {
+        select: { id: true, name: true },
+      },
     },
   });
 
   if (!member || !member.isActive) {
     await clearMemberSession();
-    return { success: false, error: "Akun tidak ditemukan atau dinonaktifkan", data: null };
+    return {
+      success: false,
+      error: "Akun tidak ditemukan atau dinonaktifkan",
+      data: null,
+    };
   }
 
   const [balance, levelInfo, qrDataUrl] = await Promise.all([
     getMemberBalance(member.id),
-    getMemberLevelInfo(member.id),
+    getMemberLevelInfo(member.id, member.brandId),
     generateMemberQrDataUrl(member.code),
   ]);
 
-  // 3 aktivitas terakhir
   const recentLedger = await prisma.pointLedger.findMany({
     where: { memberId: member.id },
     orderBy: { createdAt: "desc" },
@@ -307,6 +496,8 @@ export async function getMemberHome() {
   return {
     success: true,
     data: {
+      brand: member.brand,
+      branch: member.branch,
       member: {
         id: member.id,
         memberCode: member.code,
@@ -326,20 +517,17 @@ export async function getMemberHome() {
   };
 }
 
-/**
- * Ambil riwayat poin member
- */
 export async function getMemberLedger(
   params: { page?: number; pageSize?: number; limit?: number; type?: string } = {}
 ) {
   const session = await getMemberSession();
-  if (!session) return { success: false, error: "Tidak terautentikasi", data: null };
+  if (!session)
+    return { success: false, error: "Tidak terautentikasi", data: null };
 
   const page = Math.max(1, params.page ?? 1);
   const pageSize = Math.min(50, params.pageSize ?? params.limit ?? 20);
   const skip = (page - 1) * pageSize;
 
-  // Validate type against LedgerType enum
   const validTypes: LedgerType[] = ["EARN", "BONUS", "REDEEM", "ADJUST"];
   const ledgerType =
     params.type && validTypes.includes(params.type as LedgerType)
@@ -386,34 +574,27 @@ export async function getMemberLedger(
     data: {
       entries,
       totalCount,
-      hasMore: skip + entries.length < totalCount,
+      totalPages: Math.ceil(totalCount / pageSize),
       currentPage: page,
+      hasMore: page * pageSize < totalCount,
     },
   };
 }
 
-/**
- * Ambil voucher member
- */
 export async function getMemberVouchers() {
   const session = await getMemberSession();
-  if (!session) return { success: false, data: null };
+  if (!session)
+    return { success: false, error: "Tidak terautentikasi", data: null };
 
   const vouchers = await prisma.redemption.findMany({
     where: { memberId: session.memberId },
     orderBy: { createdAt: "desc" },
-    select: {
-      id: true,
-      voucherCode: true,
-      status: true,
-      usedAt: true,
-      cancelledAt: true,
-      cancelReason: true,
-      createdAt: true,
-      reward: { select: { name: true, pointsCost: true, kind: true } },
+    include: {
+      reward: {
+        select: { name: true, pointsCost: true, kind: true },
+      },
       items: {
-        select: {
-          slot: true,
+        include: {
           reward: { select: { name: true } },
         },
       },
@@ -444,41 +625,58 @@ export async function getMemberVouchers() {
 }
 
 /**
- * Ambil katalog reward aktif dengan info kelayakan, kategori, dan opsi paket
+ * Ambil katalog reward aktif sesuai Brand tempat member terdaftar
  */
 export async function getMemberRewardCatalog() {
   const session = await getMemberSession();
   if (!session) return { success: false, data: null };
 
-  const [rewards, balance, redeemMinPoints] = await Promise.all([
-    prisma.reward.findMany({
-      where: { isActive: true },
-      orderBy: [{ kind: "asc" }, { pointsCost: "asc" }, { name: "asc" }],
-      select: {
-        id: true,
-        name: true,
-        description: true,
-        pointsCost: true,
-        stock: true,
-        category: true,
-        kind: true,
-        isBundleOption: true,
-        isRedeemableAlone: true,
-      },
-    }),
-    getMemberBalance(session.memberId),
-    getSettingNumber(SETTING_KEYS.REDEEM_MIN_POINTS).catch(() => 100),
-  ]);
+  const [rewards, branchStocks, balance, redeemMinPoints, brand] =
+    await Promise.all([
+      prisma.reward.findMany({
+        where: { brandId: session.brandId, isActive: true },
+        orderBy: [{ kind: "asc" }, { pointsCost: "asc" }, { name: "asc" }],
+        select: {
+          id: true,
+          name: true,
+          description: true,
+          pointsCost: true,
+          stock: true,
+          category: true,
+          kind: true,
+          isBundleOption: true,
+          isRedeemableAlone: true,
+        },
+      }),
+      prisma.branchRewardStock.findMany({
+        where: { branchId: session.branchId },
+        select: { rewardId: true, stock: true },
+      }),
+      getMemberBalance(session.memberId),
+      getSettingNumber(SETTING_KEYS.REDEEM_MIN_POINTS, session.brandId).catch(
+        () => 100
+      ),
+      prisma.brand.findUnique({
+        where: { id: session.brandId },
+        select: { id: true, name: true, slug: true, logoUrl: true, primaryColor: true },
+      }),
+    ]);
+
+  const outletStockMap = new Map(branchStocks.map((s) => [s.rewardId, s.stock]));
 
   return {
     success: true,
     data: {
+      brand,
       rewards: rewards.map((r) => ({
         id: r.id,
         name: r.name,
         description: r.description,
         pointCost: r.pointsCost,
-        stock: r.stock,
+        stock:
+          r.kind === "MERCH" && outletStockMap.has(r.id)
+            ? outletStockMap.get(r.id)!
+            : r.stock,
         category: r.category,
         kind: r.kind,
         isBundleOption: r.isBundleOption,
@@ -490,9 +688,6 @@ export async function getMemberRewardCatalog() {
   };
 }
 
-/**
- * Ambil saldo terbaru untuk polling
- */
 export async function pollMemberBalance() {
   const session = await getMemberSession();
   if (!session) return { success: false, balance: 0 };
@@ -501,9 +696,6 @@ export async function pollMemberBalance() {
   return { success: true, balance, memberId: session.memberId };
 }
 
-/**
- * Update profil member (nama, email, waOptIn)
- */
 export async function updateMemberProfile(formData: FormData) {
   const session = await getMemberSession();
   if (!session) return { success: false, error: "Tidak terautentikasi" };
@@ -536,22 +728,24 @@ export async function updateMemberProfile(formData: FormData) {
   return { success: true };
 }
 
-/**
- * Ganti PIN member
- */
 export async function changeMemberPin(formData: FormData) {
   const session = await getMemberSession();
   if (!session) return { success: false, error: "Tidak terautentikasi" };
 
-  const currentPin = formData.get("currentPin") as string;
+  const currentPin =
+    (formData.get("currentPin") as string) ||
+    (formData.get("oldPin") as string);
   const newPin = formData.get("newPin") as string;
 
   if (!currentPin || !newPin) {
-    return { success: false, error: "PIN lama dan baru wajib diisi" };
+    return { success: false, error: "Kata sandi lama dan baru wajib diisi" };
   }
 
-  if (!/^\d{4,6}$/.test(newPin)) {
-    return { success: false, error: "PIN baru harus 4-6 digit angka" };
+  if (newPin.length < 6 || newPin.length > 64 || /\s/.test(newPin)) {
+    return {
+      success: false,
+      error: "Kata sandi baru minimal 6 karakter (huruf/angka, tanpa spasi)",
+    };
   }
 
   const member = await prisma.member.findUnique({
@@ -560,12 +754,12 @@ export async function changeMemberPin(formData: FormData) {
   });
 
   if (!member?.pinHash) {
-    return { success: false, error: "Akun tidak memiliki PIN" };
+    return { success: false, error: "Akun tidak memiliki kata sandi" };
   }
 
   const isCurrentValid = await verifyPin(currentPin, member.pinHash);
   if (!isCurrentValid) {
-    return { success: false, error: "PIN lama tidak sesuai" };
+    return { success: false, error: "Kata sandi lama tidak sesuai" };
   }
 
   const newPinHash = await hashPin(newPin);

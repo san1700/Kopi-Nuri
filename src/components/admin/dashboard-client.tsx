@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { formatRupiah } from "@/lib/format";
 import {
   Users,
@@ -10,6 +11,7 @@ import {
   History,
   Trophy,
   MessageCircle,
+  Store,
 } from "lucide-react";
 import {
   ResponsiveContainer,
@@ -25,9 +27,31 @@ import {
   StatCard,
   StatusPill,
   EmptyState,
+  DataTable,
 } from "@/components/ui/kopi-ui";
 
 interface DashboardData {
+  role: "GM" | "SM" | "CASHIER";
+  scope: {
+    brandId: string;
+    branchId: string;
+    brandName: string | null;
+    branchName: string | null;
+  };
+  brands: Array<{
+    id: string;
+    slug: string;
+    name: string;
+    isActive: boolean;
+    primaryColor: string;
+  }>;
+  outlets: Array<{
+    id: string;
+    slug: string;
+    name: string;
+    brandId: string;
+    isActive: boolean;
+  }>;
   kpis: {
     totalMembers: number;
     activeMembers: number;
@@ -62,6 +86,7 @@ interface DashboardData {
     note: string | null;
     createdAt: string | Date;
     member: { name: string; code: string };
+    branch?: { name: string } | null;
   }>;
   waSummary: {
     SENT: number;
@@ -76,6 +101,26 @@ interface DashboardData {
     estimatedCost: number;
     dryRunEstimatedCost: number;
   };
+  brandComparisons?: Array<{
+    brandId: string;
+    brandName: string;
+    isActive: boolean;
+    memberCount: number;
+    txCount: number;
+    omzet: number;
+    pointsEarned: number;
+  }>;
+  outletComparisons?: Array<{
+    branchId: string;
+    branchName: string;
+    brandId: string;
+    brandName: string;
+    isActive: boolean;
+    memberCount: number;
+    txCount: number;
+    omzet: number;
+    pointsEarned: number;
+  }>;
 }
 
 function LevelPill({ level }: { level: string }) {
@@ -85,7 +130,35 @@ function LevelPill({ level }: { level: string }) {
 }
 
 export function DashboardClient({ data }: { data: DashboardData }) {
-  const { kpis, chart7Days, topMembers, recentActivities, waSummary, waThisMonth } = data;
+  const router = useRouter();
+  const {
+    role,
+    scope,
+    brands,
+    outlets,
+    kpis,
+    chart7Days,
+    topMembers,
+    recentActivities,
+    waSummary,
+    waThisMonth,
+    brandComparisons = [],
+    outletComparisons = [],
+  } = data;
+
+  const isGM = role === "GM";
+  const visibleOutlets =
+    scope.brandId && scope.brandId !== "ALL"
+      ? outlets.filter((o) => o.brandId === scope.brandId)
+      : outlets;
+
+  function handleScopeChange(nextBrandId: string, nextBranchId: string) {
+    const params = new URLSearchParams();
+    if (nextBrandId && nextBrandId !== "ALL") params.set("brandId", nextBrandId);
+    if (nextBranchId && nextBranchId !== "ALL") params.set("branchId", nextBranchId);
+    const qs = params.toString();
+    router.push(qs ? `/admin?${qs}` : "/admin");
+  }
 
   const maxOmzet = Math.max(...chart7Days.map((d) => d.omzet), 0);
   const peakDateKey =
@@ -96,15 +169,55 @@ export function DashboardClient({ data }: { data: DashboardData }) {
   return (
     <div>
       <PageHeader
-        title="Dashboard admin"
-        subtitle="Performa loyalty Kopi Nuri hari ini dan 7 hari terakhir."
+        title={isGM ? "Dashboard General Manager" : `Dashboard Outlet — ${scope.branchName ?? "Outlet"}`}
+        subtitle={
+          isGM
+            ? "Pantau performa seluruh brand, perbandingan antar outlet, dan ringkasan 7 hari terakhir."
+            : `Performa loyalty ${scope.branchName ?? "outlet"} (${scope.brandName ?? "Kopi Nuri"}) hari ini dan 7 hari terakhir.`
+        }
         actions={
-          <Link
-            href="/admin/laporan"
-            className="inline-flex items-center gap-2 bg-[var(--btn)] text-white rounded-[12px] px-4 py-2.5 text-[14px] font-semibold hover:opacity-95 transition-opacity"
-          >
-            Buka laporan &amp; export
-          </Link>
+          <div className="flex flex-wrap items-center gap-2">
+            {isGM && (
+              <>
+                <select
+                  aria-label="Filter Brand"
+                  value={scope.brandId}
+                  onChange={(e) => handleScopeChange(e.target.value, "ALL")}
+                  className="border border-[var(--line)] bg-[var(--card)] text-[var(--ink)] rounded-[12px] px-3 py-2 text-[13.5px] font-medium"
+                >
+                  <option value="ALL">Semua Brand</option>
+                  {brands.map((b) => (
+                    <option key={b.id} value={b.id}>
+                      {b.name} {b.isActive ? "" : "(Belum Rilis)"}
+                    </option>
+                  ))}
+                </select>
+                <select
+                  aria-label="Filter Outlet"
+                  value={scope.branchId}
+                  onChange={(e) => handleScopeChange(scope.brandId, e.target.value)}
+                  className="border border-[var(--line)] bg-[var(--card)] text-[var(--ink)] rounded-[12px] px-3 py-2 text-[13.5px] font-medium"
+                >
+                  <option value="ALL">Semua Outlet</option>
+                  {visibleOutlets.map((o) => (
+                    <option key={o.id} value={o.id}>
+                      {o.name} {o.isActive ? "" : "(Nonaktif)"}
+                    </option>
+                  ))}
+                </select>
+              </>
+            )}
+            <Link
+              href={
+                isGM && (scope.brandId !== "ALL" || scope.branchId !== "ALL")
+                  ? `/admin/laporan?brandId=${scope.brandId}&branchId=${scope.branchId}`
+                  : "/admin/laporan"
+              }
+              className="inline-flex items-center gap-2 bg-[var(--btn)] text-white rounded-[12px] px-4 py-2.5 text-[14px] font-semibold hover:opacity-95 transition-opacity"
+            >
+              Buka laporan &amp; export
+            </Link>
+          </div>
         }
       />
 
@@ -479,6 +592,74 @@ export function DashboardClient({ data }: { data: DashboardData }) {
           )}
         </div>
       </section>
+
+      {/* Perbandingan Antar Brand & Outlet (Khusus GM) */}
+      {isGM && (
+        <section className="grid grid-cols-1 lg:grid-cols-2 gap-4 mt-4">
+          <div
+            className="bg-[var(--card)] border border-[var(--line)] rounded-[20px] px-5 py-[18px]"
+            style={{ boxShadow: "var(--sh)" }}
+          >
+            <div className="flex items-center justify-between gap-2 mb-3.5">
+              <h2 className="text-[16px] font-bold text-[var(--ink)] flex items-center gap-2">
+                <Store size={17} className="text-[var(--brand)]" />
+                Perbandingan antar brand
+              </h2>
+            </div>
+            <DataTable
+              columns={["Brand", "Status", "Member", "Transaksi", "Omzet"]}
+              isEmpty={brandComparisons.length === 0}
+              empty={<p className="text-center text-[var(--mut)] py-6">Belum ada data brand.</p>}
+            >
+              {brandComparisons.map((b) => (
+                <tr key={b.brandId}>
+                  <td className="px-3.5 py-2.5 font-semibold text-[var(--ink)]">{b.brandName}</td>
+                  <td className="px-3.5 py-2.5">
+                    <StatusPill variant={b.isActive ? "success" : "neutral"}>
+                      {b.isActive ? "Aktif" : "Tahap 2"}
+                    </StatusPill>
+                  </td>
+                  <td className="px-3.5 py-2.5 tabular-nums">{b.memberCount}</td>
+                  <td className="px-3.5 py-2.5 tabular-nums">{b.txCount}</td>
+                  <td className="px-3.5 py-2.5 font-semibold tabular-nums">{formatRupiah(b.omzet)}</td>
+                </tr>
+              ))}
+            </DataTable>
+          </div>
+
+          <div
+            className="bg-[var(--card)] border border-[var(--line)] rounded-[20px] px-5 py-[18px]"
+            style={{ boxShadow: "var(--sh)" }}
+          >
+            <div className="flex items-center justify-between gap-2 mb-3.5">
+              <h2 className="text-[16px] font-bold text-[var(--ink)] flex items-center gap-2">
+                <Store size={17} className="text-[var(--brand)]" />
+                Perbandingan antar outlet ({outletComparisons.length})
+              </h2>
+            </div>
+            <DataTable
+              columns={["Outlet", "Brand", "Member", "Transaksi", "Omzet"]}
+              isEmpty={outletComparisons.length === 0}
+              empty={<p className="text-center text-[var(--mut)] py-6">Belum ada data outlet.</p>}
+            >
+              {outletComparisons.map((o) => (
+                <tr key={o.branchId}>
+                  <td className="px-3.5 py-2.5 font-semibold text-[var(--ink)]">
+                    {o.branchName}
+                    {!o.isActive && (
+                      <span className="ml-1.5 text-[11px] font-normal text-[var(--mut)]">(Pilot: Nonaktif)</span>
+                    )}
+                  </td>
+                  <td className="px-3.5 py-2.5 text-[12.5px] text-[var(--mut)]">{o.brandName}</td>
+                  <td className="px-3.5 py-2.5 tabular-nums">{o.memberCount}</td>
+                  <td className="px-3.5 py-2.5 tabular-nums">{o.txCount}</td>
+                  <td className="px-3.5 py-2.5 font-semibold tabular-nums">{formatRupiah(o.omzet)}</td>
+                </tr>
+              ))}
+            </DataTable>
+          </div>
+        </section>
+      )}
     </div>
   );
 }

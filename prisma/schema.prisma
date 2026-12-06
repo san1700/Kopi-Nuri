@@ -9,13 +9,21 @@ datasource db {
 }
 
 enum Role {
-  ADMIN
+  GM
+  SM
   CASHIER
 }
 
 enum MemberSource {
-  ADMIN
+  SM
   SELF
+}
+
+enum MemberSegment {
+  MAHASISWA
+  PELAJAR
+  PEKERJA
+  UMUM
 }
 
 enum LedgerType {
@@ -57,13 +65,51 @@ enum WaStatus {
   SKIPPED
 }
 
+model Brand {
+  id                String         @id @default(cuid())
+  slug              String         @unique
+  name              String
+  logoUrl           String?
+  primaryColor      String         @default("#1F5C2E")
+  isActive          Boolean        @default(true)
+  waProvider        String         @default("gateway")
+  waBaseUrl         String?
+  waDeviceId        String?
+  waTemplateComeback String?
+  waDryRun          Boolean        @default(true)
+  createdAt         DateTime       @default(now())
+  updatedAt         DateTime       @updatedAt
+  branches          Branch[]
+  users             User[]
+  members           Member[]
+  transactions      Transaction[]
+  ledgerEntries     PointLedger[]
+  rewards           Reward[]
+  redemptions       Redemption[]
+  settings          Setting[]
+  waLogs            WaMessageLog[]
+  otpCodes          OtpCode[]
+  auditLogs         AuditLog[]
+}
+
 model Branch {
-  id           String        @id @default(cuid())
+  id           String              @id @default(cuid())
+  brandId      String
+  brand        Brand               @relation(fields: [brandId], references: [id])
+  slug         String              @unique
   name         String
   address      String?
-  createdAt    DateTime      @default(now())
+  isActive     Boolean             @default(false)
+  createdAt    DateTime            @default(now())
   users        User[]
+  members      Member[]
   transactions Transaction[]
+  ledger       PointLedger[]
+  redemptions  Redemption[]
+  rewardStocks BranchRewardStock[]
+  auditLogs    AuditLog[]
+
+  @@index([brandId, isActive])
 }
 
 model User {
@@ -73,40 +119,55 @@ model User {
   passwordHash      String
   role              Role
   isActive          Boolean       @default(true)
-  branchId          String
-  branch            Branch        @relation(fields: [branchId], references: [id])
+  brandId           String?
+  brand             Brand?        @relation(fields: [brandId], references: [id])
+  branchId          String?
+  branch            Branch?       @relation(fields: [branchId], references: [id])
   createdAt         DateTime      @default(now())
   transactions      Transaction[]
   ledgerEntries     PointLedger[]
   validatedVouchers Redemption[]  @relation("ValidatedBy")
   cancelledVouchers Redemption[]  @relation("CancelledBy")
+  auditLogs         AuditLog[]
+
+  @@index([brandId, branchId, role])
 }
 
 model Member {
-  id           String        @id @default(cuid())
-  code         String        @unique   // MBR-000001, isi QR code
+  id           String         @id @default(cuid())
+  brandId      String
+  brand        Brand          @relation(fields: [brandId], references: [id])
+  branchId     String
+  branch       Branch         @relation(fields: [branchId], references: [id])
+  code         String         // MBR-000001 per brand, isi QR code
   name         String
-  phone        String        @unique   // format 62812...
+  phone        String         // format 62812..., unik per brand
   email        String?
   pinHash      String?
-  source       MemberSource  @default(ADMIN)
-  isActive     Boolean       @default(true)
-  waOptIn      Boolean       @default(false)
+  source       MemberSource   @default(SM)
+  segment      MemberSegment?
+  isActive     Boolean        @default(true)
+  waOptIn      Boolean        @default(false)
   waOptInAt    DateTime?
   lastVisitAt  DateTime?
   lastWaSentAt DateTime?
-  createdAt    DateTime      @default(now())
+  createdAt    DateTime       @default(now())
   transactions Transaction[]
   ledger       PointLedger[]
   redemptions  Redemption[]
   waLogs       WaMessageLog[]
 
+  @@unique([brandId, phone])
+  @@unique([brandId, code])
+  @@index([brandId, branchId])
   @@index([name])
   @@index([lastVisitAt])
 }
 
 model Transaction {
   id             String        @id @default(cuid())
+  brandId        String
+  brand          Brand         @relation(fields: [brandId], references: [id])
   memberId       String
   member         Member        @relation(fields: [memberId], references: [id])
   cashierId      String
@@ -120,6 +181,7 @@ model Transaction {
   createdAt      DateTime      @default(now())
   ledger         PointLedger[]
 
+  @@index([brandId, branchId, createdAt])
   @@index([memberId, createdAt])
   @@index([createdAt])
 }
@@ -127,6 +189,10 @@ model Transaction {
 // Saldo poin = SUM(points) per member. Jangan simpan saldo sebagai kolom.
 model PointLedger {
   id            String       @id @default(cuid())
+  brandId       String
+  brand         Brand        @relation(fields: [brandId], references: [id])
+  branchId      String
+  branch        Branch       @relation(fields: [branchId], references: [id])
   memberId      String
   member        Member       @relation(fields: [memberId], references: [id])
   points        Int
@@ -140,27 +206,50 @@ model PointLedger {
   createdBy     User?        @relation(fields: [createdById], references: [id])
   createdAt     DateTime     @default(now())
 
+  @@index([brandId, branchId, createdAt])
   @@index([memberId, createdAt])
 }
 
 model Reward {
-  id               String           @id @default(cuid())
-  name             String
-  description      String?
-  pointsCost       Int
-  stock            Int?
-  category           RewardCategory?
-  kind               RewardKind       @default(SINGLE)
-  isBundleOption     Boolean          @default(false)
-  isRedeemableAlone  Boolean          @default(true)
-  isActive           Boolean          @default(true)
-  createdAt        DateTime         @default(now())
-  redemptions      Redemption[]
-  bundleSelections RedemptionItem[] @relation("ChosenBundleItem")
+  id                String              @id @default(cuid())
+  brandId           String
+  brand             Brand               @relation(fields: [brandId], references: [id])
+  name              String
+  description       String?
+  pointsCost        Int
+  stock             Int?
+  category          RewardCategory?
+  kind              RewardKind          @default(SINGLE)
+  isBundleOption    Boolean             @default(false)
+  isRedeemableAlone Boolean             @default(true)
+  isActive          Boolean             @default(true)
+  createdAt         DateTime            @default(now())
+  redemptions       Redemption[]
+  bundleSelections  RedemptionItem[]    @relation("ChosenBundleItem")
+  branchStocks      BranchRewardStock[]
+
+  @@index([brandId, isActive])
+}
+
+model BranchRewardStock {
+  id        String   @id @default(cuid())
+  branchId  String
+  branch    Branch   @relation(fields: [branchId], references: [id])
+  rewardId  String
+  reward    Reward   @relation(fields: [rewardId], references: [id])
+  stock     Int      @default(0)
+  updatedAt DateTime @updatedAt
+
+  @@unique([branchId, rewardId])
+  @@index([rewardId])
 }
 
 model Redemption {
   id            String           @id @default(cuid())
+  brandId       String
+  brand         Brand            @relation(fields: [brandId], references: [id])
+  branchId      String
+  branch        Branch           @relation(fields: [branchId], references: [id])
   memberId      String
   member        Member           @relation(fields: [memberId], references: [id])
   rewardId      String
@@ -180,6 +269,7 @@ model Redemption {
   ledger        PointLedger?
   items         RedemptionItem[]
 
+  @@index([brandId, branchId, createdAt])
   @@index([memberId, createdAt])
   @@index([createdAt])
 }
@@ -198,12 +288,20 @@ model RedemptionItem {
 }
 
 model Setting {
-  key   String @id
-  value String
+  id      String @id @default(cuid())
+  brandId String
+  brand   Brand  @relation(fields: [brandId], references: [id])
+  key     String
+  value   String
+
+  @@unique([brandId, key])
+  @@index([brandId])
 }
 
 model WaMessageLog {
   id           String   @id @default(cuid())
+  brandId      String
+  brand        Brand    @relation(fields: [brandId], references: [id])
   memberId     String
   member       Member   @relation(fields: [memberId], references: [id])
   templateName String
@@ -212,6 +310,7 @@ model WaMessageLog {
   error        String?
   createdAt    DateTime @default(now())
 
+  @@index([brandId, createdAt])
   @@index([memberId, createdAt])
 }
 
@@ -225,6 +324,8 @@ model LoginAttempt {
 
 model OtpCode {
   id        String    @id @default(cuid())
+  brandId   String?
+  brand     Brand?    @relation(fields: [brandId], references: [id])
   phone     String
   codeHash  String
   expiresAt DateTime
@@ -232,5 +333,25 @@ model OtpCode {
   attempts  Int       @default(0)
   createdAt DateTime  @default(now())
 
+  @@index([brandId, phone, createdAt])
   @@index([phone, createdAt])
+}
+
+model AuditLog {
+  id         String   @id @default(cuid())
+  brandId    String?
+  brand      Brand?   @relation(fields: [brandId], references: [id])
+  branchId   String?
+  branch     Branch?  @relation(fields: [branchId], references: [id])
+  actorId    String
+  actor      User     @relation(fields: [actorId], references: [id])
+  action     String
+  targetType String
+  targetId   String
+  reason     String?
+  metadata   Json?
+  createdAt  DateTime @default(now())
+
+  @@index([brandId, branchId, createdAt])
+  @@index([actorId, createdAt])
 }

@@ -1,11 +1,11 @@
 import prisma from "../src/lib/prisma";
 import { executeRedeemReward, executeCancelRedemption } from "../src/lib/redemption";
 
-async function syncOfficialRewards() {
+async function syncOfficialRewards(brandId: string) {
   await prisma.setting.upsert({
-    where: { key: "redeem_daily_limit" },
+    where: { brandId_key: { brandId, key: "redeem_daily_limit" } },
     update: { value: "0" },
-    create: { key: "redeem_daily_limit", value: "0" },
+    create: { brandId, key: "redeem_daily_limit", value: "0" },
   });
 
   const official = [
@@ -29,14 +29,15 @@ async function syncOfficialRewards() {
     { name: "Merchandise Kopi Nuri", description: "Merchandise eksklusif Kopi Nuri", pointsCost: 1000, stock: 0, category: "MERCH" as const, kind: "MERCH" as const, isBundleOption: false, isRedeemableAlone: true, isActive: false },
   ];
 
-  // Nonaktifkan item lama di luar daftar resmi
+  // Nonaktifkan item lama di luar daftar resmi untuk brand ini
   await prisma.reward.updateMany({
-    where: { name: { notIn: official.map((r) => r.name) } },
+    where: { brandId, name: { notIn: official.map((r) => r.name) } },
     data: { isActive: false },
   });
 
   for (const r of official) {
     const data = {
+      brandId,
       name: r.name,
       description: r.description,
       pointsCost: r.pointsCost,
@@ -47,7 +48,7 @@ async function syncOfficialRewards() {
       isRedeemableAlone: r.isRedeemableAlone,
       isActive: r.isActive,
     };
-    const existing = await prisma.reward.findFirst({ where: { name: r.name } });
+    const existing = await prisma.reward.findFirst({ where: { brandId, name: r.name } });
     if (existing) {
       await prisma.reward.update({ where: { id: existing.id }, data });
     } else {
@@ -56,8 +57,8 @@ async function syncOfficialRewards() {
   }
 }
 
-async function cleanupTest(code: string, cleanMerch = true) {
-  const m = await prisma.member.findUnique({ where: { code } });
+async function cleanupTest(brandId: string, code: string, cleanMerch = true) {
+  const m = await prisma.member.findUnique({ where: { brandId_code: { brandId, code } } });
   if (m) {
     const reds = await prisma.redemption.findMany({ where: { memberId: m.id }, select: { id: true } });
     const redIds = reds.map((r) => r.id);
@@ -69,25 +70,34 @@ async function cleanupTest(code: string, cleanMerch = true) {
     await prisma.member.delete({ where: { id: m.id } });
   }
   if (cleanMerch) {
-    await prisma.reward.deleteMany({ where: { name: "TEST Merch Stok 1" } });
+    await prisma.reward.deleteMany({ where: { brandId, name: "TEST Merch Stok 1" } });
   }
 }
 
 async function main() {
   console.log("=== SINKRONISASI DATA REWARD & UJI COBA REWARD BUNDLE ===");
-  await syncOfficialRewards();
+  const branch = await prisma.branch.findFirst({
+    where: { isActive: true },
+    select: { id: true, brandId: true },
+  });
+  if (!branch) throw new Error("Branch aktif tidak ditemukan");
+  const brandId = branch.brandId;
+
+  await syncOfficialRewards(brandId);
   console.log("✅ 18 data reward resmi & Setting redeem_daily_limit tersinkron di Neon.");
 
   const testCode = "TEST-BND01";
-  await cleanupTest(testCode);
+  await cleanupTest(brandId, testCode);
 
-  const adminUser = await prisma.user.findFirst({ where: { role: "ADMIN" } });
-  if (!adminUser) throw new Error("User ADMIN tidak ditemukan");
+  const adminUser = await prisma.user.findFirst({
+    where: { role: "SM", branchId: branch.id },
+  });
+  if (!adminUser) throw new Error("User SM tidak ditemukan");
 
-  const bundleReward = await prisma.reward.findFirst({ where: { name: "Paket 1000 Poin", kind: "BUNDLE" } });
-  const drinkOpt = await prisma.reward.findFirst({ where: { name: "Coffee Hazelnut", isBundleOption: true } });
-  const snackOpt = await prisma.reward.findFirst({ where: { name: "Mendoan", isBundleOption: true } });
-  const foodOpt = await prisma.reward.findFirst({ where: { name: "Nasi Goreng Nuri", isBundleOption: true } });
+  const bundleReward = await prisma.reward.findFirst({ where: { brandId, name: "Paket 1000 Poin", kind: "BUNDLE" } });
+  const drinkOpt = await prisma.reward.findFirst({ where: { brandId, name: "Coffee Hazelnut", isBundleOption: true } });
+  const snackOpt = await prisma.reward.findFirst({ where: { brandId, name: "Mendoan", isBundleOption: true } });
+  const foodOpt = await prisma.reward.findFirst({ where: { brandId, name: "Nasi Goreng Nuri", isBundleOption: true } });
   if (!bundleReward || !drinkOpt || !snackOpt || !foodOpt) {
     throw new Error("Data bundle atau opsi bundle tidak lengkap");
   }
@@ -95,6 +105,8 @@ async function main() {
   // Buat member uji dengan 999 poin
   const member = await prisma.member.create({
     data: {
+      brandId,
+      branchId: branch.id,
       code: testCode,
       name: "Uji Bundle Member",
       phone: "6281999888777",
@@ -103,7 +115,7 @@ async function main() {
     },
   });
   await prisma.pointLedger.create({
-    data: { memberId: member.id, points: 999, type: "BONUS", note: "Modal uji 999" },
+    data: { brandId, branchId: branch.id, memberId: member.id, points: 999, type: "BONUS", note: "Modal uji 999" },
   });
 
   // 1. Uji saldo 999 menolak paket
@@ -128,7 +140,7 @@ async function main() {
 
   // Tambah +1 poin agar saldo = 1000
   await prisma.pointLedger.create({
-    data: { memberId: member.id, points: 1, type: "ADJUST", createdById: adminUser.id, note: "Tambah 1 jadi 1000" },
+    data: { brandId, branchId: branch.id, memberId: member.id, points: 1, type: "ADJUST", createdById: adminUser.id, note: "Tambah 1 jadi 1000" },
   });
 
   // 2. Uji paket dengan 2 slot ditolak
@@ -176,13 +188,13 @@ async function main() {
   // 4. Uji dua tab kasir menukar bersamaan tidak membuat saldo minus
   // Modal ulang saldo = 1000 (1000 lagi untuk 1x paket, cukup untuk 1 kali penukaran, tapi batas harian kita set 2 jadi batas harian belum habis!)
   await prisma.pointLedger.create({
-    data: { memberId: member.id, points: 1000, type: "ADJUST", createdById: adminUser.id, note: "Modal uji concurrency 1000" },
+    data: { brandId, branchId: branch.id, memberId: member.id, points: 1000, type: "ADJUST", createdById: adminUser.id, note: "Modal uji concurrency 1000" },
   });
-  const singleDrink = await prisma.reward.findFirst({ where: { name: "Coffee Hazelnut" } }); // 500 pts
-  const singleFood = await prisma.reward.findFirst({ where: { name: "Mie Goreng" } }); // 500 pts
+  const singleDrink = await prisma.reward.findFirst({ where: { brandId, name: "Coffee Hazelnut" } }); // 500 pts
+  const singleFood = await prisma.reward.findFirst({ where: { brandId, name: "Mie Goreng" } }); // 500 pts
   // Naikkan sementara agar tidak kena limit harian saat menguji saldo 1000 vs 2x 1000
-  const prevLimit = await prisma.setting.findUnique({ where: { key: "redeem_daily_limit" } });
-  await prisma.setting.update({ where: { key: "redeem_daily_limit" }, data: { value: "5" } });
+  const prevLimit = await prisma.setting.findUnique({ where: { brandId_key: { brandId, key: "redeem_daily_limit" } } });
+  await prisma.setting.update({ where: { brandId_key: { brandId, key: "redeem_daily_limit" } }, data: { value: "5" } });
 
   const [c1, c2] = await Promise.allSettled([
     executeRedeemReward({
@@ -225,10 +237,11 @@ async function main() {
 
   // 5. Merchandise stok 1 hanya bisa ditukar sekali
   await prisma.pointLedger.create({
-    data: { memberId: member.id, points: 2500, type: "ADJUST", createdById: adminUser.id, note: "Modal uji merch" },
+    data: { brandId, branchId: branch.id, memberId: member.id, points: 2500, type: "ADJUST", createdById: adminUser.id, note: "Modal uji merch" },
   });
   const testMerch = await prisma.reward.create({
     data: {
+      brandId,
       name: "TEST Merch Stok 1",
       pointsCost: 1000,
       stock: 1,
@@ -338,13 +351,15 @@ async function main() {
   if (!test9Pass) throw new Error("Uji 9 gagal");
 
   // 10. Uji batas penukaran harian (0 = tanpa batas vs 2 = tolak penukaran ke-3)
-  await cleanupTest("TEST-LIM01", false);
-  await cleanupTest("TEST-LIM02", false);
+  await cleanupTest(brandId, "TEST-LIM01", false);
+  await cleanupTest(brandId, "TEST-LIM02", false);
 
   // 10a. Batas 0 -> 3 penukaran beruntun berhasil
-  await prisma.setting.update({ where: { key: "redeem_daily_limit" }, data: { value: "0" } });
+  await prisma.setting.update({ where: { brandId_key: { brandId, key: "redeem_daily_limit" } }, data: { value: "0" } });
   const lim0Member = await prisma.member.create({
     data: {
+      brandId,
+      branchId: branch.id,
       code: "TEST-LIM01",
       name: "Uji Tanpa Batas",
       phone: "6281999888001",
@@ -353,7 +368,7 @@ async function main() {
     },
   });
   await prisma.pointLedger.create({
-    data: { memberId: lim0Member.id, points: 1000, type: "BONUS", note: "Modal uji limit 0" },
+    data: { brandId, branchId: branch.id, memberId: lim0Member.id, points: 1000, type: "BONUS", note: "Modal uji limit 0" },
   });
   const lim0r1 = await executeRedeemReward({ memberId: lim0Member.id, rewardId: mineralWaterReward.id, actorId: adminUser.id, shift: "PAGI" });
   const lim0r2 = await executeRedeemReward({ memberId: lim0Member.id, rewardId: mineralWaterReward.id, actorId: adminUser.id, shift: "PAGI" });
@@ -367,9 +382,11 @@ async function main() {
   if (!test10aPass) throw new Error("Uji 10a gagal");
 
   // 10b. Batas 2 -> penukaran ke-3 ditolak
-  await prisma.setting.update({ where: { key: "redeem_daily_limit" }, data: { value: "2" } });
+  await prisma.setting.update({ where: { brandId_key: { brandId, key: "redeem_daily_limit" } }, data: { value: "2" } });
   const lim2Member = await prisma.member.create({
     data: {
+      brandId,
+      branchId: branch.id,
       code: "TEST-LIM02",
       name: "Uji Batas 2",
       phone: "6281999888002",
@@ -378,7 +395,7 @@ async function main() {
     },
   });
   await prisma.pointLedger.create({
-    data: { memberId: lim2Member.id, points: 1000, type: "BONUS", note: "Modal uji limit 2" },
+    data: { brandId, branchId: branch.id, memberId: lim2Member.id, points: 1000, type: "BONUS", note: "Modal uji limit 2" },
   });
   await executeRedeemReward({ memberId: lim2Member.id, rewardId: mineralWaterReward.id, actorId: adminUser.id, shift: "PAGI" });
   await executeRedeemReward({ memberId: lim2Member.id, rewardId: mineralWaterReward.id, actorId: adminUser.id, shift: "PAGI" });
@@ -401,12 +418,12 @@ async function main() {
 
   // Restore setting (default '0') & bersihkan semua data uji
   await prisma.setting.update({
-    where: { key: "redeem_daily_limit" },
+    where: { brandId_key: { brandId, key: "redeem_daily_limit" } },
     data: { value: prevLimit ? prevLimit.value : "0" },
   });
-  await cleanupTest(testCode);
-  await cleanupTest("TEST-LIM01", false);
-  await cleanupTest("TEST-LIM02", false);
+  await cleanupTest(brandId, testCode);
+  await cleanupTest(brandId, "TEST-LIM01", false);
+  await cleanupTest(brandId, "TEST-LIM02", false);
   void singleDrink;
   void singleFood;
   console.log("=== SEMUA PENGUJIAN SELESAI & LULUS 100% 🎉 ===");

@@ -1,7 +1,11 @@
 "use server";
 
 import prisma from "@/lib/prisma";
-import { auth } from "@/lib/auth";
+import {
+  requireStaff,
+  resolveBrandScope,
+  resolveBranchScope,
+} from "@/lib/auth-guard";
 import { LedgerType } from "@prisma/client";
 
 export interface GetLedgerParams {
@@ -9,16 +13,15 @@ export interface GetLedgerParams {
   type?: LedgerType | "ALL";
   startDate?: string;
   endDate?: string;
+  brandId?: string;
+  branchId?: string;
   page?: number;
   limit?: number;
 }
 
 export async function getLedgerList(params: GetLedgerParams) {
-  const session = await auth();
-  const role = (session?.user as { role?: string } | undefined)?.role;
-  if (!session?.user || (role !== "ADMIN" && role !== "CASHIER")) {
-    throw new Error("Akses ditolak: Anda harus login sebagai staf");
-  }
+  const user = await requireStaff();
+
   const search = params.search?.trim();
   const type = params.type && params.type !== "ALL" ? params.type : undefined;
   const page = Math.max(1, params.page || 1);
@@ -26,6 +29,18 @@ export async function getLedgerList(params: GetLedgerParams) {
   const skip = (page - 1) * limit;
 
   const where: Record<string, unknown> = {};
+
+  if (user.role === "GM") {
+    if (params.brandId && params.brandId !== "ALL") {
+      where.brandId = params.brandId;
+    }
+    if (params.branchId && params.branchId !== "ALL") {
+      where.branchId = params.branchId;
+    }
+  } else {
+    where.brandId = resolveBrandScope(user, params.brandId);
+    where.branchId = resolveBranchScope(user, params.branchId);
+  }
 
   if (type) {
     where.type = type;
@@ -64,6 +79,7 @@ export async function getLedgerList(params: GetLedgerParams) {
       skip,
       take: limit,
       include: {
+        branch: { select: { id: true, name: true } },
         member: {
           select: {
             id: true,
@@ -102,11 +118,7 @@ export async function getLedgerList(params: GetLedgerParams) {
             items: {
               select: {
                 slot: true,
-                reward: {
-                  select: {
-                    name: true,
-                  },
-                },
+                reward: { select: { name: true } },
               },
             },
           },
@@ -122,4 +134,3 @@ export async function getLedgerList(params: GetLedgerParams) {
     currentPage: page,
   };
 }
-

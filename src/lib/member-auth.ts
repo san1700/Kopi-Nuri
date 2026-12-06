@@ -22,10 +22,12 @@ const OTP_MAX_ATTEMPTS = 5;
 export interface MemberSession {
   memberId: string;
   memberCode: string;
+  brandId: string;
+  branchId: string;
 }
 
 /**
- * Buat JWT session untuk member dan simpan sebagai cookie httpOnly (stateless, tanpa memori)
+ * Buat JWT session untuk member dan simpan sebagai cookie httpOnly
  */
 export async function setMemberSession(session: MemberSession): Promise<void> {
   const token = await new SignJWT({ ...session })
@@ -54,9 +56,27 @@ export async function getMemberSession(): Promise<MemberSession | null> {
 
   try {
     const { payload } = await jwtVerify(token, SECRET);
+    const memberId = payload.memberId as string;
+    const memberCode = payload.memberCode as string;
+    let brandId = payload.brandId as string | undefined;
+    let branchId = payload.branchId as string | undefined;
+
+    // Fallback untuk token member lama sebelum migrasi brandId
+    if (!brandId || !branchId) {
+      const m = await prisma.member.findUnique({
+        where: { id: memberId },
+        select: { brandId: true, branchId: true },
+      });
+      if (!m) return null;
+      brandId = m.brandId;
+      branchId = m.branchId;
+    }
+
     return {
-      memberId: payload.memberId as string,
-      memberCode: payload.memberCode as string,
+      memberId,
+      memberCode,
+      brandId,
+      branchId,
     };
   } catch {
     return null;
@@ -86,25 +106,32 @@ export async function verifyPin(pin: string, pinHash: string): Promise<boolean> 
   return await compare(pin, pinHash);
 }
 
-// --- Rate limit login member (berbasis DB) ---
+// --- Rate limit login member per brand (berbasis DB) ---
 export async function checkRateLimit(
-  phone: string
+  phone: string,
+  brandId = "default"
 ): Promise<{ allowed: boolean; remainingMs?: number }> {
-  return checkLoginRateLimit(`member:${phone}`);
+  return checkLoginRateLimit(`member:${brandId}:${phone}`);
 }
 
-export async function recordFailedAttempt(phone: string): Promise<void> {
-  return recordLoginFailure(`member:${phone}`);
+export async function recordFailedAttempt(
+  phone: string,
+  brandId = "default"
+): Promise<void> {
+  return recordLoginFailure(`member:${brandId}:${phone}`);
 }
 
-export async function clearLoginAttempts(phone: string): Promise<void> {
-  return resetLoginAttempts(`member:${phone}`);
+export async function clearLoginAttempts(
+  phone: string,
+  brandId = "default"
+): Promise<void> {
+  return resetLoginAttempts(`member:${brandId}:${phone}`);
 }
 
-// --- OTP berbasis Database (stateless untuk serverless) ---
-function hashOtpCode(phone: string, otp: string): string {
+// --- OTP berbasis Database per brand ---
+function hashOtpCode(brandId: string, phone: string, otp: string): string {
   return createHmac("sha256", SECRET_STRING)
-    .update(`${phone}:${otp.trim()}`)
+    .update(`${brandId}:${phone}:${otp.trim()}`)
     .digest("hex");
 }
 
@@ -113,14 +140,16 @@ export type GenerateOtpResult =
   | { ok: false; error: string; retryAfterSec: number };
 
 /**
- * Buat kode OTP 6 digit, simpan hash SHA-256 ke tabel OtpCode (berlaku 5 menit).
- * Dibatasi cooldown 60 detik per nomor HP.
+ * Buat kode OTP 6 digit per brand, simpan hash SHA-256 ke tabel OtpCode (berlaku 5 menit).
  */
-export async function generateOtp(phone: string): Promise<GenerateOtpResult> {
+export async function generateOtp(
+  phone: string,
+  brandId: string
+): Promise<GenerateOtpResult> {
   const now = new Date();
 
   const latest = await prisma.otpCode.findFirst({
-    where: { phone },
+    where: { brandId, phone },
     orderBy: { createdAt: "desc" },
     select: { createdAt: true },
   });
@@ -140,11 +169,12 @@ export async function generateOtp(phone: string): Promise<GenerateOtpResult> {
   }
 
   const otp = String(randomInt(100000, 1000000));
-  const codeHash = hashOtpCode(phone, otp);
+  const codeHash = hashOtpCode(brandId, phone, otp);
   const expiresAt = new Date(now.getTime() + OTP_TTL_MS);
 
   await prisma.otpCode.create({
     data: {
+      brandId,
       phone,
       codeHash,
       expiresAt,
@@ -156,18 +186,16 @@ export async function generateOtp(phone: string): Promise<GenerateOtpResult> {
 }
 
 /**
- * Verifikasi OTP dari tabel OtpCode:
- * - Hanya berlaku 5 menit
- * - Sekali pakai (usedAt)
- * - Maksimal 5 kali salah
+ * Verifikasi OTP dari tabel OtpCode (scoped ke brandId)
  */
 export async function verifyOtp(
   phone: string,
-  inputOtp: string
+  inputOtp: string,
+  brandId: string
 ): Promise<{ valid: boolean; error?: string }> {
   const now = new Date();
   const record = await prisma.otpCode.findFirst({
-    where: { phone, usedAt: null },
+    where: { brandId, phone, usedAt: null },
     orderBy: { createdAt: "desc" },
   });
 
@@ -192,7 +220,7 @@ export async function verifyOtp(
     };
   }
 
-  const inputHash = hashOtpCode(phone, inputOtp);
+  const inputHash = hashOtpCode(brandId, phone, inputOtp);
   if (inputHash !== record.codeHash) {
     await prisma.otpCode.update({
       where: { id: record.id },
@@ -204,7 +232,6 @@ export async function verifyOtp(
     };
   }
 
-  // Tandai usedAt secara atomik agar tidak bisa dipakai dua kali
   const updated = await prisma.otpCode.updateMany({
     where: { id: record.id, usedAt: null },
     data: { usedAt: now },

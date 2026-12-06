@@ -1,7 +1,7 @@
 "use server";
 
 import prisma from "@/lib/prisma";
-import { auth } from "@/lib/auth";
+import { requireOutletOperator, resolveBrandScope } from "@/lib/auth-guard";
 import {
   calcEarnedPoints,
   createTransaction,
@@ -16,6 +16,8 @@ import { revalidatePath } from "next/cache";
 
 export interface CashierMemberProfile {
   id: string;
+  brandId: string;
+  branchId: string;
   code: string;
   name: string;
   phone: string;
@@ -31,16 +33,20 @@ export interface CashierMemberProfile {
 
 /**
  * Cari member berdasarkan QR scan (kode) atau manual input (kode/HP)
- * - Otomatis trim & uppercase kode (mis. MBR-000001)
- * - Jika berupa nomor telepon, dinormalisasi ke 62...
+ * - Scoped ke brand staf yang sedang login (atau brand aktif jika GM)
  */
 export async function findMemberForCashier(
-  query: string
+  query: string,
+  requestedBrandId?: string
 ): Promise<{ success: boolean; member?: CashierMemberProfile; error?: string }> {
-  const session = await auth();
-  const role = (session?.user as { role?: string } | undefined)?.role;
-  if (!session?.user || (role !== "ADMIN" && role !== "CASHIER")) {
-    return { success: false, error: "Akses ditolak: hanya staf yang diizinkan" };
+  let user;
+  try {
+    user = await requireOutletOperator();
+  } catch (err: unknown) {
+    return {
+      success: false,
+      error: err instanceof Error ? err.message : "Akses ditolak",
+    };
   }
 
   const trimmed = query.trim();
@@ -48,19 +54,27 @@ export async function findMemberForCashier(
     return { success: false, error: "Harap masukkan kode member atau nomor HP" };
   }
 
+  const scopedBrandId = resolveBrandScope(user, requestedBrandId);
+  let targetBrandId = scopedBrandId;
+  if (!targetBrandId) {
+    const pilotBranch = await prisma.branch.findFirst({
+      where: { isActive: true },
+      orderBy: { createdAt: "asc" },
+      select: { brandId: true },
+    });
+    targetBrandId = pilotBranch?.brandId;
+  }
+
   const upperCode = trimmed.toUpperCase();
   const digitsOnly = trimmed.replace(/\D/g, "");
 
-  // Cari berdasarkan kode atau nomor HP
   const member = await prisma.member.findFirst({
     where: {
+      ...(targetBrandId ? { brandId: targetBrandId } : {}),
       OR: [
         { code: upperCode },
         ...(digitsOnly.length >= 8
-          ? [
-              { phone: normalizePhone(trimmed) },
-              { phone: digitsOnly },
-            ]
+          ? [{ phone: normalizePhone(trimmed) }, { phone: digitsOnly }]
           : []),
       ],
     },
@@ -82,14 +96,16 @@ export async function findMemberForCashier(
 
   const [balance, levelInfo, todayRedemption] = await Promise.all([
     getMemberBalance(member.id),
-    getMemberLevelInfo(member.id),
-    getMemberTodayRedemptionStatus(member.id),
+    getMemberLevelInfo(member.id, member.brandId),
+    getMemberTodayRedemptionStatus(member.id, member.brandId),
   ]);
 
   return {
     success: true,
     member: {
       id: member.id,
+      brandId: member.brandId,
+      branchId: member.branchId,
       code: member.code,
       name: member.name,
       phone: member.phone,
@@ -102,10 +118,16 @@ export async function findMemberForCashier(
 }
 
 /**
- * Preview perolehan poin dari nominal belanja secara server-side
+ * Preview perolehan poin dari nominal belanja secara server-side (per brand staf)
  */
-export async function previewEarnedPoints(amount: number): Promise<number> {
-  return await calcEarnedPoints(amount);
+export async function previewEarnedPoints(
+  amount: number,
+  brandId?: string
+): Promise<number> {
+  const user = await requireOutletOperator();
+  const targetBrandId = resolveBrandScope(user, brandId);
+  if (!targetBrandId) return 0;
+  return await calcEarnedPoints(amount, targetBrandId);
 }
 
 export interface SubmitTransactionInput {
@@ -113,18 +135,17 @@ export interface SubmitTransactionInput {
   amount: number;
   shift: Shift;
   idempotencyKey: string;
+  branchId?: string;
 }
 
 /**
- * Simpan transaksi kasir
- * - Menggunakan createTransaction di lib/points.ts (prisma.$transaction)
- * - Cek role server-side (ADMIN atau CASHIER)
+ * Simpan transaksi kasir (hanya SM atau CASHIER, terikat ke outlet & brand sendiri; GM ditolak)
  */
 export async function submitCashierTransaction(input: SubmitTransactionInput) {
-  const session = await auth();
-  const user = session?.user as { id: string; role: string } | undefined;
-  if (!user || (user.role !== "ADMIN" && user.role !== "CASHIER")) {
-    throw new Error("Akses ditolak: Anda harus login sebagai Kasir atau Admin");
+  const user = await requireOutletOperator();
+
+  if (input.branchId && input.branchId !== user.branchId) {
+    throw new Error("Akses ditolak: tidak dapat mencatat transaksi untuk outlet lain");
   }
 
   const result = await createTransaction({
@@ -132,10 +153,10 @@ export async function submitCashierTransaction(input: SubmitTransactionInput) {
     amount: input.amount,
     cashierId: user.id,
     shift: input.shift,
+    branchId: user.branchId,
     idempotencyKey: input.idempotencyKey,
   });
 
-  // Revalidate rute kasir & admin
   revalidatePath("/kasir");
   revalidatePath("/admin/riwayat");
   revalidatePath("/admin");

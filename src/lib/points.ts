@@ -1,5 +1,5 @@
 import prisma from "@/lib/prisma";
-import { getSettingNumber, SETTING_KEYS } from "@/lib/settings";
+import { getSettingNumber, SETTING_KEYS, type SettingsClient } from "@/lib/settings";
 import { Shift, Transaction } from "@prisma/client";
 
 export type MemberLevel = "Silver" | "Gold" | "Platinum";
@@ -25,11 +25,6 @@ export async function getMemberBalance(memberId: string): Promise<number> {
 }
 
 /**
- * Alias helper untuk getMemberTotalEarned
- */
-export const getTotalEarned = getMemberTotalEarned;
-
-/**
  * Hitung total poin yang pernah diperoleh (EARN + BONUS + ADJUST positif)
  * Digunakan untuk menentukan level. Level tidak turun setelah tukar poin.
  */
@@ -49,21 +44,21 @@ export async function getMemberTotalEarned(memberId: string): Promise<number> {
 }
 
 /**
- * Tentukan level member berdasarkan total poin yang pernah diperoleh
+ * Alias helper untuk getMemberTotalEarned
  */
-export async function getMemberLevel(memberId: string): Promise<MemberLevel> {
-  const totalEarned = await getMemberTotalEarned(memberId);
-  return getLevelFromTotal(totalEarned);
-}
+export const getTotalEarned = getMemberTotalEarned;
 
 /**
- * Tentukan level dari total poin (helper, baca Setting)
+ * Tentukan level dari total poin (baca Setting per brand)
  */
 export async function getLevelFromTotal(
-  totalEarned: number
+  totalEarned: number,
+  brandId: string
 ): Promise<MemberLevel> {
-  const platinumMin = await getSettingNumber(SETTING_KEYS.LEVEL_PLATINUM_MIN);
-  const goldMin = await getSettingNumber(SETTING_KEYS.LEVEL_GOLD_MIN);
+  const [platinumMin, goldMin] = await Promise.all([
+    getSettingNumber(SETTING_KEYS.LEVEL_PLATINUM_MIN, brandId),
+    getSettingNumber(SETTING_KEYS.LEVEL_GOLD_MIN, brandId),
+  ]);
 
   if (totalEarned >= platinumMin) return "Platinum";
   if (totalEarned >= goldMin) return "Gold";
@@ -71,12 +66,57 @@ export async function getLevelFromTotal(
 }
 
 /**
- * Dapatkan informasi lengkap level dan progress menuju level berikutnya
+ * Tentukan level member berdasarkan total poin yang pernah diperoleh (per brand)
  */
-export async function getMemberLevelInfo(memberId: string): Promise<LevelInfo> {
+export async function getMemberLevel(
+  memberId: string,
+  brandId?: string
+): Promise<MemberLevel> {
+  const resolvedBrandId =
+    brandId ??
+    (
+      await prisma.member.findUnique({
+        where: { id: memberId },
+        select: { brandId: true },
+      })
+    )?.brandId;
+  if (!resolvedBrandId) return "Silver";
+
   const totalEarned = await getMemberTotalEarned(memberId);
-  const goldMin = await getSettingNumber(SETTING_KEYS.LEVEL_GOLD_MIN);
-  const platinumMin = await getSettingNumber(SETTING_KEYS.LEVEL_PLATINUM_MIN);
+  return getLevelFromTotal(totalEarned, resolvedBrandId);
+}
+
+/**
+ * Dapatkan informasi lengkap level dan progress menuju level berikutnya (per brand)
+ */
+export async function getMemberLevelInfo(
+  memberId: string,
+  brandId?: string
+): Promise<LevelInfo> {
+  const resolvedBrandId =
+    brandId ??
+    (
+      await prisma.member.findUnique({
+        where: { id: memberId },
+        select: { brandId: true },
+      })
+    )?.brandId;
+
+  if (!resolvedBrandId) {
+    return {
+      level: "Silver",
+      totalEarned: 0,
+      nextLevel: "Gold",
+      pointsToNextLevel: 500,
+      progressPercent: 0,
+    };
+  }
+
+  const [totalEarned, goldMin, platinumMin] = await Promise.all([
+    getMemberTotalEarned(memberId),
+    getSettingNumber(SETTING_KEYS.LEVEL_GOLD_MIN, resolvedBrandId),
+    getSettingNumber(SETTING_KEYS.LEVEL_PLATINUM_MIN, resolvedBrandId),
+  ]);
 
   if (totalEarned >= platinumMin) {
     return {
@@ -89,7 +129,7 @@ export async function getMemberLevelInfo(memberId: string): Promise<LevelInfo> {
   }
 
   if (totalEarned >= goldMin) {
-    const range = platinumMin - goldMin;
+    const range = Math.max(platinumMin - goldMin, 1);
     const progress = totalEarned - goldMin;
     const progressPercent = Math.min(100, Math.floor((progress / range) * 100));
     return {
@@ -101,7 +141,7 @@ export async function getMemberLevelInfo(memberId: string): Promise<LevelInfo> {
     };
   }
 
-  const range = goldMin;
+  const range = Math.max(goldMin, 1);
   const progressPercent = Math.min(100, Math.floor((totalEarned / range) * 100));
   return {
     level: "Silver",
@@ -113,16 +153,18 @@ export async function getMemberLevelInfo(memberId: string): Promise<LevelInfo> {
 }
 
 /**
- * Hitung poin yang didapat dari jumlah belanja (berdasarkan Setting)
- * Rumus: floor(amount / earn_rupiah_unit) * earn_points_per_unit
- * Pembulatan ke bawah. Sisa di bawah earn_rupiah_unit hangus.
+ * Hitung poin yang didapat dari jumlah belanja (berdasarkan Setting per brand)
  */
-export async function calcEarnedPoints(amount: number): Promise<number> {
+export async function calcEarnedPoints(
+  amount: number,
+  brandId: string,
+  db: SettingsClient = prisma
+): Promise<number> {
   if (amount <= 0) return 0;
-  const unit = await getSettingNumber(SETTING_KEYS.EARN_RUPIAH_UNIT);
-  const pointsPerUnit = await getSettingNumber(
-    SETTING_KEYS.EARN_POINTS_PER_UNIT
-  );
+  const [unit, pointsPerUnit] = await Promise.all([
+    getSettingNumber(SETTING_KEYS.EARN_RUPIAH_UNIT, brandId, db),
+    getSettingNumber(SETTING_KEYS.EARN_POINTS_PER_UNIT, brandId, db),
+  ]);
   return Math.floor(amount / unit) * pointsPerUnit;
 }
 
@@ -131,17 +173,13 @@ export interface CreateTransactionParams {
   amount: number;
   cashierId: string;
   shift: Shift;
+  branchId?: string | null;
   idempotencyKey?: string | null;
 }
 
 /**
  * Buat transaksi kasir dan ledger poin dalam satu prisma.$transaction
- * - Validasi amount > 0
- * - Validasi member ada dan aktif
- * - Simpan Transaction
- * - Simpan PointLedger tipe EARN jika poin > 0
- * - Update Member.lastVisitAt
- * - Aman dari transaksi ganda via idempotencyKey
+ * - Terikat ke outlet (branchId) dan brand member
  */
 export async function createTransaction(
   params: CreateTransactionParams
@@ -151,8 +189,6 @@ export async function createTransaction(
   if (amount <= 0) {
     throw new Error("Nominal transaksi harus lebih dari Rp 0");
   }
-
-  const pointsEarned = await calcEarnedPoints(amount);
 
   return await prisma.$transaction(async (tx) => {
     // 1. Cek idempotency key
@@ -165,10 +201,17 @@ export async function createTransaction(
       }
     }
 
-    // 2. Cek member
-    const member = await tx.member.findUnique({
-      where: { id: memberId },
-    });
+    // 2. Cek member & kasir secara paralel untuk memangkas latency
+    const [member, cashier] = await Promise.all([
+      tx.member.findUnique({
+        where: { id: memberId },
+        select: { id: true, brandId: true, branchId: true, isActive: true },
+      }),
+      tx.user.findUnique({
+        where: { id: cashierId },
+        select: { id: true, role: true, brandId: true, branchId: true },
+      }),
+    ]);
 
     if (!member) {
       throw new Error("Member tidak ditemukan");
@@ -178,23 +221,49 @@ export async function createTransaction(
       throw new Error("Member sedang dinonaktifkan");
     }
 
-    // 3. Cek kasir & ambil branchId
-    const cashier = await tx.user.findUnique({
-      where: { id: cashierId },
-    });
-
     if (!cashier) {
       throw new Error("Kasir tidak valid");
     }
 
+    if (cashier.role === "GM" || (cashier.role !== "SM" && cashier.role !== "CASHIER")) {
+      throw new Error(
+        "Akses ditolak: role GM tidak diperbolehkan mencatat transaksi"
+      );
+    }
+
+    if (!cashier.branchId || !cashier.brandId) {
+      throw new Error("Outlet transaksi tidak ditemukan pada akun staf");
+    }
+
+    if (params.branchId && params.branchId !== cashier.branchId) {
+      throw new Error("Akses ditolak: staf hanya dapat mencatat transaksi di outlet sendiri");
+    }
+
+    const resolvedBranchId = cashier.branchId;
+
+    if (cashier.brandId !== member.brandId) {
+      throw new Error("Member bukan milik brand outlet Anda");
+    }
+
+    const targetBranch = await tx.branch.findUnique({
+      where: { id: resolvedBranchId },
+      select: { id: true, brandId: true },
+    });
+
+    if (!targetBranch || targetBranch.brandId !== member.brandId) {
+      throw new Error("Outlet tidak sesuai dengan brand member");
+    }
+
+    const pointsEarned = await calcEarnedPoints(amount, member.brandId, tx);
     const now = new Date();
 
-    // 4. Buat Transaction
+    // 4. Buat Transaction terlebih dahulu agar transaction.id tersedia untuk PointLedger
     const transaction = await tx.transaction.create({
       data: {
+        brandId: member.brandId,
         memberId,
         cashierId,
-        branchId: cashier.branchId,
+        branchId: resolvedBranchId,
         shift,
         amount,
         pointsEarned,
@@ -203,27 +272,29 @@ export async function createTransaction(
       },
     });
 
-    // 5. Buat PointLedger bertipe EARN jika poin diperoleh > 0
-    if (pointsEarned > 0) {
-      await tx.pointLedger.create({
-        data: {
-          memberId,
-          points: pointsEarned,
-          type: "EARN",
-          note: `Belanja Rp ${amount.toLocaleString("id-ID")}`,
-          transactionId: transaction.id,
-          createdById: cashierId,
-          createdAt: now,
-        },
-      });
-    }
-
-    // 6. Update lastVisitAt pada Member
-    await tx.member.update({
-      where: { id: memberId },
-      data: { lastVisitAt: now },
-    });
+    // 5 & 6. Buat PointLedger EARN (jika > 0) dan update lastVisitAt secara paralel
+    await Promise.all([
+      pointsEarned > 0
+        ? tx.pointLedger.create({
+            data: {
+              brandId: member.brandId,
+              branchId: resolvedBranchId,
+              memberId,
+              points: pointsEarned,
+              type: "EARN",
+              note: `Belanja Rp ${amount.toLocaleString("id-ID")}`,
+              transactionId: transaction.id,
+              createdById: cashierId,
+              createdAt: now,
+            },
+          })
+        : Promise.resolve(),
+      tx.member.update({
+        where: { id: memberId },
+        data: { lastVisitAt: now },
+      }),
+    ]);
 
     return { transaction, pointsEarned };
-  });
+  }, { maxWait: 10000, timeout: 20000 });
 }

@@ -1,16 +1,12 @@
 "use server";
 
-import { auth } from "@/lib/auth";
 import prisma from "@/lib/prisma";
+import {
+  requireManager,
+  resolveBrandScope,
+  resolveBranchScope,
+} from "@/lib/auth-guard";
 import { RewardCategory, Shift } from "@prisma/client";
-
-async function requireAdmin() {
-  const session = await auth();
-  if (!session?.user || session.user.role !== "ADMIN") {
-    throw new Error("Akses ditolak: hanya ADMIN yang diizinkan");
-  }
-  return session.user;
-}
 
 function parseWibRange(from?: string, to?: string) {
   const now = new Date();
@@ -29,9 +25,7 @@ function parseWibRange(from?: string, to?: string) {
   const [fy, fm, fd] = fromStr.split("-").map(Number);
   const [ty, tm, td] = toStr.split("-").map(Number);
 
-  // 00:00:00 WIB -> UTC -7h
   const startDate = new Date(Date.UTC(fy, fm - 1, fd, 0, 0, 0) - 7 * 60 * 60 * 1000);
-  // 23:59:59.999 WIB -> UTC -7h
   const endDate = new Date(Date.UTC(ty, tm - 1, td, 23, 59, 59, 999) - 7 * 60 * 60 * 1000);
 
   return { fromStr, toStr, startDate, endDate };
@@ -41,8 +35,29 @@ export async function getLaporanData(params: {
   from?: string;
   to?: string;
   shift?: string;
+  brandId?: string;
+  branchId?: string;
 }) {
-  await requireAdmin();
+  const user = await requireManager();
+
+  const scopedBrandId =
+    user.role === "GM"
+      ? params.brandId && params.brandId !== "ALL"
+        ? params.brandId
+        : undefined
+      : resolveBrandScope(user, params.brandId);
+
+  const scopedBranchId =
+    user.role === "GM"
+      ? params.branchId && params.branchId !== "ALL"
+        ? params.branchId
+        : undefined
+      : resolveBranchScope(user, params.branchId);
+
+  const scopeWhere = {
+    ...(scopedBrandId ? { brandId: scopedBrandId } : {}),
+    ...(scopedBranchId ? { branchId: scopedBranchId } : {}),
+  };
 
   const { fromStr, toStr, startDate, endDate } = parseWibRange(
     params.from,
@@ -56,21 +71,24 @@ export async function getLaporanData(params: {
       : undefined;
 
   const txWhere = {
+    ...scopeWhere,
     createdAt: { gte: startDate, lte: endDate },
     ...(shiftFilter ? { shift: shiftFilter } : {}),
   };
 
   const ledgerWhere = {
+    ...scopeWhere,
     createdAt: { gte: startDate, lte: endDate },
     ...(shiftFilter ? { transaction: { shift: shiftFilter } } : {}),
   };
 
   const redemptionWhere = {
+    ...scopeWhere,
     createdAt: { gte: startDate, lte: endDate },
     ...(shiftFilter ? { shift: shiftFilter } : {}),
   };
 
-  const [transactions, allPeriodTransactions, ledgerEntries, redemptions] =
+  const [transactions, allPeriodTransactions, ledgerEntries, redemptions, brands, outlets] =
     await Promise.all([
       prisma.transaction.findMany({
         where: txWhere,
@@ -79,10 +97,11 @@ export async function getLaporanData(params: {
         include: {
           member: { select: { code: true, name: true } },
           cashier: { select: { name: true } },
+          branch: { select: { name: true } },
         },
       }),
       prisma.transaction.findMany({
-        where: { createdAt: { gte: startDate, lte: endDate } },
+        where: { ...scopeWhere, createdAt: { gte: startDate, lte: endDate } },
         select: { shift: true, amount: true, pointsEarned: true },
       }),
       prisma.pointLedger.findMany({
@@ -90,6 +109,7 @@ export async function getLaporanData(params: {
         orderBy: { createdAt: "desc" },
         take: 100,
         include: {
+          branch: { select: { name: true } },
           member: { select: { code: true, name: true } },
           transaction: { select: { shift: true } },
           createdBy: { select: { name: true } },
@@ -98,6 +118,8 @@ export async function getLaporanData(params: {
               id: true,
               voucherCode: true,
               status: true,
+              cancelledAt: true,
+              cancelReason: true,
               reward: { select: { name: true } },
               items: {
                 select: {
@@ -114,6 +136,7 @@ export async function getLaporanData(params: {
         orderBy: { createdAt: "desc" },
         take: 200,
         include: {
+          branch: { select: { name: true } },
           member: { select: { code: true, name: true } },
           reward: {
             select: { id: true, name: true, kind: true, category: true },
@@ -129,6 +152,18 @@ export async function getLaporanData(params: {
           },
         },
       }),
+      user.role === "GM"
+        ? prisma.brand.findMany({
+            orderBy: { name: "asc" },
+            select: { id: true, name: true, isActive: true },
+          })
+        : Promise.resolve([]),
+      user.role === "GM"
+        ? prisma.branch.findMany({
+            orderBy: [{ isActive: "desc" }, { name: "asc" }],
+            select: { id: true, name: true, brandId: true, isActive: true },
+          })
+        : Promise.resolve([]),
     ]);
 
   const shiftSummary: Record<
@@ -146,7 +181,6 @@ export async function getLaporanData(params: {
     shiftSummary[tx.shift].points += tx.pointsEarned;
   }
 
-  // Hitung ringkasan penukaran per item yang dipilih & per shift (abaikan CANCELLED)
   const redemptionShiftSummary: Record<
     Shift | "UNSPECIFIED",
     { count: number; pointsSpent: number }
@@ -230,10 +264,15 @@ export async function getLaporanData(params: {
   );
 
   return {
+    role: user.role,
+    brands,
+    outlets,
     filters: {
       from: fromStr,
       to: toStr,
       shift: shiftFilter ?? "ALL",
+      brandId: scopedBrandId ?? "ALL",
+      branchId: scopedBranchId ?? "ALL",
     },
     shiftSummary,
     transactions,

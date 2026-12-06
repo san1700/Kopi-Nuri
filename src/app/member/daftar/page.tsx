@@ -1,19 +1,42 @@
 "use client";
 
-import { useState, useTransition, useRef } from "react";
+import { useState, useTransition, useRef, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import Image from "next/image";
 import Link from "next/link";
-import { requestMemberOtp, verifyOtpAndRegister } from "@/app/actions/member-portal";
+import {
+  requestMemberOtp,
+  verifyOtpAndRegister,
+  getActivePortalBrands,
+} from "@/app/actions/member-portal";
 import { toast } from "sonner";
 import { Eye, EyeOff, Loader2, PartyPopper } from "lucide-react";
 
 type Step = "form" | "otp" | "success";
 
+interface PortalBrand {
+  id: string;
+  slug: string;
+  name: string;
+  logoUrl: string | null;
+  primaryColor: string;
+  branches: Array<{ id: string; slug: string; name: string }>;
+}
+
+type MemberSegmentValue = "MAHASISWA" | "PELAJAR" | "PEKERJA" | "UMUM";
+
+const SEGMENT_OPTIONS: Array<{ value: MemberSegmentValue; label: string }> = [
+  { value: "MAHASISWA", label: "Mahasiswa" },
+  { value: "PELAJAR", label: "Pelajar" },
+  { value: "PEKERJA", label: "Pekerja" },
+  { value: "UMUM", label: "Umum" },
+];
+
 interface FormValues {
   name: string;
   phone: string;
   email: string;
+  segment: "" | MemberSegmentValue;
   pin: string;
   pinConfirm: string;
   waOptIn: boolean;
@@ -35,11 +58,41 @@ export default function DaftarPage() {
   const [bonusPoints, setBonusPoints] = useState(10);
   const [resendCooldown, setResendCooldown] = useState(0);
   const cooldownRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const [brands, setBrands] = useState<PortalBrand[]>([]);
+  const [selectedBrandId, setSelectedBrandId] = useState("");
+  const [selectedBranchId, setSelectedBranchId] = useState("");
+
+  useEffect(() => {
+    let mounted = true;
+    getActivePortalBrands()
+      .then((list) => {
+        if (!mounted || list.length === 0) return;
+        setBrands(list);
+        const preferredBrand =
+          list.find((b) => b.slug === "kopi-nuri-indonesia") ?? list[0];
+        setSelectedBrandId(preferredBrand.id);
+        if (preferredBrand.branches[0]) {
+          setSelectedBranchId(preferredBrand.branches[0].id);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      mounted = false;
+    };
+  }, []);
+
+  const activeBrand = brands.find((b) => b.id === selectedBrandId) ?? brands[0];
+  const activeBranches = activeBrand?.branches ?? [];
+  const activeBranch =
+    activeBranches.find((br) => br.id === selectedBranchId) ?? activeBranches[0];
+  const displayBrandName = activeBrand?.name || "Kopi Nuri Indonesia";
+  const displayLogo = activeBrand ? activeBrand.logoUrl : "/logo.png";
 
   const [form, setForm] = useState<FormValues>({
     name: "",
     phone: "",
     email: "",
+    segment: "",
     pin: "",
     pinConfirm: "",
     waOptIn: false,
@@ -52,10 +105,12 @@ export default function DaftarPage() {
       e.name = "Nama minimal 2 karakter";
     if (!form.phone.trim() || form.phone.trim().length < 8)
       e.phone = "Nomor HP minimal 8 digit";
-    if (!/^\d{4,6}$/.test(form.pin))
-      e.pin = "PIN harus 4-6 digit angka";
+    if (!form.segment)
+      e.segment = "Kategori status wajib dipilih" as FormValues["segment"];
+    if (!form.pin || form.pin.length < 6 || /\s/.test(form.pin))
+      e.pin = "Kata sandi minimal 6 karakter (huruf/angka, tanpa spasi)";
     if (form.pin !== form.pinConfirm)
-      e.pinConfirm = "Konfirmasi PIN tidak cocok";
+      e.pinConfirm = "Konfirmasi kata sandi tidak cocok";
     setErrors(e);
     return Object.keys(e).length === 0;
   }
@@ -86,8 +141,11 @@ export default function DaftarPage() {
       fd.set("name", form.name.trim());
       fd.set("phone", form.phone.trim());
       fd.set("email", form.email.trim());
+      fd.set("segment", form.segment);
       fd.set("pin", form.pin);
       fd.set("waOptIn", String(form.waOptIn));
+      if (selectedBrandId) fd.set("brandId", selectedBrandId);
+      if (selectedBranchId) fd.set("branchId", selectedBranchId);
 
       const result = await requestMemberOtp(fd);
       if (!result.success) {
@@ -119,9 +177,12 @@ export default function DaftarPage() {
       fd.set("name", v.name.trim());
       fd.set("phone", otpState.phone);
       fd.set("email", v.email.trim());
+      fd.set("segment", v.segment);
       fd.set("pin", v.pin);
       fd.set("waOptIn", String(v.waOptIn));
       fd.set("otp", otpInput.trim());
+      if (selectedBrandId) fd.set("brandId", selectedBrandId);
+      if (selectedBranchId) fd.set("branchId", selectedBranchId);
 
       const result = await verifyOtpAndRegister(fd);
       if (!result.success) {
@@ -142,8 +203,11 @@ export default function DaftarPage() {
       fd.set("name", v.name.trim());
       fd.set("phone", otpState.phone);
       fd.set("email", v.email.trim());
+      fd.set("segment", v.segment);
       fd.set("pin", v.pin);
       fd.set("waOptIn", String(v.waOptIn));
+      if (selectedBrandId) fd.set("brandId", selectedBrandId);
+      if (selectedBranchId) fd.set("branchId", selectedBranchId);
       const result = await requestMemberOtp(fd);
       if (result.success) {
         setOtpState((prev) =>
@@ -282,19 +346,29 @@ export default function DaftarPage() {
     <div className="flex flex-col min-h-screen px-5 py-8 justify-center">
       <div className="flex flex-col items-center mb-6">
         <div className="w-20 h-20 rounded-[18px] bg-white p-1 border border-[var(--line)] shadow-sm flex items-center justify-center overflow-hidden">
-          <Image
-            src="/logo.png"
-            alt="Logo Kopi Nuri"
-            width={74}
-            height={74}
-            className="w-full h-full object-contain scale-105"
-          />
+          {displayLogo ? (
+            <Image
+              src={displayLogo}
+              alt={`Logo ${displayBrandName}`}
+              width={74}
+              height={74}
+              className="w-full h-full object-contain scale-105"
+            />
+          ) : (
+            <div
+              className="w-full h-full rounded-[14px] flex items-center justify-center text-white font-black text-xl"
+              style={{ backgroundColor: activeBrand?.primaryColor || "#334155" }}
+            >
+              {displayBrandName.slice(0, 2).toUpperCase()}
+            </div>
+          )}
         </div>
         <h1 className="text-[19px] font-extrabold text-[var(--ink)] mt-3 tracking-tight">
           Daftar Member Baru
         </h1>
-        <p className="text-[12px] text-[var(--mut)]">
-          Dapatkan bonus poin & reward spesial di Kopi Nuri
+        <p className="text-[12px] text-[var(--mut)] text-center">
+          {displayBrandName}
+          {activeBranch ? ` — Outlet ${activeBranch.name}` : ""}
         </p>
       </div>
 
@@ -306,6 +380,49 @@ export default function DaftarPage() {
         )}
 
         <div className="space-y-3.5">
+          {brands.length > 1 && (
+            <div>
+              <label className="block text-[12px] font-bold text-[var(--ink)] mb-1">
+                Brand
+              </label>
+              <select
+                value={selectedBrandId}
+                onChange={(e) => {
+                  const nextBrandId = e.target.value;
+                  setSelectedBrandId(nextBrandId);
+                  const nextBrand = brands.find((b) => b.id === nextBrandId);
+                  setSelectedBranchId(nextBrand?.branches[0]?.id ?? "");
+                }}
+                className="w-full border border-[var(--line)] rounded-[12px] px-3.5 py-2.5 text-[13.5px] bg-[var(--in)] text-[var(--ink)] focus:outline-none focus:border-[var(--brand)]"
+              >
+                {brands.map((b) => (
+                  <option key={b.id} value={b.id}>
+                    {b.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
+
+          {activeBranches.length > 1 && (
+            <div>
+              <label className="block text-[12px] font-bold text-[var(--ink)] mb-1">
+                Outlet
+              </label>
+              <select
+                value={selectedBranchId}
+                onChange={(e) => setSelectedBranchId(e.target.value)}
+                className="w-full border border-[var(--line)] rounded-[12px] px-3.5 py-2.5 text-[13.5px] bg-[var(--in)] text-[var(--ink)] focus:outline-none focus:border-[var(--brand)]"
+              >
+                {activeBranches.map((br) => (
+                  <option key={br.id} value={br.id}>
+                    {br.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
+
           {/* Nama */}
           <div>
             <label className="block text-[12px] font-bold text-[var(--ink)] mb-1">
@@ -353,6 +470,48 @@ export default function DaftarPage() {
             )}
           </div>
 
+          {/* Kategori Status */}
+          <div>
+            <span
+              id="segment-label"
+              className="block text-[12px] font-bold text-[var(--ink)] mb-1.5"
+            >
+              Status / Kategori *
+            </span>
+            <div
+              role="radiogroup"
+              aria-labelledby="segment-label"
+              className="grid grid-cols-2 gap-2"
+            >
+              {SEGMENT_OPTIONS.map((opt) => {
+                const selected = form.segment === opt.value;
+                return (
+                  <button
+                    key={opt.value}
+                    type="button"
+                    role="radio"
+                    aria-checked={selected}
+                    onClick={() => handleFormChange("segment", opt.value)}
+                    className={`rounded-[12px] px-3.5 py-2.5 text-[13px] font-bold border text-left transition-colors cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand)] ${
+                      selected
+                        ? "border-[var(--brand)] bg-[var(--mint)] text-[var(--brand)]"
+                        : errors.segment
+                        ? "border-[var(--bad)] bg-[var(--in)] text-[var(--ink)]"
+                        : "border-[var(--line)] bg-[var(--in)] text-[var(--ink)] hover:border-[var(--brand)]/50"
+                    }`}
+                  >
+                    {opt.label}
+                  </button>
+                );
+              })}
+            </div>
+            {errors.segment && (
+              <p className="text-[11px] text-[var(--bad)] mt-1 font-semibold">
+                {errors.segment}
+              </p>
+            )}
+          </div>
+
           {/* Email */}
           <div>
             <label className="block text-[12px] font-bold text-[var(--ink)] mb-1">
@@ -367,25 +526,22 @@ export default function DaftarPage() {
             />
           </div>
 
-          {/* PIN */}
+          {/* Kata Sandi */}
           <div>
             <label className="block text-[12px] font-bold text-[var(--ink)] mb-1">
-              PIN (4-6 digit angka) *
+              Kata Sandi (min. 6 karakter, huruf/angka) *
             </label>
             <div className="relative">
               <input
                 type={showPin ? "text" : "password"}
-                inputMode="numeric"
-                maxLength={6}
+                autoComplete="new-password"
+                maxLength={64}
                 value={form.pin}
                 onChange={(e) =>
-                  handleFormChange(
-                    "pin",
-                    e.target.value.replace(/\D/g, "").slice(0, 6)
-                  )
+                  handleFormChange("pin", e.target.value.replace(/\s/g, ""))
                 }
-                placeholder="••••••"
-                className={`w-full border rounded-[12px] px-3.5 py-2.5 pr-12 text-[13.5px] font-mono tracking-widest bg-[var(--in)] text-[var(--ink)] focus:outline-none ${
+                placeholder="Minimal 6 karakter (huruf atau angka)"
+                className={`w-full border rounded-[12px] px-3.5 py-2.5 pr-12 text-[13.5px] bg-[var(--in)] text-[var(--ink)] focus:outline-none ${
                   errors.pin
                     ? "border-[var(--bad)]"
                     : "border-[var(--line)] focus:border-[var(--brand)]"
@@ -410,24 +566,24 @@ export default function DaftarPage() {
             )}
           </div>
 
-          {/* Konfirmasi PIN */}
+          {/* Konfirmasi Kata Sandi */}
           <div>
             <label className="block text-[12px] font-bold text-[var(--ink)] mb-1">
-              Konfirmasi PIN *
+              Konfirmasi Kata Sandi *
             </label>
             <input
               type={showPin ? "text" : "password"}
-              inputMode="numeric"
-              maxLength={6}
+              autoComplete="new-password"
+              maxLength={64}
               value={form.pinConfirm}
               onChange={(e) =>
                 handleFormChange(
                   "pinConfirm",
-                  e.target.value.replace(/\D/g, "").slice(0, 6)
+                  e.target.value.replace(/\s/g, "")
                 )
               }
-              placeholder="••••••"
-              className={`w-full border rounded-[12px] px-3.5 py-2.5 text-[13.5px] font-mono tracking-widest bg-[var(--in)] text-[var(--ink)] focus:outline-none ${
+              placeholder="Ulangi kata sandi"
+              className={`w-full border rounded-[12px] px-3.5 py-2.5 text-[13.5px] bg-[var(--in)] text-[var(--ink)] focus:outline-none ${
                 errors.pinConfirm
                   ? "border-[var(--bad)]"
                   : "border-[var(--line)] focus:border-[var(--brand)]"
