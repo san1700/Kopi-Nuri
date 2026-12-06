@@ -85,7 +85,7 @@ export async function getAdminDashboardData(filters?: {
     prisma.member.count({ where: { ...scopeWhere, isActive: true } }),
     prisma.member.count({ where: { ...scopeWhere, createdAt: { gte: weekAgo } } }),
     prisma.transaction.findMany({
-      where: { ...scopeWhere, createdAt: { gte: todayStart } },
+      where: { ...scopeWhere, isVoided: false, createdAt: { gte: todayStart } },
       select: { shift: true, amount: true, pointsEarned: true },
     }),
     prisma.pointLedger.aggregate({
@@ -97,7 +97,7 @@ export async function getAdminDashboardData(filters?: {
       _sum: { points: true },
     }),
     prisma.transaction.findMany({
-      where: { ...scopeWhere, createdAt: { gte: sevenDaysStart } },
+      where: { ...scopeWhere, isVoided: false, createdAt: { gte: sevenDaysStart } },
       select: { amount: true, pointsEarned: true, createdAt: true },
     }),
     prisma.pointLedger.groupBy({
@@ -112,7 +112,10 @@ export async function getAdminDashboardData(filters?: {
       where: {
         ...scopeWhere,
         OR: [
-          { type: "EARN" },
+          {
+            type: "EARN",
+            OR: [{ transactionId: null }, { transaction: { isVoided: false } }],
+          },
           { type: "BONUS" },
           { type: "ADJUST", points: { gt: 0 } },
         ],
@@ -275,7 +278,10 @@ export async function getAdminDashboardData(filters?: {
     const [txByBranch, membersByBranch] = await Promise.all([
       prisma.transaction.groupBy({
         by: ["branchId"],
-        where: scopedBrandId ? { brandId: scopedBrandId } : undefined,
+        where: {
+          isVoided: false,
+          ...(scopedBrandId ? { brandId: scopedBrandId } : {}),
+        },
         _count: { _all: true },
         _sum: { amount: true, pointsEarned: true },
       }),

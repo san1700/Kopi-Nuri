@@ -23,9 +23,8 @@ const MemberSchema = z.object({
   email: z
     .string()
     .trim()
-    .email("Format email tidak valid")
-    .optional()
-    .or(z.literal("")),
+    .min(1, "Alamat email wajib diisi untuk pemulihan kata sandi")
+    .email("Format email tidak valid"),
   waOptIn: z.boolean().default(false),
   branchId: z.string().optional(),
 });
@@ -107,7 +106,7 @@ export async function createMember(data: MemberFormData) {
             code,
             name: validated.name,
             phone: normalizedPhone,
-            email: validated.email || null,
+            email: validated.email.toLowerCase(),
             source: "SM",
             isActive: true,
             waOptIn: validated.waOptIn,
@@ -184,7 +183,7 @@ export async function updateMember(id: string, data: MemberFormData) {
     data: {
       name: validated.name,
       phone: normalizedPhone,
-      email: validated.email || null,
+      email: validated.email.toLowerCase(),
       waOptIn: validated.waOptIn,
     },
   });
@@ -241,37 +240,49 @@ export async function getMembersList(params: {
   const limit = Math.min(50, Math.max(1, params.limit || 10));
   const skip = (page - 1) * limit;
 
-  const whereClause: Record<string, unknown> = {};
+  const andConditions: Record<string, unknown>[] = [];
 
   if (user.role === "GM") {
     if (params.brandId && params.brandId !== "ALL") {
-      whereClause.brandId = params.brandId;
+      andConditions.push({ brandId: params.brandId });
     }
     if (params.branchId && params.branchId !== "ALL") {
-      whereClause.branchId = params.branchId;
+      andConditions.push({ branchId: params.branchId });
     }
   } else if (user.role === "SM") {
     const scopedBranchId = resolveBranchScope(user, params.branchId);
     const scopedBrandId = resolveBrandScope(user, params.brandId);
-    whereClause.branchId = scopedBranchId;
-    whereClause.brandId = scopedBrandId;
+    andConditions.push({ brandId: scopedBrandId });
+    // Sesuai BRD v1.3/v1.4: SM melihat member yang terdaftar ATAU pernah bertransaksi/menukar poin di outletnya
+    andConditions.push({
+      OR: [
+        { branchId: scopedBranchId },
+        { transactions: { some: { branchId: scopedBranchId, isVoided: false } } },
+        { redemptions: { some: { branchId: scopedBranchId } } },
+      ],
+    });
   } else {
-    whereClause.brandId = resolveBrandScope(user, params.brandId);
+    andConditions.push({ brandId: resolveBrandScope(user, params.brandId) });
     if (params.branchId) {
-      whereClause.branchId = resolveBranchScope(user, params.branchId);
+      andConditions.push({ branchId: resolveBranchScope(user, params.branchId) });
     }
   }
 
   if (search) {
     const normalizedPhoneSearch = search.replace(/\D/g, "");
-    whereClause.OR = [
-      { name: { contains: search, mode: "insensitive" } },
-      { code: { contains: search.toUpperCase() } },
-      ...(normalizedPhoneSearch.length >= 3
-        ? [{ phone: { contains: normalizedPhoneSearch } }]
-        : [{ phone: { contains: search } }]),
-    ];
+    andConditions.push({
+      OR: [
+        { name: { contains: search, mode: "insensitive" } },
+        { code: { contains: search.toUpperCase() } },
+        ...(normalizedPhoneSearch.length >= 3
+          ? [{ phone: { contains: normalizedPhoneSearch } }]
+          : [{ phone: { contains: search } }]),
+      ],
+    });
   }
+
+  const whereClause: Record<string, unknown> =
+    andConditions.length > 0 ? { AND: andConditions } : {};
 
   const [totalCount, members] = await Promise.all([
     prisma.member.count({ where: whereClause }),

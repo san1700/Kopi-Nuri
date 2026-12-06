@@ -97,11 +97,16 @@ export async function getLaporanData(params: {
         include: {
           member: { select: { code: true, name: true } },
           cashier: { select: { name: true } },
+          voidedBy: { select: { name: true } },
           branch: { select: { name: true } },
         },
       }),
       prisma.transaction.findMany({
-        where: { ...scopeWhere, createdAt: { gte: startDate, lte: endDate } },
+        where: {
+          ...scopeWhere,
+          isVoided: false,
+          createdAt: { gte: startDate, lte: endDate },
+        },
         select: { shift: true, amount: true, pointsEarned: true },
       }),
       prisma.pointLedger.findMany({

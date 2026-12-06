@@ -1,10 +1,11 @@
 "use server";
 
 import prisma from "@/lib/prisma";
-import { requireOutletOperator, resolveBrandScope } from "@/lib/auth-guard";
+import { requireOutletOperator, requireSM, resolveBrandScope } from "@/lib/auth-guard";
 import {
   calcEarnedPoints,
   createTransaction,
+  executeVoidTransaction,
   getMemberBalance,
   getMemberLevelInfo,
   LevelInfo,
@@ -166,4 +167,27 @@ export async function submitCashierTransaction(input: SubmitTransactionInput) {
     transactionId: result.transaction.id,
     pointsEarned: result.pointsEarned,
   };
+}
+
+/**
+ * Void transaksi belanja (khusus SM untuk outlet sendiri, dengan alasan wajib)
+ */
+export async function voidTransaction(input: {
+  transactionId: string;
+  reason: string;
+}) {
+  const user = await requireSM();
+  const res = await executeVoidTransaction({
+    transactionId: input.transactionId,
+    reason: input.reason,
+    actorId: user.id,
+  });
+
+  revalidatePath("/admin");
+  revalidatePath("/admin/laporan");
+  revalidatePath("/admin/riwayat");
+  revalidatePath("/admin/audit");
+  revalidatePath("/kasir/riwayat");
+
+  return { success: true, ...res };
 }

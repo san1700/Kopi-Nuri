@@ -149,9 +149,17 @@ export default function MemberLoginPage() {
           </div>
 
           <div>
-            <label className="block text-[12px] font-bold text-[var(--ink)] mb-1.5">
-              Kata Sandi
-            </label>
+            <div className="flex items-center justify-between mb-1.5">
+              <label className="block text-[12px] font-bold text-[var(--ink)]">
+                Kata Sandi
+              </label>
+              <Link
+                href="/member/lupa-sandi"
+                className="text-[11.5px] font-bold text-[var(--brand)] hover:underline"
+              >
+                Lupa kata sandi?
+              </Link>
+            </div>
             <div className="relative">
               <input
                 type={showPin ? "text" : "password"}

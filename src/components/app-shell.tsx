@@ -145,11 +145,21 @@ export function AppShell({
     (role === "GM" ? "General Manager" : role === "SM" ? "Store Manager" : "Kasir");
   const roleLabel =
     role === "GM" ? "General Manager" : role === "SM" ? "Store Manager" : "Kasir";
-  const scopeSubtitle =
+  const brandTitle =
     role === "GM"
-      ? "Bento Group · Semua Outlet"
-      : session?.user?.branchName || "Kopi Nuri Concat";
-  const logoUrl = session?.user?.logoUrl === null ? null : session?.user?.logoUrl || "/logo.png";
+      ? "Bento Group Indonesia"
+      : session?.user?.brandName || "Kopi Nuri Indonesia";
+  const outletSubtitle =
+    role === "GM" ? "Semua Outlet" : session?.user?.branchName || null;
+  const headerScopeLabel = outletSubtitle
+    ? `${brandTitle} · ${outletSubtitle}`
+    : brandTitle;
+  const logoUrl =
+    role === "GM"
+      ? "/logo-bgi.jpg"
+      : session?.user?.logoUrl === null
+      ? null
+      : session?.user?.logoUrl || "/logo.png";
   const initial = userName.charAt(0).toUpperCase();
 
   return (
@@ -170,34 +180,46 @@ export function AppShell({
           }`}
       >
         <div className="flex items-center gap-3 px-2 pt-1 pb-4">
-          <div className="w-14 h-14 rounded-[14px] bg-white p-0.5 shrink-0 flex items-center justify-center overflow-hidden shadow-xs">
+          <div
+            className={`w-14 h-14 rounded-[14px] shrink-0 flex items-center justify-center overflow-hidden shadow-xs ${
+              role === "GM"
+                ? "bg-[#1C593A] border border-white/15"
+                : "bg-white p-0.5"
+            }`}
+          >
             {logoUrl ? (
               <Image
                 src={logoUrl}
-                alt="Logo Brand"
-                width={54}
-                height={54}
-                className="w-full h-full object-contain scale-105"
+                alt={brandTitle}
+                width={56}
+                height={56}
+                className={
+                  role === "GM"
+                    ? "w-full h-full object-cover"
+                    : "w-full h-full object-contain scale-105"
+                }
                 priority
               />
             ) : (
               <span className="font-extrabold text-[#334155] text-[18px]">
-                {(session?.user?.brandName || "BG").slice(0, 2).toUpperCase()}
+                {brandTitle.slice(0, 2).toUpperCase()}
               </span>
             )}
           </div>
           <div className="min-w-0 flex-1">
-            <small className="block text-[#CFE3D5] text-[13px] font-semibold leading-snug">
-              Sistem Poin Member
-            </small>
-            <span className="block text-[11px] text-[#8FB09A] truncate">
-              {scopeSubtitle}
-            </span>
+            <div className="text-[#EEF6F0] text-[13.5px] font-bold leading-snug truncate">
+              {brandTitle}
+            </div>
+            {outletSubtitle && (
+              <span className="block text-[11.5px] text-[#8FB09A] truncate mt-0.5">
+                {outletSubtitle}
+              </span>
+            )}
           </div>
           <button
             type="button"
             onClick={() => setSidebarOpen(false)}
-            className="md:hidden p-1.5 rounded-lg text-[#CFE3D5] hover:bg-white/10"
+            className="md:hidden p-2.5 rounded-lg text-[#CFE3D5] hover:bg-white/10"
             aria-label="Tutup menu"
           >
             <X size={18} />
@@ -281,7 +303,7 @@ export function AppShell({
               <Menu size={18} />
             </button>
             <div className="text-[13.5px] font-medium text-[var(--mut)] truncate">
-              {scopeSubtitle}
+              {headerScopeLabel}
             </div>
           </div>
 

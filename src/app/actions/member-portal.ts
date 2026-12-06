@@ -6,6 +6,7 @@ import { getSettingNumber, SETTING_KEYS } from "@/lib/settings";
 import { getMemberBalance, getMemberLevelInfo } from "@/lib/points";
 import { generateMemberQrDataUrl } from "@/lib/qr";
 import { sendTemplate } from "@/lib/whatsapp";
+import { sendPasswordResetEmail, maskEmailAddress } from "@/lib/email";
 import { LedgerType, type MemberSegment } from "@prisma/client";
 import {
   setMemberSession,
@@ -34,15 +35,16 @@ const MemberSegmentSchema = z.enum(MEMBER_SEGMENT_VALUES, {
     "Kategori status wajib dipilih (Mahasiswa, Pelajar, Pekerja, atau Umum)",
 });
 
+const EmailSchema = z
+  .string()
+  .trim()
+  .min(1, "Alamat email wajib diisi untuk pemulihan kata sandi")
+  .email("Format email tidak valid");
+
 const RegisterSchema = z.object({
   name: z.string().trim().min(2, "Nama minimal 2 karakter"),
   phone: z.string().trim().min(8, "Nomor HP minimal 8 digit"),
-  email: z
-    .string()
-    .trim()
-    .email("Format email tidak valid")
-    .optional()
-    .or(z.literal("")),
+  email: EmailSchema,
   pin: z
     .string()
     .min(6, "Kata sandi minimal 6 karakter")
@@ -50,6 +52,10 @@ const RegisterSchema = z.object({
     .refine((val) => !/\s/.test(val), "Kata sandi tidak boleh mengandung spasi"),
   segment: MemberSegmentSchema,
   waOptIn: z.boolean().default(false),
+  acceptedTerms: z.literal(true, {
+    message:
+      "Anda wajib menyetujui Syarat & Ketentuan Program Poin serta Kebijakan Privasi",
+  }),
   brandId: z.string().optional(),
   branchId: z.string().optional(),
 });
@@ -141,6 +147,7 @@ export async function requestMemberOtp(formData: FormData) {
     pin: formData.get("pin") as string,
     segment: formData.get("segment") as string,
     waOptIn: formData.get("waOptIn") === "true",
+    acceptedTerms: formData.get("acceptedTerms") === "true",
     brandId: (formData.get("brandId") as string) || undefined,
     branchId: (formData.get("branchId") as string) || undefined,
   };
@@ -218,11 +225,28 @@ export async function verifyOtpAndRegister(formData: FormData) {
   const pin = formData.get("pin") as string;
   const rawSegment = formData.get("segment") as string;
   const waOptIn = formData.get("waOptIn") === "true";
+  const acceptedTerms = formData.get("acceptedTerms") === "true";
   const reqBrandId = (formData.get("brandId") as string) || undefined;
   const reqBranchId = (formData.get("branchId") as string) || undefined;
 
-  if (!phone || !otp || !name || !pin) {
-    return { success: false, error: "Data tidak lengkap" };
+  if (!phone || !otp || !name || !pin || !email) {
+    return { success: false, error: "Data pendaftaran tidak lengkap" };
+  }
+
+  if (!acceptedTerms) {
+    return {
+      success: false,
+      error:
+        "Anda wajib menyetujui Syarat & Ketentuan Program Poin serta Kebijakan Privasi",
+    };
+  }
+
+  const parsedEmail = EmailSchema.safeParse(email);
+  if (!parsedEmail.success) {
+    return {
+      success: false,
+      error: parsedEmail.error.issues[0].message,
+    };
   }
 
   if (pin.length < 6 || pin.length > 64 || /\s/.test(pin)) {
@@ -299,13 +323,14 @@ export async function verifyOtpAndRegister(formData: FormData) {
             code,
             name: name.trim(),
             phone,
-            email: email?.trim() || null,
+            email: parsedEmail.data.toLowerCase(),
             pinHash,
             source: "SELF",
             segment: parsedSegment.data,
             isActive: true,
             waOptIn,
             waOptInAt: waOptIn ? now : null,
+            termsAcceptedAt: now,
           },
         });
 
@@ -708,6 +733,11 @@ export async function updateMemberProfile(formData: FormData) {
     return { success: false, error: "Nama minimal 2 karakter" };
   }
 
+  const parsedEmail = EmailSchema.safeParse(email || "");
+  if (!parsedEmail.success) {
+    return { success: false, error: parsedEmail.error.issues[0].message };
+  }
+
   const current = await prisma.member.findUnique({
     where: { id: session.memberId },
     select: { waOptIn: true },
@@ -718,7 +748,7 @@ export async function updateMemberProfile(formData: FormData) {
     where: { id: session.memberId },
     data: {
       name,
-      email: email || null,
+      email: parsedEmail.data.toLowerCase(),
       waOptIn,
       waOptInAt: waOptIn && !current?.waOptIn ? now : undefined,
     },
@@ -767,6 +797,158 @@ export async function changeMemberPin(formData: FormData) {
     where: { id: session.memberId },
     data: { pinHash: newPinHash },
   });
+
+  return { success: true };
+}
+
+/**
+ * Langkah 1 Lupa Kata Sandi: cocokkan nomor HP + email terdaftar per brand, lalu kirim kode verifikasi ke email.
+ */
+export async function requestPasswordResetOtp(formData: FormData) {
+  const rawPhone = (formData.get("phone") as string) || "";
+  const rawEmail = ((formData.get("email") as string) || "").trim().toLowerCase();
+  const reqBrandId = (formData.get("brandId") as string) || undefined;
+
+  if (!rawPhone.trim()) {
+    return { success: false, error: "Nomor WhatsApp wajib diisi" };
+  }
+
+  const parsedEmail = EmailSchema.safeParse(rawEmail);
+  if (!parsedEmail.success) {
+    return { success: false, error: parsedEmail.error.issues[0].message };
+  }
+
+  const { brand } = await resolveTargetBrandAndOutlet({ brandId: reqBrandId });
+  const phone = normalizePhone(rawPhone);
+
+  const member = await prisma.member.findUnique({
+    where: { brandId_phone: { brandId: brand.id, phone } },
+    select: { id: true, name: true, email: true, isActive: true },
+  });
+
+  if (!member) {
+    return {
+      success: false,
+      error: `Nomor WhatsApp ${phone} tidak terdaftar di ${brand.name}.`,
+    };
+  }
+
+  if (!member.isActive) {
+    return {
+      success: false,
+      error: "Akun member ini sedang nonaktif. Silakan hubungi kasir atau Store Manager outlet.",
+    };
+  }
+
+  if (!member.email) {
+    return {
+      success: false,
+      error:
+        "Akun Anda belum memiliki alamat email terdaftar. Silakan hubungi Store Manager outlet untuk melengkapi email terlebih dahulu.",
+    };
+  }
+
+  if (member.email.trim().toLowerCase() !== rawEmail) {
+    return {
+      success: false,
+      error: `Alamat email tidak sesuai dengan akun yang terdaftar (${maskEmailAddress(
+        member.email
+      )}).`,
+    };
+  }
+
+  const otpResult = await generateOtp(
+    phone,
+    brand.id,
+    "PASSWORD_RESET",
+    15 * 60 * 1000
+  );
+  if (!otpResult.ok) {
+    return { success: false, error: otpResult.error };
+  }
+
+  const emailRes = await sendPasswordResetEmail({
+    to: member.email,
+    memberName: member.name,
+    brandName: brand.name,
+    otp: otpResult.otp,
+    expiresMinutes: 15,
+  });
+
+  if (!emailRes.dryRun && !emailRes.sent) {
+    return {
+      success: false,
+      error:
+        emailRes.error ||
+        "Gagal mengirim kode verifikasi ke email. Silakan coba lagi.",
+    };
+  }
+
+  return {
+    success: true,
+    phone,
+    brandId: brand.id,
+    maskedEmail: maskEmailAddress(member.email),
+    simulatedOtp: emailRes.dryRun ? otpResult.otp : undefined,
+    message: emailRes.dryRun
+      ? `Simulasi verifikasi email ke ${maskEmailAddress(member.email)}`
+      : `Kode verifikasi telah dikirim ke ${maskEmailAddress(member.email)}`,
+  };
+}
+
+/**
+ * Langkah 2 Lupa Kata Sandi: verifikasi kode OTP email dan simpan kata sandi baru.
+ */
+export async function verifyEmailOtpAndResetPassword(formData: FormData) {
+  const rawPhone = (formData.get("phone") as string) || "";
+  const rawEmail = ((formData.get("email") as string) || "").trim().toLowerCase();
+  const otp = ((formData.get("otp") as string) || "").trim();
+  const newPin = (formData.get("newPin") as string) || "";
+  const reqBrandId = (formData.get("brandId") as string) || undefined;
+
+  if (!rawPhone.trim() || !otp || !newPin) {
+    return { success: false, error: "Data verifikasi belum lengkap" };
+  }
+
+  if (newPin.length < 6 || newPin.length > 64 || /\s/.test(newPin)) {
+    return {
+      success: false,
+      error: "Kata sandi baru minimal 6 karakter (huruf/angka, tanpa spasi)",
+    };
+  }
+
+  const { brand } = await resolveTargetBrandAndOutlet({ brandId: reqBrandId });
+  const phone = normalizePhone(rawPhone);
+
+  const member = await prisma.member.findUnique({
+    where: { brandId_phone: { brandId: brand.id, phone } },
+    select: { id: true, email: true, isActive: true },
+  });
+
+  if (!member || !member.isActive || !member.email) {
+    return { success: false, error: "Akun member tidak valid untuk reset kata sandi" };
+  }
+
+  if (member.email.trim().toLowerCase() !== rawEmail) {
+    return { success: false, error: "Alamat email tidak sesuai dengan akun terdaftar" };
+  }
+
+  const otpCheck = await verifyOtp(phone, otp, brand.id, "PASSWORD_RESET");
+  if (!otpCheck.valid) {
+    return {
+      success: false,
+      error:
+        otpCheck.error ||
+        "Kode verifikasi tidak valid atau kadaluarsa. Silakan minta kode baru.",
+    };
+  }
+
+  const newPinHash = await hashPin(newPin);
+  await prisma.member.update({
+    where: { id: member.id },
+    data: { pinHash: newPinHash },
+  });
+  await clearLoginAttempts(phone, brand.id);
 
   return { success: true };
 }

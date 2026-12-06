@@ -126,9 +126,10 @@ model User {
   createdAt         DateTime      @default(now())
   transactions      Transaction[]
   ledgerEntries     PointLedger[]
-  validatedVouchers Redemption[]  @relation("ValidatedBy")
-  cancelledVouchers Redemption[]  @relation("CancelledBy")
-  auditLogs         AuditLog[]
+  validatedVouchers  Redemption[]  @relation("ValidatedBy")
+  cancelledVouchers  Redemption[]  @relation("CancelledBy")
+  voidedTransactions Transaction[] @relation("VoidedBy")
+  auditLogs          AuditLog[]
 
   @@index([brandId, branchId, role])
 }
@@ -147,9 +148,10 @@ model Member {
   source       MemberSource   @default(SM)
   segment      MemberSegment?
   isActive     Boolean        @default(true)
-  waOptIn      Boolean        @default(false)
-  waOptInAt    DateTime?
-  lastVisitAt  DateTime?
+  waOptIn         Boolean        @default(false)
+  waOptInAt       DateTime?
+  termsAcceptedAt DateTime?
+  lastVisitAt     DateTime?
   lastWaSentAt DateTime?
   createdAt    DateTime       @default(now())
   transactions Transaction[]
@@ -178,9 +180,15 @@ model Transaction {
   amount         Int
   pointsEarned   Int
   idempotencyKey String?       @unique
+  isVoided       Boolean       @default(false)
+  voidedAt       DateTime?
+  voidedById     String?
+  voidedBy       User?         @relation("VoidedBy", fields: [voidedById], references: [id])
+  voidReason     String?
   createdAt      DateTime      @default(now())
   ledger         PointLedger[]
 
+  @@index([brandId, branchId, isVoided, createdAt])
   @@index([brandId, branchId, createdAt])
   @@index([memberId, createdAt])
   @@index([createdAt])
@@ -326,6 +334,7 @@ model OtpCode {
   id        String    @id @default(cuid())
   brandId   String?
   brand     Brand?    @relation(fields: [brandId], references: [id])
+  purpose   String    @default("REGISTER")
   phone     String
   codeHash  String
   expiresAt DateTime
@@ -334,6 +343,7 @@ model OtpCode {
   createdAt DateTime  @default(now())
 
   @@index([brandId, phone, createdAt])
+  @@index([brandId, purpose, phone, createdAt])
   @@index([phone, createdAt])
 }
 

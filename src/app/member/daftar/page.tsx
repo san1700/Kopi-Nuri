@@ -40,6 +40,7 @@ interface FormValues {
   pin: string;
   pinConfirm: string;
   waOptIn: boolean;
+  acceptedTerms: boolean;
 }
 
 interface OtpState {
@@ -96,21 +97,32 @@ export default function DaftarPage() {
     pin: "",
     pinConfirm: "",
     waOptIn: false,
+    acceptedTerms: false,
   });
-  const [errors, setErrors] = useState<Partial<FormValues & { general: string }>>({});
+  const [errors, setErrors] = useState<
+    Partial<Record<keyof FormValues | "general", string>>
+  >({});
 
   function validate(): boolean {
-    const e: Partial<FormValues & { general: string }> = {};
+    const e: Partial<Record<keyof FormValues | "general", string>> = {};
     if (!form.name.trim() || form.name.trim().length < 2)
       e.name = "Nama minimal 2 karakter";
     if (!form.phone.trim() || form.phone.trim().length < 8)
       e.phone = "Nomor HP minimal 8 digit";
+    if (!form.email.trim()) {
+      e.email = "Email wajib diisi untuk verifikasi saat lupa kata sandi";
+    } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email.trim())) {
+      e.email = "Format email tidak valid";
+    }
     if (!form.segment)
-      e.segment = "Kategori status wajib dipilih" as FormValues["segment"];
+      e.segment = "Kategori status wajib dipilih";
     if (!form.pin || form.pin.length < 6 || /\s/.test(form.pin))
       e.pin = "Kata sandi minimal 6 karakter (huruf/angka, tanpa spasi)";
     if (form.pin !== form.pinConfirm)
       e.pinConfirm = "Konfirmasi kata sandi tidak cocok";
+    if (!form.acceptedTerms)
+      e.acceptedTerms =
+        "Anda wajib menyetujui Syarat & Ketentuan serta Kebijakan Privasi";
     setErrors(e);
     return Object.keys(e).length === 0;
   }
@@ -144,6 +156,7 @@ export default function DaftarPage() {
       fd.set("segment", form.segment);
       fd.set("pin", form.pin);
       fd.set("waOptIn", String(form.waOptIn));
+      fd.set("acceptedTerms", String(form.acceptedTerms));
       if (selectedBrandId) fd.set("brandId", selectedBrandId);
       if (selectedBranchId) fd.set("branchId", selectedBranchId);
 
@@ -180,6 +193,7 @@ export default function DaftarPage() {
       fd.set("segment", v.segment);
       fd.set("pin", v.pin);
       fd.set("waOptIn", String(v.waOptIn));
+      fd.set("acceptedTerms", String(v.acceptedTerms));
       fd.set("otp", otpInput.trim());
       if (selectedBrandId) fd.set("brandId", selectedBrandId);
       if (selectedBranchId) fd.set("branchId", selectedBranchId);
@@ -206,6 +220,7 @@ export default function DaftarPage() {
       fd.set("segment", v.segment);
       fd.set("pin", v.pin);
       fd.set("waOptIn", String(v.waOptIn));
+      fd.set("acceptedTerms", String(v.acceptedTerms));
       if (selectedBrandId) fd.set("brandId", selectedBrandId);
       if (selectedBranchId) fd.set("branchId", selectedBranchId);
       const result = await requestMemberOtp(fd);
@@ -515,15 +530,27 @@ export default function DaftarPage() {
           {/* Email */}
           <div>
             <label className="block text-[12px] font-bold text-[var(--ink)] mb-1">
-              Email (opsional)
+              Alamat Email *
             </label>
             <input
               type="email"
               value={form.email}
               onChange={(e) => handleFormChange("email", e.target.value)}
               placeholder="email@contoh.com"
-              className="w-full border border-[var(--line)] bg-[var(--in)] text-[var(--ink)] rounded-[12px] px-3.5 py-2.5 text-[13.5px] focus:outline-none focus:border-[var(--brand)]"
+              className={`w-full border rounded-[12px] px-3.5 py-2.5 text-[13.5px] bg-[var(--in)] text-[var(--ink)] focus:outline-none ${
+                errors.email
+                  ? "border-[var(--bad)]"
+                  : "border-[var(--line)] focus:border-[var(--brand)]"
+              }`}
             />
+            <p className="text-[11px] text-[var(--mut)] mt-1">
+              Wajib diisi dengan email aktif untuk verifikasi jika lupa kata sandi.
+            </p>
+            {errors.email && (
+              <p className="text-[11px] text-[var(--bad)] mt-1 font-semibold">
+                {errors.email}
+              </p>
+            )}
           </div>
 
           {/* Kata Sandi */}
@@ -608,6 +635,36 @@ export default function DaftarPage() {
               Kirim info poin & penawaran spesial lewat WhatsApp
             </span>
           </label>
+
+          {/* Persetujuan Syarat & Privasi (FR24 - Wajib) */}
+          <div className="pt-0.5">
+            <label className="flex items-start gap-2.5 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={form.acceptedTerms}
+                onChange={(e) =>
+                  handleFormChange("acceptedTerms", e.target.checked)
+                }
+                className="mt-0.5 w-4 h-4 rounded-[4px] accent-[var(--brand)]"
+              />
+              <span className="text-[12px] text-[var(--ink)] leading-snug">
+                Saya menyetujui{" "}
+                <Link
+                  href="/member/kebijakan"
+                  target="_blank"
+                  className="text-[var(--brand)] font-bold underline"
+                >
+                  Syarat &amp; Ketentuan Program Poin dan Kebijakan Privasi
+                </Link>{" "}
+                *
+              </span>
+            </label>
+            {errors.acceptedTerms && (
+              <p className="text-[11px] text-[var(--bad)] mt-1 font-semibold">
+                {errors.acceptedTerms}
+              </p>
+            )}
+          </div>
 
           <button
             type="button"
