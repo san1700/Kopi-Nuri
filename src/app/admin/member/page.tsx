@@ -150,7 +150,7 @@ export default function AdminMemberPage() {
         title="Data member"
         subtitle={
           isSM
-            ? `Total ${totalCount} member terdaftar di outlet Anda.`
+            ? `Total ${totalCount} member terdaftar atau pernah bertransaksi di outlet Anda.`
             : `Total ${totalCount} member terdaftar lintas brand & outlet (mode lihat saja).`
         }
         actions={
@@ -277,7 +277,7 @@ export default function AdminMemberPage() {
                     >
                       <QrCode size={16} />
                     </button>
-                    {isSM && (
+                    {isSM && (!session?.user?.branchId || m.branch?.id === session.user.branchId) ? (
                       <>
                         <button
                           type="button"
@@ -304,7 +304,14 @@ export default function AdminMemberPage() {
                           <Power size={16} />
                         </button>
                       </>
-                    )}
+                    ) : isSM && m.branch?.name ? (
+                      <span
+                        className="ml-1 text-[11px] font-medium text-[var(--mut)]"
+                        title={`Terdaftar di ${m.branch.name}`}
+                      >
+                        ({m.branch.name})
+                      </span>
+                    ) : null}
                   </div>
                 </td>
               </tr>

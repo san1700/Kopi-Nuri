@@ -23,7 +23,9 @@ function handleMemberRoute(req: NextRequest): NextResponse | null {
   if (
     pathname === "/member/login" ||
     pathname === "/member/daftar" ||
-    pathname.startsWith("/member/daftar/")
+    pathname.startsWith("/member/daftar/") ||
+    pathname === "/member/lupa-sandi" ||
+    pathname === "/member/kebijakan"
   ) {
     return NextResponse.next();
   }

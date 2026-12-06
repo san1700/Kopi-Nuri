@@ -1,9 +1,11 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { formatRupiah } from "@/lib/format";
-import { FileSpreadsheet, Download, Search } from "lucide-react";
+import { voidTransaction } from "@/app/actions/transaction";
+import { toast } from "sonner";
+import { FileSpreadsheet, Download, Search, Ban, Loader2, X } from "lucide-react";
 import {
   PageHeader,
   DataTable,
@@ -34,6 +36,10 @@ interface LaporanProps {
       shift: "PAGI" | "SIANG" | "MALAM";
       amount: number;
       pointsEarned: number;
+      isVoided: boolean;
+      voidedAt: string | Date | null;
+      voidReason: string | null;
+      voidedBy?: { name: string } | null;
       createdAt: string | Date;
       member: { code: string; name: string };
       cashier: { name: string };
@@ -87,8 +93,40 @@ export function LaporanClient({ data }: LaporanProps) {
   const [brandId, setBrandId] = useState(data.filters.brandId || "ALL");
   const [branchId, setBranchId] = useState(data.filters.branchId || "ALL");
   const [tab, setTab] = useState<"transactions" | "ledger" | "redemptions">("transactions");
+  const [voidTarget, setVoidTarget] = useState<{
+    id: string;
+    memberName: string;
+    amount: number;
+    pointsEarned: number;
+  } | null>(null);
+  const [voidReason, setVoidReason] = useState("");
+  const [isPendingVoid, startVoidTransition] = useTransition();
 
   const isGM = data.role === "GM";
+
+  function handleVoidSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    if (!voidTarget) return;
+    if (voidReason.trim().length < 3) {
+      toast.error("Alasan pembatalan wajib diisi (minimal 3 karakter)");
+      return;
+    }
+
+    startVoidTransition(async () => {
+      try {
+        await voidTransaction({
+          transactionId: voidTarget.id,
+          reason: voidReason.trim(),
+        });
+        toast.success("Transaksi berhasil dibatalkan (void), omzet & poin telah dikembalikan");
+        setVoidTarget(null);
+        setVoidReason("");
+        router.refresh();
+      } catch (err: unknown) {
+        toast.error(err instanceof Error ? err.message : "Gagal membatalkan transaksi");
+      }
+    });
+  }
   const visibleOutlets =
     brandId !== "ALL"
       ? data.outlets.filter((o) => o.brandId === brandId)
@@ -279,7 +317,11 @@ export function LaporanClient({ data }: LaporanProps) {
 
         {tab === "transactions" ? (
           <DataTable
-            columns={["Waktu", "Shift", "Member", "Kasir", "Nominal", "Poin"]}
+            columns={
+              isGM
+                ? ["Waktu", "Shift", "Member", "Kasir", "Nominal", "Poin", "Status"]
+                : ["Waktu", "Shift", "Member", "Kasir", "Nominal", "Poin", "Status", "Aksi"]
+            }
             isEmpty={data.transactions.length === 0}
             empty={
               <EmptyState
@@ -290,7 +332,7 @@ export function LaporanClient({ data }: LaporanProps) {
             }
           >
             {data.transactions.map((tx) => (
-              <tr key={tx.id}>
+              <tr key={tx.id} className={tx.isVoided ? "opacity-65" : undefined}>
                 <td className="px-3.5 py-3 text-[13px] text-[var(--mut)] whitespace-nowrap">
                   {new Date(tx.createdAt).toLocaleString("id-ID", {
                     day: "2-digit",
@@ -306,16 +348,60 @@ export function LaporanClient({ data }: LaporanProps) {
                   <span className="text-[12px] font-mono text-[var(--mut)]">
                     ({tx.member.code})
                   </span>
+                  {tx.isVoided && tx.voidReason && (
+                    <div className="text-[11.5px] text-[var(--bad)] mt-0.5">
+                      Alasan void: {tx.voidReason}
+                    </div>
+                  )}
                 </td>
                 <td className="px-3.5 py-3 text-[13px] text-[var(--mut)]">
                   {tx.cashier.name}
                 </td>
-                <td className="px-3.5 py-3 font-semibold text-[var(--ink)] whitespace-nowrap">
+                <td
+                  className={`px-3.5 py-3 font-semibold whitespace-nowrap ${
+                    tx.isVoided ? "line-through text-[var(--mut)]" : "text-[var(--ink)]"
+                  }`}
+                >
                   {formatRupiah(tx.amount)}
                 </td>
-                <td className="px-3.5 py-3 font-bold text-[var(--brand)] whitespace-nowrap">
+                <td
+                  className={`px-3.5 py-3 font-bold whitespace-nowrap ${
+                    tx.isVoided ? "line-through text-[var(--mut)]" : "text-[var(--brand)]"
+                  }`}
+                >
                   +{tx.pointsEarned}
                 </td>
+                <td className="px-3.5 py-3">
+                  {tx.isVoided ? (
+                    <StatusPill variant="danger">VOID</StatusPill>
+                  ) : (
+                    <StatusPill variant="success">Aktif</StatusPill>
+                  )}
+                </td>
+                {!isGM && (
+                  <td className="px-3.5 py-3">
+                    {!tx.isVoided ? (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setVoidTarget({
+                            id: tx.id,
+                            memberName: tx.member.name,
+                            amount: tx.amount,
+                            pointsEarned: tx.pointsEarned,
+                          });
+                          setVoidReason("");
+                        }}
+                        className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-[10px] border border-[var(--bad)]/30 bg-[var(--badbg)] text-[var(--bad)] text-[12px] font-semibold hover:opacity-90 cursor-pointer"
+                      >
+                        <Ban size={13} />
+                        Void
+                      </button>
+                    ) : (
+                      <span className="text-[11.5px] text-[var(--mut)]">Dibatalkan</span>
+                    )}
+                  </td>
+                )}
               </tr>
             ))}
           </DataTable>
@@ -490,6 +576,75 @@ export function LaporanClient({ data }: LaporanProps) {
           </div>
         )}
       </div>
+
+      {voidTarget && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs">
+          <form
+            onSubmit={handleVoidSubmit}
+            className="bg-[var(--card)] border border-[var(--line)] rounded-[20px] max-w-md w-full p-5 space-y-4"
+            style={{ boxShadow: "var(--sh)" }}
+          >
+            <div className="flex items-center justify-between">
+              <h3 className="text-[16px] font-bold text-[var(--ink)]">
+                Void Transaksi Belanja
+              </h3>
+              <button
+                type="button"
+                onClick={() => setVoidTarget(null)}
+                className="p-1 text-[var(--mut)] hover:text-[var(--ink)]"
+              >
+                <X size={18} />
+              </button>
+            </div>
+
+            <div className="rounded-[12px] bg-[var(--in)] border border-[var(--line)] p-3 text-[13px] space-y-1">
+              <div>
+                Member: <b>{voidTarget.memberName}</b>
+              </div>
+              <div>
+                Nominal yang dibatalkan: <b>{formatRupiah(voidTarget.amount)}</b>
+              </div>
+              <div>
+                Poin ditarik kembali: <b className="text-[var(--bad)]">-{voidTarget.pointsEarned} poin</b>
+              </div>
+            </div>
+
+            <FormField
+              label="Alasan pembatalan (wajib)"
+              hint="Minimal 3 karakter, akan tercatat di Log Audit"
+            >
+              <textarea
+                required
+                minLength={3}
+                rows={3}
+                value={voidReason}
+                onChange={(e) => setVoidReason(e.target.value)}
+                placeholder="Contoh: Kasir salah ketik nominal Rp500.000 seharusnya Rp50.000"
+                className="w-full border border-[var(--line)] bg-[var(--in)] text-[var(--ink)] rounded-[12px] px-3.5 py-2.5 text-[13.5px]"
+              />
+            </FormField>
+
+            <div className="flex justify-end gap-2 pt-2">
+              <button
+                type="button"
+                disabled={isPendingVoid}
+                onClick={() => setVoidTarget(null)}
+                className="px-4 py-2 rounded-[12px] border border-[var(--line)] text-[13.5px] font-semibold text-[var(--ink)]"
+              >
+                Batal
+              </button>
+              <button
+                type="submit"
+                disabled={isPendingVoid}
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-[12px] bg-[var(--bad)] text-white text-[13.5px] font-semibold cursor-pointer disabled:opacity-50"
+              >
+                {isPendingVoid && <Loader2 size={15} className="animate-spin" />}
+                Konfirmasi Void Transaksi
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
     </div>
   );
 }

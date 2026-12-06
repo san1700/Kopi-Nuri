@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useTransition } from "react";
 import { useRouter } from "next/navigation";
+import Link from "next/link";
 import {
   getMemberHome,
   updateMemberProfile,
@@ -73,6 +74,14 @@ export default function ProfilPage() {
   }, []);
 
   function handleSaveProfile() {
+    if (!name.trim() || name.trim().length < 2) {
+      toast.error("Nama minimal 2 karakter");
+      return;
+    }
+    if (!email.trim() || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
+      toast.error("Alamat email wajib diisi dengan format yang valid");
+      return;
+    }
     startTransition(async () => {
       const fd = new FormData();
       fd.set("name", name);
@@ -183,7 +192,7 @@ export default function ProfilPage() {
 
               <div>
                 <label className="block text-[11.5px] font-bold text-[var(--ink)] mb-1">
-                  Email (opsional)
+                  Email *
                 </label>
                 <input
                   type="email"
@@ -192,6 +201,9 @@ export default function ProfilPage() {
                   placeholder="contoh@email.com"
                   className="w-full border border-[var(--line)] bg-[var(--in)] text-[var(--ink)] rounded-[12px] px-3.5 py-2.5 text-[13.5px] focus:outline-none focus:border-[var(--brand)]"
                 />
+                <p className="text-[11px] text-[var(--mut)] mt-1">
+                  Digunakan untuk verifikasi saat lupa kata sandi.
+                </p>
               </div>
 
               <div>
@@ -273,9 +285,17 @@ export default function ProfilPage() {
 
             <div className="space-y-3">
               <div>
-                <label className="block text-[11.5px] font-bold text-[var(--ink)] mb-1">
-                  Kata Sandi Lama
-                </label>
+                <div className="flex items-center justify-between mb-1">
+                  <label className="block text-[11.5px] font-bold text-[var(--ink)]">
+                    Kata Sandi Lama
+                  </label>
+                  <Link
+                    href="/member/lupa-sandi"
+                    className="text-[11px] font-bold text-[var(--brand)] hover:underline"
+                  >
+                    Lupa kata sandi?
+                  </Link>
+                </div>
                 <div className="relative">
                   <input
                     type={showOldPin ? "text" : "password"}
@@ -365,6 +385,12 @@ export default function ProfilPage() {
             <LogOut className="w-4 h-4" />
             Keluar dari Akun Member
           </button>
+
+          <p className="text-center text-[11.5px] text-[var(--mut)] pt-1">
+            <Link href="/member/kebijakan" className="hover:text-[var(--brand)] underline">
+              Syarat &amp; Ketentuan dan Kebijakan Privasi
+            </Link>
+          </p>
         </div>
       </div>
 

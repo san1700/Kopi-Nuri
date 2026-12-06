@@ -1,5 +1,6 @@
 import prisma from "@/lib/prisma";
 import { getSettingNumber, SETTING_KEYS, type SettingsClient } from "@/lib/settings";
+import { recordAuditLog } from "@/lib/audit";
 import { Shift, Transaction } from "@prisma/client";
 
 export type MemberLevel = "Silver" | "Gold" | "Platinum";
@@ -33,7 +34,10 @@ export async function getMemberTotalEarned(memberId: string): Promise<number> {
     where: {
       memberId,
       OR: [
-        { type: "EARN" },
+        {
+          type: "EARN",
+          OR: [{ transactionId: null }, { transaction: { isVoided: false } }],
+        },
         { type: "BONUS" },
         { type: "ADJUST", points: { gt: 0 } },
       ],
@@ -296,5 +300,145 @@ export async function createTransaction(
     ]);
 
     return { transaction, pointsEarned };
+  }, { maxWait: 10000, timeout: 20000 });
+}
+
+export interface VoidTransactionParams {
+  transactionId: string;
+  reason: string;
+  actorId: string;
+}
+
+/**
+ * Pembatalan (void) transaksi belanja oleh Store Manager (SM) untuk outlet sendiri:
+ * - Alasan wajib minimal 3 karakter
+ * - Menandai transaksi isVoided = true agar omzet tidak dihitung lagi
+ * - Membuat entri pembalik di PointLedger (ADJUST negatif) tanpa mengedit/menghapus histori lama
+ * - Menolak jika saldo poin member tidak mencukupi (mencegah saldo negatif)
+ * - Memperbarui lastVisitAt ke transaksi valid terakhir & mencatat ke AuditLog
+ */
+export async function executeVoidTransaction(params: VoidTransactionParams) {
+  const cleanReason = params.reason.trim();
+  if (!cleanReason || cleanReason.length < 3) {
+    throw new Error("Alasan pembatalan transaksi wajib diisi (minimal 3 karakter)");
+  }
+
+  return await prisma.$transaction(async (tx) => {
+    const [actor, txRecord] = await Promise.all([
+      tx.user.findUnique({
+        where: { id: params.actorId },
+        select: { id: true, role: true, branchId: true, brandId: true },
+      }),
+      tx.transaction.findUnique({
+        where: { id: params.transactionId },
+        include: {
+          member: { select: { id: true, code: true, name: true } },
+        },
+      }),
+    ]);
+
+    if (!actor || actor.role !== "SM") {
+      throw new Error(
+        "Akses ditolak: pembatalan transaksi hanya diperbolehkan untuk Store Manager (SM) outlet"
+      );
+    }
+
+    if (!actor.branchId) {
+      throw new Error("Akses ditolak: akun SM tidak terikat ke outlet");
+    }
+
+    if (!txRecord) {
+      throw new Error("Transaksi tidak ditemukan");
+    }
+
+    if (txRecord.branchId !== actor.branchId) {
+      throw new Error(
+        "Akses ditolak: Anda hanya dapat membatalkan transaksi outlet sendiri"
+      );
+    }
+
+    if (txRecord.isVoided) {
+      throw new Error("Transaksi ini sudah dibatalkan (void) sebelumnya");
+    }
+
+    const now = new Date();
+    const updated = await tx.transaction.updateMany({
+      where: { id: txRecord.id, isVoided: false },
+      data: {
+        isVoided: true,
+        voidedAt: now,
+        voidedById: actor.id,
+        voidReason: cleanReason,
+      },
+    });
+
+    if (updated.count !== 1) {
+      throw new Error("Transaksi sudah dibatalkan sebelumnya");
+    }
+
+    if (txRecord.pointsEarned > 0) {
+      const balanceAgg = await tx.pointLedger.aggregate({
+        where: { memberId: txRecord.memberId },
+        _sum: { points: true },
+      });
+      const currentBalance = balanceAgg._sum.points ?? 0;
+
+      if (currentBalance < txRecord.pointsEarned) {
+        throw new Error(
+          `Void ditolak: saldo poin ${txRecord.member.name} (${currentBalance} poin) lebih kecil dari poin transaksi ini (${txRecord.pointsEarned} poin) karena sebagian poin sudah ditukar.`
+        );
+      }
+
+      await tx.pointLedger.create({
+        data: {
+          brandId: txRecord.brandId,
+          branchId: txRecord.branchId,
+          memberId: txRecord.memberId,
+          points: -txRecord.pointsEarned,
+          type: "ADJUST",
+          transactionId: txRecord.id,
+          note: `[Void Transaksi Rp ${txRecord.amount.toLocaleString("id-ID")}] ${cleanReason}`,
+          createdById: actor.id,
+          createdAt: now,
+        },
+      });
+    }
+
+    const latestValidTx = await tx.transaction.findFirst({
+      where: { memberId: txRecord.memberId, isVoided: false },
+      orderBy: { createdAt: "desc" },
+      select: { createdAt: true },
+    });
+
+    await tx.member.update({
+      where: { id: txRecord.memberId },
+      data: { lastVisitAt: latestValidTx?.createdAt ?? null },
+    });
+
+    await recordAuditLog(
+      {
+        brandId: txRecord.brandId,
+        branchId: txRecord.branchId,
+        actorId: actor.id,
+        action: "TRANSACTION_VOID",
+        targetType: "Transaction",
+        targetId: txRecord.id,
+        reason: cleanReason,
+        metadata: {
+          amount: txRecord.amount,
+          pointsEarned: txRecord.pointsEarned,
+          shift: txRecord.shift,
+          memberCode: txRecord.member.code,
+          memberName: txRecord.member.name,
+        },
+      },
+      tx
+    );
+
+    return {
+      transactionId: txRecord.id,
+      amountVoided: txRecord.amount,
+      pointsReversed: txRecord.pointsEarned,
+    };
   }, { maxWait: 10000, timeout: 20000 });
 }

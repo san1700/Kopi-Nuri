@@ -32,7 +32,11 @@ export default async function AdminAuditPage({
   });
 
   function actionBadge(action: string) {
-    if (action === "POINT_ADJUST" || action === "REDEMPTION_CANCEL") {
+    if (
+      action === "POINT_ADJUST" ||
+      action === "REDEMPTION_CANCEL" ||
+      action === "TRANSACTION_VOID"
+    ) {
       return <StatusPill variant="warn">{action}</StatusPill>;
     }
     if (action.startsWith("REWARD") || action.startsWith("SETTING")) {

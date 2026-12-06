@@ -129,9 +129,16 @@ export async function clearLoginAttempts(
 }
 
 // --- OTP berbasis Database per brand ---
-function hashOtpCode(brandId: string, phone: string, otp: string): string {
+export type OtpPurpose = "REGISTER" | "PASSWORD_RESET";
+
+function hashOtpCode(
+  brandId: string,
+  purpose: OtpPurpose,
+  phone: string,
+  otp: string
+): string {
   return createHmac("sha256", SECRET_STRING)
-    .update(`${brandId}:${phone}:${otp.trim()}`)
+    .update(`${brandId}:${purpose}:${phone}:${otp.trim()}`)
     .digest("hex");
 }
 
@@ -140,16 +147,18 @@ export type GenerateOtpResult =
   | { ok: false; error: string; retryAfterSec: number };
 
 /**
- * Buat kode OTP 6 digit per brand, simpan hash SHA-256 ke tabel OtpCode (berlaku 5 menit).
+ * Buat kode OTP 6 digit per brand dan tujuan, simpan hash SHA-256 ke tabel OtpCode.
  */
 export async function generateOtp(
   phone: string,
-  brandId: string
+  brandId: string,
+  purpose: OtpPurpose = "REGISTER",
+  ttlMs = OTP_TTL_MS
 ): Promise<GenerateOtpResult> {
   const now = new Date();
 
   const latest = await prisma.otpCode.findFirst({
-    where: { brandId, phone },
+    where: { brandId, purpose, phone },
     orderBy: { createdAt: "desc" },
     select: { createdAt: true },
   });
@@ -163,18 +172,19 @@ export async function generateOtp(
       return {
         ok: false,
         retryAfterSec,
-        error: `Tunggu ${retryAfterSec} detik sebelum meminta kode OTP baru.`,
+        error: `Tunggu ${retryAfterSec} detik sebelum meminta kode verifikasi baru.`,
       };
     }
   }
 
   const otp = String(randomInt(100000, 1000000));
-  const codeHash = hashOtpCode(brandId, phone, otp);
-  const expiresAt = new Date(now.getTime() + OTP_TTL_MS);
+  const codeHash = hashOtpCode(brandId, purpose, phone, otp);
+  const expiresAt = new Date(now.getTime() + ttlMs);
 
   await prisma.otpCode.create({
     data: {
       brandId,
+      purpose,
       phone,
       codeHash,
       expiresAt,
@@ -186,41 +196,42 @@ export async function generateOtp(
 }
 
 /**
- * Verifikasi OTP dari tabel OtpCode (scoped ke brandId)
+ * Verifikasi OTP dari tabel OtpCode (scoped ke brandId & purpose)
  */
 export async function verifyOtp(
   phone: string,
   inputOtp: string,
-  brandId: string
+  brandId: string,
+  purpose: OtpPurpose = "REGISTER"
 ): Promise<{ valid: boolean; error?: string }> {
   const now = new Date();
   const record = await prisma.otpCode.findFirst({
-    where: { brandId, phone, usedAt: null },
+    where: { brandId, purpose, phone, usedAt: null },
     orderBy: { createdAt: "desc" },
   });
 
   if (!record) {
     return {
       valid: false,
-      error: "Kode OTP tidak ditemukan atau sudah digunakan. Silakan minta kode baru.",
+      error: "Kode verifikasi tidak ditemukan atau sudah digunakan. Silakan minta kode baru.",
     };
   }
 
   if (record.expiresAt <= now) {
     return {
       valid: false,
-      error: "Kode OTP sudah kadaluarsa. Silakan minta kode baru.",
+      error: "Kode verifikasi sudah kadaluarsa. Silakan minta kode baru.",
     };
   }
 
   if (record.attempts >= OTP_MAX_ATTEMPTS) {
     return {
       valid: false,
-      error: "Terlalu banyak percobaan OTP salah. Silakan minta kode baru.",
+      error: "Terlalu banyak percobaan kode salah. Silakan minta kode baru.",
     };
   }
 
-  const inputHash = hashOtpCode(brandId, phone, inputOtp);
+  const inputHash = hashOtpCode(brandId, purpose, phone, inputOtp);
   if (inputHash !== record.codeHash) {
     await prisma.otpCode.update({
       where: { id: record.id },

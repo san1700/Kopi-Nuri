@@ -90,10 +90,16 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
           role: user.role,
           brandId: user.role === "GM" ? null : resolvedBrand?.id ?? user.brandId ?? null,
           branchId: user.role === "GM" ? null : user.branchId ?? null,
-          brandName: user.role === "GM" ? "Bento Group" : resolvedBrand?.name ?? null,
+          brandName:
+            user.role === "GM"
+              ? "Bento Group Indonesia"
+              : resolvedBrand?.name ?? null,
           branchName: user.role === "GM" ? "Semua Outlet" : user.branch?.name ?? null,
           brandSlug: user.role === "GM" ? null : resolvedBrand?.slug ?? null,
-          logoUrl: resolvedBrand?.logoUrl ?? null,
+          logoUrl:
+            user.role === "GM"
+              ? "/logo-bgi.jpg"
+              : resolvedBrand?.logoUrl ?? null,
           primaryColor: resolvedBrand?.primaryColor ?? "#1F5C2E",
         };
       },

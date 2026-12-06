@@ -108,6 +108,7 @@ export async function GET(req: NextRequest) {
         branch: { select: { name: true } },
         member: { select: { code: true, name: true, phone: true } },
         cashier: { select: { name: true, username: true } },
+        voidedBy: { select: { name: true } },
       },
     });
 
@@ -122,6 +123,8 @@ export async function GET(req: NextRequest) {
         "Kasir",
         "Nominal (Rp)",
         "Poin Didapat",
+        "Status",
+        "Alasan Void",
       ].join(",")
     );
 
@@ -132,9 +135,11 @@ export async function GET(req: NextRequest) {
     };
 
     for (const tx of transactions) {
-      summary[tx.shift].count += 1;
-      summary[tx.shift].omzet += tx.amount;
-      summary[tx.shift].points += tx.pointsEarned;
+      if (!tx.isVoided) {
+        summary[tx.shift].count += 1;
+        summary[tx.shift].omzet += tx.amount;
+        summary[tx.shift].points += tx.pointsEarned;
+      }
 
       lines.push(
         [
@@ -147,6 +152,8 @@ export async function GET(req: NextRequest) {
           escapeCsv(tx.cashier.name),
           tx.amount,
           tx.pointsEarned,
+          tx.isVoided ? "VOID" : "AKTIF",
+          escapeCsv(tx.isVoided ? tx.voidReason ?? "" : ""),
         ].join(",")
       );
     }
