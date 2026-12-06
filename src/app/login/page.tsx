@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { signIn } from "next-auth/react";
+import { getSession, signIn } from "next-auth/react";
 import { useRouter } from "next/navigation";
 import Image from "next/image";
 import { Loader2 } from "lucide-react";
@@ -28,7 +28,15 @@ export default function LoginPage() {
       if (result?.error) {
         setError("Username atau password salah");
       } else {
-        router.push("/");
+        const session = await getSession();
+        const role = session?.user?.role;
+        const target =
+          role === "GM" || role === "SM"
+            ? "/admin"
+            : role === "CASHIER"
+            ? "/kasir"
+            : "/";
+        router.push(target);
         router.refresh();
       }
     } catch {
@@ -64,7 +72,7 @@ export default function LoginPage() {
             Masuk ke sistem
           </h1>
           <p className="text-[13px] text-[var(--mut)] text-center mb-5">
-            Gunakan akun Admin atau Kasir
+            Gunakan akun GM, Store Manager, atau Kasir
           </p>
 
           <form onSubmit={handleSubmit} className="space-y-4">

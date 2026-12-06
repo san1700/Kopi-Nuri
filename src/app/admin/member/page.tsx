@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect, useCallback } from "react";
+import { useSession } from "next-auth/react";
 import {
   Users,
   UserPlus,
@@ -32,16 +33,31 @@ interface MemberItem {
   name: string;
   phone: string;
   email: string | null;
-  source: "ADMIN" | "SELF";
+  source: "SM" | "SELF";
+  segment: "MAHASISWA" | "PELAJAR" | "PEKERJA" | "UMUM" | null;
   isActive: boolean;
   waOptIn: boolean;
   createdAt: Date | string;
   balance: number;
   level: MemberLevel;
   transactionCount: number;
+  brand?: {
+    id: string;
+    name: string;
+    slug: string;
+    logoUrl: string | null;
+    primaryColor: string;
+  };
+  branch?: {
+    id: string;
+    name: string;
+  };
 }
 
 export default function AdminMemberPage() {
+  const { data: session } = useSession();
+  const isSM = session?.user?.role === "SM";
+
   const [members, setMembers] = useState<MemberItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
@@ -120,23 +136,37 @@ export default function AdminMemberPage() {
     return "neutral" as const;
   }
 
+  function segmentLabel(seg: MemberItem["segment"]) {
+    if (seg === "MAHASISWA") return "Mahasiswa";
+    if (seg === "PELAJAR") return "Pelajar";
+    if (seg === "PEKERJA") return "Pekerja";
+    if (seg === "UMUM") return "Umum";
+    return null;
+  }
+
   return (
     <div>
       <PageHeader
         title="Data member"
-        subtitle={`Total ${totalCount} member terdaftar di program loyalty Kopi Nuri.`}
+        subtitle={
+          isSM
+            ? `Total ${totalCount} member terdaftar di outlet Anda.`
+            : `Total ${totalCount} member terdaftar lintas brand & outlet (mode lihat saja).`
+        }
         actions={
-          <button
-            type="button"
-            onClick={() => {
-              setEditingMember(null);
-              setFormModalOpen(true);
-            }}
-            className="inline-flex items-center gap-2 bg-[var(--btn)] text-white rounded-[12px] px-4 py-2.5 text-[14px] font-semibold cursor-pointer hover:opacity-95 transition-opacity"
-          >
-            <UserPlus size={17} />
-            Tambah member baru
-          </button>
+          isSM ? (
+            <button
+              type="button"
+              onClick={() => {
+                setEditingMember(null);
+                setFormModalOpen(true);
+              }}
+              className="inline-flex items-center gap-2 bg-[var(--btn)] text-white rounded-[12px] px-4 py-2.5 text-[14px] font-semibold cursor-pointer hover:opacity-95 transition-opacity"
+            >
+              <UserPlus size={17} />
+              Tambah member baru
+            </button>
+          ) : undefined
         }
       />
 
@@ -181,6 +211,7 @@ export default function AdminMemberPage() {
             columns={[
               "Kode",
               "Nama & kontak",
+              "Kategori",
               "Saldo poin",
               "Level",
               "Sumber",
@@ -193,7 +224,11 @@ export default function AdminMemberPage() {
               <EmptyState
                 icon={<Users size={24} />}
                 title="Belum ada member"
-                description="Klik “Tambah member baru” untuk mendaftarkan yang pertama."
+                description={
+                  isSM
+                    ? "Klik “Tambah member baru” untuk mendaftarkan yang pertama."
+                    : "Belum ada data member terdaftar."
+                }
               />
             }
           >
@@ -208,6 +243,13 @@ export default function AdminMemberPage() {
                     {formatPhoneDisplay(m.phone)}
                   </div>
                 </td>
+                <td className="px-3.5 py-3 whitespace-nowrap">
+                  {segmentLabel(m.segment) ? (
+                    <StatusPill variant="neutral">{segmentLabel(m.segment)}</StatusPill>
+                  ) : (
+                    <span className="text-[13px] text-[var(--mut)]">—</span>
+                  )}
+                </td>
                 <td className="px-3.5 py-3 font-bold text-[var(--ink)] whitespace-nowrap">
                   {m.balance.toLocaleString("id-ID")}
                 </td>
@@ -215,7 +257,7 @@ export default function AdminMemberPage() {
                   <StatusPill variant={levelVariant(m.level)}>{m.level}</StatusPill>
                 </td>
                 <td className="px-3.5 py-3 text-[13px] text-[var(--mut)] whitespace-nowrap">
-                  {m.source === "ADMIN" ? "Kasir" : "Mandiri"}
+                  {m.source === "SM" ? "Kasir" : "Mandiri"}
                 </td>
                 <td className="px-3.5 py-3">
                   <StatusPill variant={m.isActive ? "success" : "neutral"}>
@@ -235,30 +277,34 @@ export default function AdminMemberPage() {
                     >
                       <QrCode size={16} />
                     </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setEditingMember(m);
-                        setFormModalOpen(true);
-                      }}
-                      className="p-2 rounded-[10px] text-[var(--mut)] hover:text-[var(--ink)] hover:bg-[var(--bg)] transition-colors cursor-pointer"
-                      title="Edit Data Member"
-                    >
-                      <Edit size={16} />
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => handleToggleActive(m)}
-                      disabled={togglingId === m.id}
-                      className={`p-2 rounded-[10px] transition-colors cursor-pointer ${
-                        m.isActive
-                          ? "text-[var(--mut)] hover:text-[var(--bad)] hover:bg-[var(--badbg)]"
-                          : "text-[var(--bad)] hover:text-[var(--brand)] hover:bg-[var(--mint)]"
-                      }`}
-                      title={m.isActive ? "Nonaktifkan Member" : "Aktifkan Member"}
-                    >
-                      <Power size={16} />
-                    </button>
+                    {isSM && (
+                      <>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setEditingMember(m);
+                            setFormModalOpen(true);
+                          }}
+                          className="p-2 rounded-[10px] text-[var(--mut)] hover:text-[var(--ink)] hover:bg-[var(--bg)] transition-colors cursor-pointer"
+                          title="Edit Data Member"
+                        >
+                          <Edit size={16} />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleToggleActive(m)}
+                          disabled={togglingId === m.id}
+                          className={`p-2 rounded-[10px] transition-colors cursor-pointer ${
+                            m.isActive
+                              ? "text-[var(--mut)] hover:text-[var(--bad)] hover:bg-[var(--badbg)]"
+                              : "text-[var(--bad)] hover:text-[var(--brand)] hover:bg-[var(--mint)]"
+                          }`}
+                          title={m.isActive ? "Nonaktifkan Member" : "Aktifkan Member"}
+                        >
+                          <Power size={16} />
+                        </button>
+                      </>
+                    )}
                   </div>
                 </td>
               </tr>

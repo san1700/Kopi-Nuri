@@ -31,10 +31,42 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
 
         const user = await prisma.user.findUnique({
           where: { username },
+          include: {
+            brand: {
+              select: {
+                id: true,
+                name: true,
+                slug: true,
+                logoUrl: true,
+                primaryColor: true,
+              },
+            },
+            branch: {
+              select: {
+                id: true,
+                name: true,
+                brandId: true,
+                brand: {
+                  select: {
+                    id: true,
+                    name: true,
+                    slug: true,
+                    logoUrl: true,
+                    primaryColor: true,
+                  },
+                },
+              },
+            },
+          },
         });
 
         if (!user || !user.isActive) {
           await recordLoginFailure(rateKey);
+          return null;
+        }
+
+        // SM dan Kasir wajib terikat ke 1 outlet
+        if ((user.role === "SM" || user.role === "CASHIER") && !user.branchId) {
           return null;
         }
 
@@ -50,11 +82,19 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
 
         await resetLoginAttempts(rateKey);
 
+        const resolvedBrand = user.branch?.brand ?? user.brand ?? null;
+
         return {
           id: user.id,
           name: user.name,
           role: user.role,
-          branchId: user.branchId,
+          brandId: user.role === "GM" ? null : resolvedBrand?.id ?? user.brandId ?? null,
+          branchId: user.role === "GM" ? null : user.branchId ?? null,
+          brandName: user.role === "GM" ? "Bento Group" : resolvedBrand?.name ?? null,
+          branchName: user.role === "GM" ? "Semua Outlet" : user.branch?.name ?? null,
+          brandSlug: user.role === "GM" ? null : resolvedBrand?.slug ?? null,
+          logoUrl: resolvedBrand?.logoUrl ?? null,
+          primaryColor: resolvedBrand?.primaryColor ?? "#1F5C2E",
         };
       },
     }),

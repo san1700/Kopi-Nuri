@@ -1,7 +1,7 @@
 "use server";
 
-import { auth } from "@/lib/auth";
 import { revalidatePath } from "next/cache";
+import { requireOutletOperator, requireSM } from "@/lib/auth-guard";
 import { RewardCategory, Shift } from "@prisma/client";
 import {
   executeRedeemReward,
@@ -24,20 +24,16 @@ export interface RedeemRewardParams {
 }
 
 /**
- * Penukaran Reward di Kasir (Server Action)
- * Dilindungi autentikasi session Kasir/Admin
+ * Penukaran Reward di Kasir (hanya SM atau CASHIER, terikat ke brand & outlet; GM ditolak)
  */
 export async function redeemReward(params: RedeemRewardParams) {
-  const session = await auth();
-  const user = session?.user as { id: string; role: string } | undefined;
-  if (!user || (user.role !== "ADMIN" && user.role !== "CASHIER")) {
-    throw new Error("Akses ditolak: Anda harus login sebagai Kasir atau Admin");
-  }
+  const user = await requireOutletOperator();
 
   const result = await executeRedeemReward({
     memberId: params.memberId,
     rewardId: params.rewardId,
     actorId: user.id,
+    actorBranchId: user.branchId,
     shift: params.shift,
     bundleSelections: params.bundleSelections,
   });
@@ -46,6 +42,7 @@ export async function redeemReward(params: RedeemRewardParams) {
   revalidatePath("/kasir/voucher");
   revalidatePath("/admin/riwayat");
   revalidatePath("/admin/reward");
+  revalidatePath("/admin/stok-merch");
   revalidatePath("/admin/laporan");
 
   return {
@@ -66,60 +63,56 @@ export async function redeemReward(params: RedeemRewardParams) {
 }
 
 /**
- * Pembatalan Penukaran Reward oleh ADMIN (Alasan Wajib)
+ * Pembatalan Penukaran Reward oleh SM (outlet sendiri) — Alasan Wajib + AuditLog (GM ditolak)
  */
 export async function cancelRedemption(params: {
   redemptionId: string;
   reason: string;
 }) {
-  const session = await auth();
-  const user = session?.user as { id: string; role: string } | undefined;
-  if (!user || user.role !== "ADMIN") {
-    throw new Error("Akses ditolak: Hanya ADMIN yang dapat membatalkan penukaran");
-  }
+  const user = await requireSM();
 
   const result = await executeCancelRedemption({
     redemptionId: params.redemptionId,
     actorId: user.id,
     reason: params.reason,
+    actorBranchId: user.branchId,
   });
 
   revalidatePath("/kasir/tukar");
   revalidatePath("/kasir/voucher");
   revalidatePath("/admin/riwayat");
   revalidatePath("/admin/reward");
+  revalidatePath("/admin/stok-merch");
+  revalidatePath("/admin/audit");
   revalidatePath("/admin/laporan");
 
   return result;
 }
 
 /**
- * Cari Voucher Berdasarkan Kode untuk Validasi Kasir
+ * Cari Voucher Berdasarkan Kode untuk Validasi Kasir (hanya SM atau CASHIER; GM ditolak)
  */
 export async function getVoucherDetail(voucherCode: string) {
-  return await getVoucherDetailByCode(voucherCode);
+  const user = await requireOutletOperator();
+  return await getVoucherDetailByCode(voucherCode, {
+    brandId: user.brandId,
+  });
 }
 
 /**
- * Validasi dan Tandai Voucher Sudah Dipakai (Kasir)
+ * Validasi dan Tandai Voucher Sudah Dipakai (hanya SM atau CASHIER; GM ditolak)
  */
 export async function validateAndUseVoucher(voucherCode: string) {
-  const session = await auth();
-  const user = session?.user as { id: string; role: string } | undefined;
-  if (!user || (user.role !== "ADMIN" && user.role !== "CASHIER")) {
-    throw new Error("Akses ditolak: Anda harus login sebagai Kasir atau Admin");
-  }
+  const user = await requireOutletOperator();
 
   const result = await executeValidateVoucher({
     voucherCode,
     actorId: user.id,
+    actorBrandId: user.brandId,
   });
 
   revalidatePath("/kasir/voucher");
   revalidatePath("/admin/riwayat");
 
-  return {
-    success: true,
-    voucher: result.voucher,
-  };
+  return result;
 }

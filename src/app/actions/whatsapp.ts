@@ -1,33 +1,67 @@
 "use server";
 
-import { auth } from "@/lib/auth";
 import prisma from "@/lib/prisma";
+import { requireGM } from "@/lib/auth-guard";
+import { recordAuditLog } from "@/lib/audit";
 import { normalizePhone } from "@/lib/phone";
-import { buildTemplatePreview, sendTemplate } from "@/lib/whatsapp";
+import {
+  buildTemplatePreview,
+  resolveGatewayApiKey,
+  resolveMetaCredentials,
+  resolveWaProvider,
+  sendTemplate,
+} from "@/lib/whatsapp";
 import { getSettingNumber, SETTING_KEYS } from "@/lib/settings";
 import { WaStatus } from "@prisma/client";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 
 const TestWhatsappSchema = z.object({
+  brandId: z.string().min(1, "Brand wajib dipilih"),
   phone: z.string().trim().min(8, "Nomor HP minimal 8 digit"),
   name: z.string().trim().min(1, "Nama uji wajib diisi").default("Sahabat Nuri"),
   points: z.string().trim().regex(/^\d+$/, "Poin harus berupa angka").default("120"),
 });
 
-async function requireAdmin() {
-  const session = await auth();
-  if (!session?.user || session.user.role !== "ADMIN") {
-    throw new Error("Akses ditolak: hanya ADMIN yang diizinkan");
-  }
-  return session.user;
-}
+const BrandWaConfigSchema = z.object({
+  brandId: z.string().min(1),
+  waProvider: z.enum(["gateway", "meta"]),
+  waBaseUrl: z.string().trim().optional(),
+  waDeviceId: z.string().trim().optional(),
+  waTemplateComeback: z.string().trim().min(1).default("comeback_template"),
+  waDryRun: z.boolean(),
+});
 
 export async function getWhatsappDashboardData(params?: {
+  brandId?: string;
   status?: string;
   page?: number;
 }) {
-  await requireAdmin();
+  await requireGM();
+
+  const brands = await prisma.brand.findMany({
+    orderBy: [{ isActive: "desc" }, { name: "asc" }],
+    select: {
+      id: true,
+      slug: true,
+      name: true,
+      isActive: true,
+      waProvider: true,
+      waBaseUrl: true,
+      waDeviceId: true,
+      waTemplateComeback: true,
+      waDryRun: true,
+    },
+  });
+
+  const selectedBrand =
+    (params?.brandId && brands.find((b) => b.id === params.brandId)) ||
+    brands.find((b) => b.slug === "kopi-nuri-indonesia") ||
+    brands[0];
+
+  if (!selectedBrand) {
+    throw new Error("Data brand tidak ditemukan");
+  }
 
   const page = Math.max(1, params?.page ?? 1);
   const pageSize = 20;
@@ -39,7 +73,8 @@ export async function getWhatsappDashboardData(params?: {
       ? (params.status as WaStatus)
       : undefined;
 
-  const where = statusFilter ? { status: statusFilter } : {};
+  const baseWhere = { brandId: selectedBrand.id };
+  const where = statusFilter ? { ...baseWhere, status: statusFilter } : baseWhere;
 
   const [
     logs,
@@ -69,28 +104,52 @@ export async function getWhatsappDashboardData(params?: {
       },
     }),
     prisma.waMessageLog.count({ where }),
-    prisma.waMessageLog.count({ where: { status: "SENT" } }),
-    prisma.waMessageLog.count({ where: { status: "SKIPPED" } }),
-    prisma.waMessageLog.count({ where: { status: "FAILED" } }),
-    prisma.waMessageLog.count({ where: { status: "QUEUED" } }),
-    prisma.member.count({ where: { isActive: true, waOptIn: true } }),
-    getSettingNumber(SETTING_KEYS.WA_INACTIVE_DAYS).catch(() => 3),
-    getSettingNumber(SETTING_KEYS.WA_COOLDOWN_DAYS).catch(() => 7),
+    prisma.waMessageLog.count({ where: { ...baseWhere, status: "SENT" } }),
+    prisma.waMessageLog.count({ where: { ...baseWhere, status: "SKIPPED" } }),
+    prisma.waMessageLog.count({ where: { ...baseWhere, status: "FAILED" } }),
+    prisma.waMessageLog.count({ where: { ...baseWhere, status: "QUEUED" } }),
+    prisma.member.count({
+      where: { brandId: selectedBrand.id, isActive: true, waOptIn: true },
+    }),
+    getSettingNumber(SETTING_KEYS.WA_INACTIVE_DAYS, selectedBrand.id).catch(
+      () => 3
+    ),
+    getSettingNumber(SETTING_KEYS.WA_COOLDOWN_DAYS, selectedBrand.id).catch(
+      () => 7
+    ),
   ]);
 
-  const templateName = process.env.WA_TEMPLATE_COMEBACK || "comeback_template";
-  const apiVersion = process.env.WA_API_VERSION || "v21.0";
-  const dryRun = process.env.WA_DRY_RUN !== "false";
-  const hasCredentials = Boolean(
-    process.env.WA_PHONE_NUMBER_ID && process.env.WA_ACCESS_TOKEN
+  const provider = resolveWaProvider(selectedBrand.waProvider);
+  const templateName =
+    selectedBrand.waTemplateComeback ||
+    process.env.WA_TEMPLATE_COMEBACK ||
+    "comeback_template";
+  const envDryRun = process.env.WA_DRY_RUN !== "false";
+  const effectiveDryRun = envDryRun || selectedBrand.waDryRun;
+  const hasGatewayKey = Boolean(resolveGatewayApiKey(selectedBrand.slug));
+  const metaCreds = resolveMetaCredentials(selectedBrand.slug);
+  const hasMetaCredentials = Boolean(
+    metaCreds.phoneNumberId && metaCreds.accessToken
   );
 
   return {
+    brands,
+    selectedBrand,
     config: {
-      dryRun,
+      provider,
+      dryRun: effectiveDryRun,
+      envDryRun,
+      brandDryRun: selectedBrand.waDryRun,
       templateName,
-      apiVersion,
-      hasCredentials,
+      baseUrl:
+        selectedBrand.waBaseUrl ||
+        process.env.WA_GATEWAY_URL ||
+        "https://eatoreh.alifauzan.my.id/api",
+      deviceId: selectedBrand.waDeviceId || process.env.WA_GATEWAY_DEVICE_ID || "",
+      apiVersion: metaCreds.apiVersion,
+      hasCredentials: provider === "gateway" ? hasGatewayKey : hasMetaCredentials,
+      hasGatewayKey,
+      hasMetaCredentials,
       inactiveDays,
       cooldownDays,
       templatePreview: buildTemplatePreview(templateName, ["Bestie Nuri"]),
@@ -112,10 +171,49 @@ export async function getWhatsappDashboardData(params?: {
   };
 }
 
+export async function updateBrandWaConfig(input: {
+  brandId: string;
+  waProvider: "gateway" | "meta";
+  waBaseUrl?: string;
+  waDeviceId?: string;
+  waTemplateComeback?: string;
+  waDryRun: boolean;
+}) {
+  const actor = await requireGM();
+  const parsed = BrandWaConfigSchema.safeParse(input);
+  if (!parsed.success) {
+    return { success: false, error: parsed.error.issues[0].message };
+  }
+
+  const updated = await prisma.brand.update({
+    where: { id: parsed.data.brandId },
+    data: {
+      waProvider: parsed.data.waProvider,
+      waBaseUrl: parsed.data.waBaseUrl || null,
+      waDeviceId: parsed.data.waDeviceId || null,
+      waTemplateComeback: parsed.data.waTemplateComeback,
+      waDryRun: parsed.data.waDryRun,
+    },
+  });
+
+  await recordAuditLog({
+    brandId: updated.id,
+    actorId: actor.id,
+    action: "WA_CONFIG_UPDATE",
+    targetType: "Brand",
+    targetId: updated.id,
+    reason: `Update konfigurasi WA ${updated.name} (provider=${updated.waProvider}, dryRun=${updated.waDryRun})`,
+  });
+
+  revalidatePath("/admin/whatsapp");
+  return { success: true };
+}
+
 export async function sendTestWhatsapp(formData: FormData) {
-  await requireAdmin();
+  await requireGM();
 
   const parsed = TestWhatsappSchema.safeParse({
+    brandId: formData.get("brandId"),
     phone: formData.get("phone"),
     name: formData.get("name") || "Sahabat Nuri",
     points: formData.get("points") || "120",
@@ -128,12 +226,31 @@ export async function sendTestWhatsapp(formData: FormData) {
     };
   }
 
-  const normalizedPhone = normalizePhone(parsed.data.phone);
-  const templateName = process.env.WA_TEMPLATE_COMEBACK || "comeback_template";
+  const brand = await prisma.brand.findUnique({
+    where: { id: parsed.data.brandId },
+    select: {
+      id: true,
+      slug: true,
+      waProvider: true,
+      waBaseUrl: true,
+      waDeviceId: true,
+      waTemplateComeback: true,
+      waDryRun: true,
+    },
+  });
 
-  // Jika nomor terdaftar sebagai member, catat juga ke WaMessageLog
+  if (!brand) {
+    return { success: false, error: "Brand tidak ditemukan" };
+  }
+
+  const normalizedPhone = normalizePhone(parsed.data.phone);
+  const templateName =
+    brand.waTemplateComeback ||
+    process.env.WA_TEMPLATE_COMEBACK ||
+    "comeback_template";
+
   const member = await prisma.member.findUnique({
-    where: { phone: normalizedPhone },
+    where: { brandId_phone: { brandId: brand.id, phone: normalizedPhone } },
     select: { id: true, name: true },
   });
 
@@ -141,7 +258,15 @@ export async function sendTestWhatsapp(formData: FormData) {
     normalizedPhone,
     templateName,
     [parsed.data.name, parsed.data.points],
-    member ? { memberId: member.id } : undefined
+    {
+      brandId: brand.id,
+      brandSlug: brand.slug,
+      provider: brand.waProvider,
+      baseUrl: brand.waBaseUrl,
+      deviceId: brand.waDeviceId,
+      dryRun: brand.waDryRun,
+      ...(member ? { memberId: member.id } : {}),
+    }
   );
 
   revalidatePath("/admin/whatsapp");
@@ -149,6 +274,7 @@ export async function sendTestWhatsapp(formData: FormData) {
   return {
     success: result.success,
     status: result.status,
+    provider: result.provider,
     dryRun: result.dryRun,
     to: result.to,
     previewMessage: result.previewMessage,
@@ -157,4 +283,3 @@ export async function sendTestWhatsapp(formData: FormData) {
     error: result.error,
   };
 }
-

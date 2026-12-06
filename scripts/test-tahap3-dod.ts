@@ -3,7 +3,6 @@ import {
   executeRedeemReward,
   executeValidateVoucher,
   getVoucherDetailByCode,
-  UNAMBIGUOUS_CHARS,
 } from "../src/lib/redemption";
 import { executeAdjustPoints } from "../src/lib/adjust";
 import { getMemberBalance } from "../src/lib/points";
@@ -16,19 +15,21 @@ async function runTahap3DoDTests() {
 
   const admin = await prisma.user.findUnique({ where: { username: "admin" } });
   const cashier = await prisma.user.findUnique({ where: { username: "kasir" } });
+  const branch = await prisma.branch.findFirst({ where: { isActive: true } });
 
-  if (!admin || !cashier) {
-    throw new Error("Admin atau Kasir belum ter-seed!");
+  if (!admin || !cashier || !branch) {
+    throw new Error("Admin, Kasir, atau Branch aktif belum ter-seed!");
   }
 
   // Siapkan reward untuk pengujian
   let testReward = await prisma.reward.findFirst({
-    where: { pointsCost: 100, isActive: true },
+    where: { brandId: branch.brandId, pointsCost: 100, isActive: true },
   });
 
   if (!testReward) {
     testReward = await prisma.reward.create({
       data: {
+        brandId: branch.brandId,
         name: "Es Kopi Susu Gula Aren Uji",
         description: "Signature coffee untuk pengujian",
         pointsCost: 100,
@@ -41,7 +42,9 @@ async function runTahap3DoDTests() {
   // --- UJI 1: Penukaran reward ditolak jika saldo kurang (DoD 5a) ---
   console.log("--- UJI 1 (DoD 5a): Penukaran Ditolak Jika Poin Kurang / Di Bawah Minimal ---");
   const phone1 = normalizePhone("089988770001");
-  let memberLow = await prisma.member.findUnique({ where: { phone: phone1 } });
+  let memberLow = await prisma.member.findUnique({
+    where: { brandId_phone: { brandId: branch.brandId, phone: phone1 } },
+  });
   if (memberLow) {
     await prisma.pointLedger.deleteMany({ where: { memberId: memberLow.id } });
     await prisma.redemption.deleteMany({ where: { memberId: memberLow.id } });
@@ -50,6 +53,8 @@ async function runTahap3DoDTests() {
 
   memberLow = await prisma.member.create({
     data: {
+      brandId: branch.brandId,
+      branchId: branch.id,
       code: "MBR-TEST01",
       name: "Member Saldo Kurang",
       phone: phone1,
@@ -60,6 +65,8 @@ async function runTahap3DoDTests() {
   // Masukkan hanya 40 poin (kurang dari redeem_min_points 100 & kurang dari 100 poin reward)
   await prisma.pointLedger.create({
     data: {
+      brandId: branch.brandId,
+      branchId: branch.id,
       memberId: memberLow.id,
       points: 40,
       type: "BONUS",
@@ -91,7 +98,9 @@ async function runTahap3DoDTests() {
   // --- UJI 2: Penukaran reward berhasil dengan poin cukup (DoD 5b) ---
   console.log("--- UJI 2 (DoD 5b): Penukaran Berhasil, Voucher & Ledger Negatif Valid ---");
   const phone2 = normalizePhone("089988770002");
-  let memberRich = await prisma.member.findUnique({ where: { phone: phone2 } });
+  let memberRich = await prisma.member.findUnique({
+    where: { brandId_phone: { brandId: branch.brandId, phone: phone2 } },
+  });
   if (memberRich) {
     await prisma.pointLedger.deleteMany({ where: { memberId: memberRich.id } });
     await prisma.redemption.deleteMany({ where: { memberId: memberRich.id } });
@@ -100,6 +109,8 @@ async function runTahap3DoDTests() {
 
   memberRich = await prisma.member.create({
     data: {
+      brandId: branch.brandId,
+      branchId: branch.id,
       code: "MBR-TEST02",
       name: "Member Saldo Cukup",
       phone: phone2,
@@ -110,6 +121,8 @@ async function runTahap3DoDTests() {
   // Berikan 250 poin
   await prisma.pointLedger.create({
     data: {
+      brandId: branch.brandId,
+      branchId: branch.id,
       memberId: memberRich.id,
       points: 250,
       type: "BONUS",
@@ -118,7 +131,6 @@ async function runTahap3DoDTests() {
     },
   });
 
-  const initialStock = testReward.stock ?? 999;
   const redeemRes = await executeRedeemReward({
     memberId: memberRich.id,
     rewardId: testReward.id,
@@ -196,7 +208,9 @@ async function runTahap3DoDTests() {
   // --- UJI 4: Simulasi Dua Tab Kasir / Concurrency Race Condition ---
   console.log("--- UJI 4: Simulasi Dua Tab Kasir — Saldo Tidak Bisa Minus Saat Penukaran Bersamaan ---");
   const phoneRace = normalizePhone("089988770003");
-  let memberRace = await prisma.member.findUnique({ where: { phone: phoneRace } });
+  let memberRace = await prisma.member.findUnique({
+    where: { brandId_phone: { brandId: branch.brandId, phone: phoneRace } },
+  });
   if (memberRace) {
     await prisma.pointLedger.deleteMany({ where: { memberId: memberRace.id } });
     await prisma.redemption.deleteMany({ where: { memberId: memberRace.id } });
@@ -205,6 +219,8 @@ async function runTahap3DoDTests() {
 
   memberRace = await prisma.member.create({
     data: {
+      brandId: branch.brandId,
+      branchId: branch.id,
       code: "MBR-RACE01",
       name: "Member Uji Konkurensi",
       phone: phoneRace,
@@ -215,6 +231,8 @@ async function runTahap3DoDTests() {
   // Saldo TEPAT 100 poin (hanya cukup untuk 1x penukaran reward 100 poin)
   await prisma.pointLedger.create({
     data: {
+      brandId: branch.brandId,
+      branchId: branch.id,
       memberId: memberRace.id,
       points: 100,
       type: "BONUS",

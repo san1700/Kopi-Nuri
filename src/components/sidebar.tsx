@@ -24,16 +24,9 @@ type NavItem = {
   icon: React.ReactNode;
 };
 
-const adminNav: NavItem[] = [
+const gmNav: NavItem[] = [
   { label: "Dashboard", href: "/admin", icon: <LayoutDashboard size={20} /> },
   { label: "Member", href: "/admin/member", icon: <Users size={20} /> },
-  { label: "Kasir Transaksi", href: "/kasir", icon: <ScanLine size={20} /> },
-  { label: "Tukar Reward", href: "/kasir/tukar", icon: <Gift size={20} /> },
-  {
-    label: "Validasi Voucher",
-    href: "/kasir/voucher",
-    icon: <TicketCheck size={20} />,
-  },
   { label: "Katalog Reward", href: "/admin/reward", icon: <Gift size={20} /> },
   {
     label: "Riwayat Poin",
@@ -57,6 +50,28 @@ const adminNav: NavItem[] = [
   },
 ];
 
+const smNav: NavItem[] = [
+  { label: "Dashboard", href: "/admin", icon: <LayoutDashboard size={20} /> },
+  { label: "Member", href: "/admin/member", icon: <Users size={20} /> },
+  { label: "Kasir Transaksi", href: "/kasir", icon: <ScanLine size={20} /> },
+  { label: "Tukar Reward", href: "/kasir/tukar", icon: <Gift size={20} /> },
+  {
+    label: "Validasi Voucher",
+    href: "/kasir/voucher",
+    icon: <TicketCheck size={20} />,
+  },
+  {
+    label: "Riwayat Poin",
+    href: "/admin/riwayat",
+    icon: <History size={20} />,
+  },
+  {
+    label: "Laporan",
+    href: "/admin/laporan",
+    icon: <FileSpreadsheet size={20} />,
+  },
+];
+
 const cashierNav: NavItem[] = [
   { label: "Kasir Transaksi", href: "/kasir", icon: <ScanLine size={20} /> },
   { label: "Tukar Reward", href: "/kasir/tukar", icon: <Gift size={20} /> },
@@ -75,7 +90,7 @@ const cashierNav: NavItem[] = [
 export function Sidebar({ role }: { role: string }) {
   const pathname = usePathname();
   const [collapsed, setCollapsed] = useState(false);
-  const nav = role === "ADMIN" ? adminNav : cashierNav;
+  const nav = role === "GM" ? gmNav : role === "SM" ? smNav : cashierNav;
 
   return (
     <aside

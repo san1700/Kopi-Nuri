@@ -19,6 +19,17 @@ interface ActivityItem {
 }
 
 interface HomeData {
+  brand?: {
+    id: string;
+    slug: string;
+    name: string;
+    logoUrl: string | null;
+    primaryColor: string;
+  } | null;
+  branch?: {
+    id: string;
+    name: string;
+  } | null;
   member: {
     id: string;
     memberCode: string;
@@ -211,7 +222,13 @@ export default function BerandaPage() {
     );
   }
 
-  const { member, levelInfo, qrDataUrl, recentLedger } = data;
+  const { member, levelInfo, qrDataUrl, recentLedger, brand, branch } = data;
+  const brandName = brand?.name || "Kopi Nuri Indonesia";
+  const brandLogo = brand ? brand.logoUrl : "/logo.png";
+  const isKopiNuri =
+    !brand ||
+    brand.slug === "kopi-nuri-indonesia" ||
+    brand.logoUrl === "/logo.png";
   const nextLevelLabel = levelInfo.nextLevel
     ? `${levelInfo.level} → ${levelInfo.nextLevel}`
     : "Level Tertinggi";
@@ -250,7 +267,7 @@ export default function BerandaPage() {
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
               src={qrDataUrl}
-              alt="QR Member Kopi Nuri"
+              alt={`QR Member ${brandName}`}
               className="w-64 h-64 rounded-xl border border-stone-200 p-2"
             />
             <p className="text-[12px] text-stone-500 mt-4 font-medium">
@@ -271,18 +288,30 @@ export default function BerandaPage() {
         <header className="px-4 pt-3.5 pb-2 flex items-center justify-between gap-3">
           <div className="flex items-center gap-3 min-w-0">
             <div className="w-14 h-14 rounded-[14px] bg-white p-0.5 border border-[var(--line)] shadow-xs flex items-center justify-center flex-shrink-0 overflow-hidden">
-              <Image
-                src="/logo.png"
-                alt="Logo Kopi Nuri"
-                width={54}
-                height={54}
-                className="w-full h-full object-contain scale-105"
-                priority
-              />
+              {brandLogo ? (
+                <Image
+                  src={brandLogo}
+                  alt={`Logo ${brandName}`}
+                  width={54}
+                  height={54}
+                  className="w-full h-full object-contain scale-105"
+                  priority
+                />
+              ) : (
+                <div
+                  className="w-full h-full rounded-[12px] flex items-center justify-center text-white font-black text-[18px]"
+                  style={{ backgroundColor: brand?.primaryColor || "#334155" }}
+                >
+                  {brandName.slice(0, 2).toUpperCase()}
+                </div>
+              )}
             </div>
             <div className="leading-tight min-w-0">
-              <span className="text-[12px] font-semibold text-[var(--mut)] block">
-                Sistem Poin Member
+              <span className="text-[13px] font-extrabold text-[var(--ink)] block truncate">
+                {brandName}
+              </span>
+              <span className="text-[11.5px] font-semibold text-[var(--mut)] block truncate">
+                {branch?.name ? `Outlet: ${branch.name}` : "Sistem Poin Member"}
               </span>
             </div>
           </div>
@@ -297,7 +326,11 @@ export default function BerandaPage() {
         {/* Digital Loyalty Card */}
         <section
           aria-label="Kartu Member Digital"
-          className="mx-4 mt-2.5 rounded-[22px] overflow-hidden bg-gradient-to-br from-[#10331F] via-[#133C24] to-[#195430] text-white p-5 shadow-[0_12px_28px_-8px_rgba(16,51,31,0.30)] border border-[#1E6B35]/35 relative"
+          className={
+            isKopiNuri
+              ? "mx-4 mt-2.5 rounded-[22px] overflow-hidden bg-gradient-to-br from-[#10331F] via-[#133C24] to-[#195430] text-white p-5 shadow-[0_12px_28px_-8px_rgba(16,51,31,0.30)] border border-[#1E6B35]/35 relative"
+              : "mx-4 mt-2.5 rounded-[22px] overflow-hidden bg-gradient-to-br from-stone-800 via-stone-900 to-neutral-950 text-white p-5 shadow-[0_12px_28px_-8px_rgba(15,23,42,0.30)] border border-white/15 relative"
+          }
         >
           {/* Subtle Background Ornament */}
           <div
@@ -308,8 +341,12 @@ export default function BerandaPage() {
           {/* Baris Atas Kartu */}
           <div className="flex items-start justify-between gap-3 mb-3 relative z-10">
             <div className="min-w-0 flex-1">
-              <p className="text-[10.5px] text-[#A3D9B4] font-extrabold uppercase tracking-widest">
-                Kopi Nuri Loyalty
+              <p
+                className={`text-[10.5px] font-extrabold uppercase tracking-widest ${
+                  isKopiNuri ? "text-[#A3D9B4]" : "text-stone-300"
+                }`}
+              >
+                {brandName} Loyalty
               </p>
               <h2 className="text-[18px] sm:text-[20px] font-black text-white tracking-tight truncate mt-0.5">
                 {member.name}

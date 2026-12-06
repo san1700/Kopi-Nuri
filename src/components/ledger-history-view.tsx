@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect, useCallback } from "react";
+import { useSession } from "next-auth/react";
 import {
   History,
   ChevronLeft,
@@ -76,6 +77,8 @@ export function LedgerHistoryView({
   subtitle = "Pantau semua mutasi poin: belanja, bonus daftar, penukaran, dan koreksi admin.",
   allowAdjust = false,
 }: LedgerHistoryViewProps) {
+  const { data: session } = useSession();
+  const canAdjustOrCancel = allowAdjust && session?.user?.role === "SM";
   const [items, setItems] = useState<LedgerItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
@@ -182,7 +185,7 @@ export function LedgerHistoryView({
         title={title}
         subtitle={`${subtitle} (${totalCount} entri)`}
         actions={
-          allowAdjust ? (
+          canAdjustOrCancel ? (
             <button
               type="button"
               onClick={() => setAdjustModalOpen(true)}
@@ -344,7 +347,7 @@ export function LedgerHistoryView({
                   <td className="px-3.5 py-3 text-[13px] text-[var(--mut)] whitespace-nowrap">
                     <div className="flex items-center gap-2">
                       <span>{item.createdBy ? item.createdBy.name : "Sistem"}</span>
-                      {allowAdjust &&
+                      {canAdjustOrCancel &&
                         item.type === "REDEEM" &&
                         item.redemption &&
                         item.redemption.status !== "CANCELLED" && (
@@ -360,7 +363,7 @@ export function LedgerHistoryView({
                               setCancelReason("");
                             }}
                             className="inline-flex items-center gap-1 px-2 py-1 rounded-md text-[11.5px] font-semibold bg-[var(--badbg)] text-[var(--bad)] hover:opacity-90 cursor-pointer"
-                            title="Batalkan penukaran (Admin)"
+                            title="Batalkan penukaran (SM)"
                           >
                             <Ban size={12} />
                             Batalkan

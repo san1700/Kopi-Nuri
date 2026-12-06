@@ -21,6 +21,13 @@ interface Reward {
 }
 
 interface CatalogData {
+  brand?: {
+    id: string;
+    slug: string;
+    name: string;
+    logoUrl: string | null;
+    primaryColor: string;
+  } | null;
   rewards: Reward[];
   balance: number;
   redeemMinPoints: number;
@@ -88,9 +95,16 @@ export default function RewardPage() {
         {/* Sticky Header */}
         <header className="sticky top-0 bg-[var(--bg)]/95 backdrop-blur-md z-20 px-4 pt-4 pb-3 border-b border-[var(--line)]">
           <div className="flex items-center justify-between">
-            <h1 className="text-[18px] font-extrabold text-[var(--ink)] tracking-tight">
-              Katalog Reward
-            </h1>
+            <div>
+              <h1 className="text-[18px] font-extrabold text-[var(--ink)] tracking-tight">
+                Katalog Reward
+              </h1>
+              {data?.brand && (
+                <p className="text-[11px] font-semibold text-[var(--mut)]">
+                  {data.brand.name}
+                </p>
+              )}
+            </div>
             {data && (
               <span className="text-[12px] font-bold text-[var(--brand)] bg-[var(--mint)] px-2.5 py-1 rounded-full tabular-nums">
                 Saldo: {data.balance.toLocaleString("id-ID")} poin

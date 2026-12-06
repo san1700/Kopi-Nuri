@@ -1,5 +1,6 @@
 import prisma from "@/lib/prisma";
 import { getSettingNumber, SETTING_KEYS } from "@/lib/settings";
+import { recordAuditLog } from "@/lib/audit";
 import { RewardCategory, Shift } from "@prisma/client";
 import QRCode from "qrcode";
 
@@ -23,9 +24,21 @@ export function getWibTodayStart(): Date {
 }
 
 /**
- * Hitung jumlah penukaran aktif (tidak dibatalkan) member pada hari ini (WIB)
+ * Hitung jumlah penukaran aktif (tidak dibatalkan) member pada hari ini (WIB), scoped per brand
  */
-export async function getMemberTodayRedemptionStatus(memberId: string) {
+export async function getMemberTodayRedemptionStatus(
+  memberId: string,
+  brandId?: string
+) {
+  const resolvedBrandId =
+    brandId ??
+    (
+      await prisma.member.findUnique({
+        where: { id: memberId },
+        select: { brandId: true },
+      })
+    )?.brandId;
+
   const todayStart = getWibTodayStart();
   const [todayCount, rawDailyLimit] = await Promise.all([
     prisma.redemption.count({
@@ -35,10 +48,13 @@ export async function getMemberTodayRedemptionStatus(memberId: string) {
         status: { not: "CANCELLED" },
       },
     }),
-    getSettingNumber(SETTING_KEYS.REDEEM_DAILY_LIMIT).catch(() => 0),
+    resolvedBrandId
+      ? getSettingNumber(SETTING_KEYS.REDEEM_DAILY_LIMIT, resolvedBrandId).catch(
+          () => 0
+        )
+      : Promise.resolve(0),
   ]);
 
-  // Nilai <= 0 atau tidak valid berarti tanpa batas harian
   const dailyLimit =
     Number.isFinite(rawDailyLimit) && rawDailyLimit > 0 ? rawDailyLimit : 0;
 
@@ -85,29 +101,16 @@ export interface ExecuteRedeemParams {
   memberId: string;
   rewardId: string;
   actorId?: string;
+  actorBranchId?: string | null;
   shift?: Shift;
   bundleSelections?: BundleSelectionInput[];
 }
 
 /**
- * Logika Inti Penukaran Reward (Transactional & Atomic)
- * - Mengunci baris Member (FOR UPDATE) agar aman dari 2 kasir bersamaan
- * - Validasi batas penukaran harian (Setting: redeem_daily_limit)
- * - Cek saldo ulang di dalam transaksi & minimal penukaran (Setting: redeem_min_points)
- * - SINGLE: validasi item aktif dan decrement stok jika terbatas
- * - BUNDLE: validasi tepat 3 slot (DRINK, SNACK, FOOD), semua aktif & isBundleOption=true
- * - MERCH: validasi stok > 0 dan decrement atomik
- * - Langsung menandai Redemption USED + menerbitkan voucher & ledger REDEEM negatif
+ * Logika Inti Penukaran Reward (Transactional & Atomic, scoped per Brand & Outlet)
  */
 export async function executeRedeemReward(params: ExecuteRedeemParams) {
   const { memberId, rewardId, actorId, shift, bundleSelections } = params;
-
-  const [redeemMinPoints, redeemDailyLimit] = await Promise.all([
-    getSettingNumber(SETTING_KEYS.REDEEM_MIN_POINTS).catch(() => 100),
-    getSettingNumber(SETTING_KEYS.REDEEM_DAILY_LIMIT).catch(() => 0),
-  ]);
-
-  const hasDailyLimit = Number.isFinite(redeemDailyLimit) && redeemDailyLimit > 0;
   const todayStart = getWibTodayStart();
 
   const result = await prisma.$transaction(
@@ -115,16 +118,78 @@ export async function executeRedeemReward(params: ExecuteRedeemParams) {
       // Kunci baris member untuk mencegah race condition saldo negatif antar 2 tab kasir
       await tx.$executeRaw`SELECT id FROM "Member" WHERE id = ${memberId} FOR UPDATE`;
 
-      // 1. Cek Member
-      const member = await tx.member.findUnique({
-        where: { id: memberId },
-        select: { id: true, name: true, code: true, isActive: true },
-      });
+      // 1. Cek Member, Staf, Reward, dan Saldo secara paralel (1 roundtrip)
+      const [member, actor, reward, balanceAgg] = await Promise.all([
+        tx.member.findUnique({
+          where: { id: memberId },
+          select: {
+            id: true,
+            name: true,
+            code: true,
+            brandId: true,
+            branchId: true,
+            isActive: true,
+          },
+        }),
+        actorId
+          ? tx.user.findUnique({
+              where: { id: actorId },
+              select: { id: true, role: true, brandId: true, branchId: true },
+            })
+          : Promise.resolve(null),
+        tx.reward.findUnique({
+          where: { id: rewardId },
+        }),
+        tx.pointLedger.aggregate({
+          where: { memberId },
+          _sum: { points: true },
+        }),
+      ]);
 
       if (!member) throw new Error("Member tidak ditemukan");
       if (!member.isActive) throw new Error("Member sedang nonaktif");
 
-      // 2. Cek batas penukaran harian (lewati sepenuhnya jika redeem_daily_limit <= 0 atau tidak ada)
+      // Tentukan outlet penukaran & validasi kewenangan brand/outlet (tolak GM)
+      let txBranchId = params.actorBranchId || member.branchId;
+      if (actorId) {
+        if (!actor) throw new Error("Akun staf tidak valid");
+        if (actor.role === "GM" || (actor.role !== "SM" && actor.role !== "CASHIER")) {
+          throw new Error(
+            "Akses ditolak: role GM tidak diperbolehkan melakukan penukaran reward"
+          );
+        }
+        if (!actor.branchId || !actor.brandId) {
+          throw new Error("Akun staf belum terikat ke outlet");
+        }
+        if (params.actorBranchId && actor.branchId !== params.actorBranchId) {
+          throw new Error("Akses ditolak: Anda tidak dapat menukar reward di outlet lain");
+        }
+        if (actor.brandId !== member.brandId) {
+          throw new Error("Member bukan milik brand outlet Anda");
+        }
+        txBranchId = actor.branchId;
+      }
+
+      // 2. Validasi outlet + baca Setting brand secara paralel (1 roundtrip)
+      const [branch, redeemMinPoints, redeemDailyLimit] = await Promise.all([
+        tx.branch.findUnique({
+          where: { id: txBranchId },
+          select: { id: true, brandId: true },
+        }),
+        getSettingNumber(SETTING_KEYS.REDEEM_MIN_POINTS, member.brandId, tx).catch(
+          () => 100
+        ),
+        getSettingNumber(SETTING_KEYS.REDEEM_DAILY_LIMIT, member.brandId, tx).catch(
+          () => 0
+        ),
+      ]);
+      if (!branch || branch.brandId !== member.brandId) {
+        throw new Error("Outlet penukaran tidak sesuai dengan brand member");
+      }
+
+      const hasDailyLimit =
+        Number.isFinite(redeemDailyLimit) && redeemDailyLimit > 0;
+
       if (hasDailyLimit) {
         const todayCount = await tx.redemption.count({
           where: {
@@ -140,11 +205,7 @@ export async function executeRedeemReward(params: ExecuteRedeemParams) {
         }
       }
 
-      // 3. Cek Saldo Ulang di dalam transaksi
-      const balanceAgg = await tx.pointLedger.aggregate({
-        where: { memberId },
-        _sum: { points: true },
-      });
+      // 3. Cek Saldo
       const currentBalance = balanceAgg._sum.points ?? 0;
 
       if (currentBalance < redeemMinPoints) {
@@ -153,12 +214,11 @@ export async function executeRedeemReward(params: ExecuteRedeemParams) {
         );
       }
 
-      // 4. Cek Reward utama
-      const reward = await tx.reward.findUnique({
-        where: { id: rewardId },
-      });
-
+      // 4. Validasi Reward utama (harus milik brand yang sama)
       if (!reward) throw new Error("Reward tidak ditemukan");
+      if (reward.brandId !== member.brandId) {
+        throw new Error("Reward ini bukan milik brand member");
+      }
       if (!reward.isActive) throw new Error("Reward ini sedang tidak aktif");
       if (reward.kind === "SINGLE" && !reward.isRedeemableAlone) {
         throw new Error(
@@ -166,7 +226,7 @@ export async function executeRedeemReward(params: ExecuteRedeemParams) {
         );
       }
 
-      // Validasi kecukupan poin (ambil dari Reward.pointsCost, tidak di-hardcode)
+      // Validasi kecukupan poin (ambil dari Reward.pointsCost)
       if (currentBalance < reward.pointsCost) {
         const shortage = reward.pointsCost - currentBalance;
         throw new Error(
@@ -212,10 +272,14 @@ export async function executeRedeemReward(params: ExecuteRedeemParams) {
         });
         const rewardMap = new Map(selectedRewards.map((r) => [r.id, r]));
 
+        const stockItemsToDecrement: Array<{ id: string; name: string }> = [];
         for (const sel of selections) {
           const item = rewardMap.get(sel.rewardId);
           if (!item) {
             throw new Error("Item pilihan paket tidak ditemukan.");
+          }
+          if (item.brandId !== member.brandId) {
+            throw new Error(`Item pilihan "${item.name}" bukan milik brand ini.`);
           }
           if (!item.isActive) {
             throw new Error(`Item pilihan "${item.name}" sedang nonaktif.`);
@@ -232,13 +296,7 @@ export async function executeRedeemReward(params: ExecuteRedeemParams) {
           }
 
           if (item.stock !== null) {
-            const dec = await tx.reward.updateMany({
-              where: { id: item.id, stock: { gt: 0 } },
-              data: { stock: { decrement: 1 } },
-            });
-            if (dec.count === 0) {
-              throw new Error(`Stok item paket "${item.name}" telah habis.`);
-            }
+            stockItemsToDecrement.push({ id: item.id, name: item.name });
           }
 
           chosenItemsToCreate.push({
@@ -247,15 +305,46 @@ export async function executeRedeemReward(params: ExecuteRedeemParams) {
             name: item.name,
           });
         }
-      } else {
-        // SINGLE atau MERCH: validasi stok jika terbatas (MERCH wajib punya stok > 0)
-        if (reward.kind === "MERCH" && reward.stock === null) {
-          throw new Error(
-            `Merchandise "${reward.name}" harus memiliki batas stok.`
-          );
-        }
 
-        if (reward.stock !== null) {
+        if (stockItemsToDecrement.length > 0) {
+          const results = await Promise.all(
+            stockItemsToDecrement.map((it) =>
+              tx.reward.updateMany({
+                where: { id: it.id, stock: { gt: 0 } },
+                data: { stock: { decrement: 1 } },
+              })
+            )
+          );
+          results.forEach((dec, idx) => {
+            if (dec.count === 0) {
+              throw new Error(
+                `Stok item paket "${stockItemsToDecrement[idx].name}" telah habis.`
+              );
+            }
+          });
+        }
+      } else if (reward.kind === "MERCH") {
+        // Merchandise cek stok per outlet dulu jika ada, fallback ke Reward.stock
+        const outletStock = await tx.branchRewardStock.findUnique({
+          where: { branchId_rewardId: { branchId: txBranchId, rewardId } },
+        });
+
+        if (outletStock) {
+          const dec = await tx.branchRewardStock.updateMany({
+            where: { id: outletStock.id, stock: { gt: 0 } },
+            data: { stock: { decrement: 1 } },
+          });
+          if (dec.count === 0) {
+            throw new Error(
+              `Stok outlet untuk merchandise "${reward.name}" telah habis`
+            );
+          }
+        } else {
+          if (reward.stock === null) {
+            throw new Error(
+              `Merchandise "${reward.name}" harus memiliki batas stok.`
+            );
+          }
           const dec = await tx.reward.updateMany({
             where: { id: rewardId, stock: { gt: 0 } },
             data: { stock: { decrement: 1 } },
@@ -263,6 +352,14 @@ export async function executeRedeemReward(params: ExecuteRedeemParams) {
           if (dec.count === 0) {
             throw new Error(`Stok untuk reward "${reward.name}" telah habis`);
           }
+        }
+      } else if (reward.stock !== null) {
+        const dec = await tx.reward.updateMany({
+          where: { id: rewardId, stock: { gt: 0 } },
+          data: { stock: { decrement: 1 } },
+        });
+        if (dec.count === 0) {
+          throw new Error(`Stok untuk reward "${reward.name}" telah habis`);
         }
       }
 
@@ -282,14 +379,18 @@ export async function executeRedeemReward(params: ExecuteRedeemParams) {
       }
 
       if (!voucherCode) {
-        throw new Error("Gagal mengalokasikan kode voucher unik. Silakan coba lagi.");
+        throw new Error(
+          "Gagal mengalokasikan kode voucher unik. Silakan coba lagi."
+        );
       }
 
       const now = new Date();
 
-      // 7. Buat Redemption (langsung USED karena diserahkan saat transaksi penukaran)
+      // 7. Buat Redemption
       const redemption = await tx.redemption.create({
         data: {
+          brandId: member.brandId,
+          branchId: txBranchId,
           memberId,
           rewardId,
           pointsSpent: reward.pointsCost,
@@ -331,6 +432,8 @@ export async function executeRedeemReward(params: ExecuteRedeemParams) {
       // 8. Buat PointLedger tipe REDEEM bernilai negatif
       await tx.pointLedger.create({
         data: {
+          brandId: member.brandId,
+          branchId: txBranchId,
           memberId,
           points: -reward.pointsCost,
           type: "REDEEM",
@@ -360,7 +463,8 @@ export async function executeRedeemReward(params: ExecuteRedeemParams) {
       };
     },
     {
-      timeout: 15000,
+      maxWait: 15000,
+      timeout: 45000,
     }
   );
 
@@ -377,14 +481,11 @@ export interface ExecuteCancelRedemptionParams {
   redemptionId: string;
   actorId: string;
   reason: string;
+  actorBranchId?: string | null;
 }
 
 /**
- * Pembatalan Penukaran oleh ADMIN (Alasan Wajib)
- * - Tidak pernah mengedit/menghapus entri ledger lama
- * - Membuat entri PointLedger baru tipe ADJUST bernilai positif (+pointsSpent)
- * - Mengembalikan stok reward / item paket jika memiliki batas stok
- * - Menandai Redemption berstatus CANCELLED
+ * Pembatalan Penukaran oleh GM/SM (Alasan Wajib) + Catat AuditLog
  */
 export async function executeCancelRedemption(
   params: ExecuteCancelRedemptionParams
@@ -397,16 +498,41 @@ export async function executeCancelRedemption(
   return await prisma.$transaction(async (tx) => {
     await tx.$executeRaw`SELECT id FROM "Redemption" WHERE id = ${params.redemptionId} FOR UPDATE`;
 
-    const redemption = await tx.redemption.findUnique({
-      where: { id: params.redemptionId },
-      include: {
-        reward: true,
-        items: { include: { reward: true } },
-      },
-    });
+    const [actor, redemption] = await Promise.all([
+      tx.user.findUnique({
+        where: { id: params.actorId },
+        select: { id: true, role: true, brandId: true, branchId: true },
+      }),
+      tx.redemption.findUnique({
+        where: { id: params.redemptionId },
+        include: {
+          reward: true,
+          items: { include: { reward: true } },
+        },
+      }),
+    ]);
+
+    if (!actor || actor.role !== "SM") {
+      throw new Error(
+        "Akses ditolak: pembatalan penukaran hanya diperbolehkan untuk Store Manager (SM) outlet"
+      );
+    }
+
+    if (!actor.branchId) {
+      throw new Error("Akses ditolak: akun SM tidak terikat ke outlet");
+    }
 
     if (!redemption) {
       throw new Error("Data penukaran tidak ditemukan");
+    }
+
+    if (
+      redemption.branchId !== actor.branchId ||
+      (params.actorBranchId && redemption.branchId !== params.actorBranchId)
+    ) {
+      throw new Error(
+        "Akses ditolak: Anda hanya dapat membatalkan penukaran outlet sendiri"
+      );
     }
 
     if (redemption.status === "CANCELLED") {
@@ -415,54 +541,91 @@ export async function executeCancelRedemption(
 
     const now = new Date();
 
-    // 1. Tandai Redemption dibatalkan
-    const updated = await tx.redemption.update({
-      where: { id: redemption.id },
-      data: {
-        status: "CANCELLED",
-        cancelledAt: now,
-        cancelledById: params.actorId,
-        cancelReason: reason,
-      },
-    });
+    // Cek apakah MERCH memakai BranchRewardStock outlet
+    const outletStock =
+      redemption.reward.kind === "MERCH"
+        ? await tx.branchRewardStock.findUnique({
+            where: {
+              branchId_rewardId: {
+                branchId: redemption.branchId,
+                rewardId: redemption.rewardId,
+              },
+            },
+          })
+        : null;
 
-    // 2. Kembalikan stok jika reward utama atau item paket memiliki stok terbatas
-    if (redemption.reward.stock !== null) {
-      await tx.reward.update({
-        where: { id: redemption.rewardId },
-        data: { stock: { increment: 1 } },
-      });
-    }
-
-    for (const item of redemption.items) {
-      if (item.reward.stock !== null) {
-        await tx.reward.update({
-          where: { id: item.rewardId },
-          data: { stock: { increment: 1 } },
-        });
-      }
-    }
-
-    // 3. Buat entri PointLedger pembalik (ADJUST positif)
-    await tx.pointLedger.create({
-      data: {
-        memberId: redemption.memberId,
-        points: redemption.pointsSpent,
-        type: "ADJUST",
-        createdById: params.actorId,
-        note: `Pembatalan penukaran ${redemption.voucherCode} (${redemption.reward.name}): ${reason}`,
-        createdAt: now,
-      },
-    });
+    // Jalankan update redemption, pengembalian stok, PointLedger pembalik, dan AuditLog paralel
+    const [updated] = await Promise.all([
+      tx.redemption.update({
+        where: { id: redemption.id },
+        data: {
+          status: "CANCELLED",
+          cancelledAt: now,
+          cancelledById: params.actorId,
+          cancelReason: reason,
+        },
+      }),
+      outletStock
+        ? tx.branchRewardStock.update({
+            where: { id: outletStock.id },
+            data: { stock: { increment: 1 } },
+          })
+        : redemption.reward.stock !== null
+        ? tx.reward.update({
+            where: { id: redemption.rewardId },
+            data: { stock: { increment: 1 } },
+          })
+        : Promise.resolve(),
+      ...redemption.items
+        .filter((item) => item.reward.stock !== null)
+        .map((item) =>
+          tx.reward.update({
+            where: { id: item.rewardId },
+            data: { stock: { increment: 1 } },
+          })
+        ),
+      tx.pointLedger.create({
+        data: {
+          brandId: redemption.brandId,
+          branchId: redemption.branchId,
+          memberId: redemption.memberId,
+          points: redemption.pointsSpent,
+          type: "ADJUST",
+          createdById: params.actorId,
+          note: `Pembatalan penukaran ${redemption.voucherCode} (${redemption.reward.name}): ${reason}`,
+          createdAt: now,
+        },
+      }),
+      recordAuditLog(
+        {
+          brandId: redemption.brandId,
+          branchId: redemption.branchId,
+          actorId: params.actorId,
+          action: "REDEMPTION_CANCEL",
+          targetType: "Redemption",
+          targetId: redemption.id,
+          reason,
+          metadata: {
+            voucherCode: redemption.voucherCode,
+            rewardName: redemption.reward.name,
+            pointsRestored: redemption.pointsSpent,
+          },
+        },
+        tx
+      ),
+    ]);
 
     return { success: true, redemption: updated };
-  });
+  }, { maxWait: 10000, timeout: 20000 });
 }
 
 /**
- * Cari detail voucher berdasarkan kode
+ * Cari detail voucher berdasarkan kode (dengan opsi filter brand)
  */
-export async function getVoucherDetailByCode(voucherCode: string) {
+export async function getVoucherDetailByCode(
+  voucherCode: string,
+  options?: { brandId?: string | null }
+) {
   const cleanCode = voucherCode.trim().toUpperCase();
   if (!cleanCode) {
     return { success: false, error: "Harap masukkan kode voucher" };
@@ -521,6 +684,13 @@ export async function getVoucherDetailByCode(voucherCode: string) {
     };
   }
 
+  if (options?.brandId && voucher.brandId !== options.brandId) {
+    return {
+      success: false,
+      error: "Voucher bukan milik brand outlet Anda",
+    };
+  }
+
   const qrDataUrl = await generateVoucherQrDataUrl(voucher.voucherCode);
 
   return {
@@ -535,26 +705,55 @@ export async function getVoucherDetailByCode(voucherCode: string) {
 export interface ExecuteValidateVoucherParams {
   voucherCode: string;
   actorId?: string;
+  actorBrandId?: string | null;
 }
 
 /**
  * Validasi dan tandai voucher USED
- * Tolak jika sudah USED atau CANCELLED
  */
-export async function executeValidateVoucher(params: ExecuteValidateVoucherParams) {
+export async function executeValidateVoucher(
+  params: ExecuteValidateVoucherParams
+) {
   const cleanCode = params.voucherCode.trim().toUpperCase();
 
   return await prisma.$transaction(async (tx) => {
-    const voucher = await tx.redemption.findUnique({
-      where: { voucherCode: cleanCode },
-      include: {
-        usedBy: { select: { name: true } },
-        reward: { select: { name: true } },
-      },
-    });
+    const [actor, voucher] = await Promise.all([
+      params.actorId
+        ? tx.user.findUnique({
+            where: { id: params.actorId },
+            select: { id: true, role: true, brandId: true, branchId: true },
+          })
+        : Promise.resolve(null),
+      tx.redemption.findUnique({
+        where: { voucherCode: cleanCode },
+        include: {
+          usedBy: { select: { name: true } },
+          reward: { select: { name: true } },
+        },
+      }),
+    ]);
+
+    if (params.actorId) {
+      if (!actor) throw new Error("Akun staf tidak valid");
+      if (actor.role === "GM" || (actor.role !== "SM" && actor.role !== "CASHIER")) {
+        throw new Error(
+          "Akses ditolak: role GM tidak diperbolehkan memvalidasi voucher"
+        );
+      }
+      if (!actor.brandId || !actor.branchId) {
+        throw new Error("Akun staf belum terikat ke outlet");
+      }
+      if (voucher && voucher.brandId !== actor.brandId) {
+        throw new Error("Akses ditolak: Voucher bukan milik brand outlet Anda");
+      }
+    }
 
     if (!voucher) {
       throw new Error(`Voucher dengan kode "${cleanCode}" tidak ditemukan`);
+    }
+
+    if (params.actorBrandId && voucher.brandId !== params.actorBrandId) {
+      throw new Error("Akses ditolak: Voucher bukan milik brand outlet Anda");
     }
 
     if (voucher.status === "CANCELLED") {
@@ -590,5 +789,5 @@ export async function executeValidateVoucher(params: ExecuteValidateVoucherParam
       success: true,
       voucher: updated,
     };
-  });
+  }, { timeout: 15000 });
 }

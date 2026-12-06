@@ -15,10 +15,15 @@ import {
 
 interface LaporanProps {
   data: {
+    role: "GM" | "SM" | "CASHIER";
+    brands: Array<{ id: string; name: string; isActive: boolean }>;
+    outlets: Array<{ id: string; name: string; brandId: string; isActive: boolean }>;
     filters: {
       from: string;
       to: string;
       shift: string;
+      brandId: string;
+      branchId: string;
     };
     shiftSummary: Record<
       "PAGI" | "SIANG" | "MALAM",
@@ -79,16 +84,32 @@ export function LaporanClient({ data }: LaporanProps) {
   const [from, setFrom] = useState(data.filters.from);
   const [to, setTo] = useState(data.filters.to);
   const [shift, setShift] = useState(data.filters.shift);
+  const [brandId, setBrandId] = useState(data.filters.brandId || "ALL");
+  const [branchId, setBranchId] = useState(data.filters.branchId || "ALL");
   const [tab, setTab] = useState<"transactions" | "ledger" | "redemptions">("transactions");
+
+  const isGM = data.role === "GM";
+  const visibleOutlets =
+    brandId !== "ALL"
+      ? data.outlets.filter((o) => o.brandId === brandId)
+      : data.outlets;
 
   function applyFilter(e: React.FormEvent) {
     e.preventDefault();
     const params = new URLSearchParams({ from, to, shift });
+    if (isGM) {
+      if (brandId !== "ALL") params.set("brandId", brandId);
+      if (branchId !== "ALL") params.set("branchId", branchId);
+    }
     router.push(`/admin/laporan?${params.toString()}`);
   }
 
   function exportCsv(type: "transactions" | "ledger") {
     const params = new URLSearchParams({ type, from, to, shift });
+    if (isGM) {
+      if (brandId !== "ALL") params.set("brandId", brandId);
+      if (branchId !== "ALL") params.set("branchId", branchId);
+    }
     const link = document.createElement("a");
     link.href = `/api/admin/export?${params.toString()}`;
     link.download = "";
@@ -167,6 +188,42 @@ export function LaporanClient({ data }: LaporanProps) {
               <option value="MALAM">Malam (22–06)</option>
             </select>
           </FormField>
+
+          {isGM && (
+            <>
+              <FormField label="Brand" className="min-w-[170px]">
+                <select
+                  value={brandId}
+                  onChange={(e) => {
+                    setBrandId(e.target.value);
+                    setBranchId("ALL");
+                  }}
+                  className="border border-[var(--line)] bg-[var(--in)] text-[var(--ink)] rounded-[12px] px-3.5 py-2.5 text-[14px]"
+                >
+                  <option value="ALL">Semua brand</option>
+                  {data.brands.map((b) => (
+                    <option key={b.id} value={b.id}>
+                      {b.name}
+                    </option>
+                  ))}
+                </select>
+              </FormField>
+              <FormField label="Outlet" className="min-w-[170px]">
+                <select
+                  value={branchId}
+                  onChange={(e) => setBranchId(e.target.value)}
+                  className="border border-[var(--line)] bg-[var(--in)] text-[var(--ink)] rounded-[12px] px-3.5 py-2.5 text-[14px]"
+                >
+                  <option value="ALL">Semua outlet</option>
+                  {visibleOutlets.map((o) => (
+                    <option key={o.id} value={o.id}>
+                      {o.name}
+                    </option>
+                  ))}
+                </select>
+              </FormField>
+            </>
+          )}
 
           <button
             type="submit"

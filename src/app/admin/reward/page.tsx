@@ -1,6 +1,8 @@
 "use client";
 
 import { useState, useEffect, useCallback } from "react";
+import { useSession } from "next-auth/react";
+import { useRouter } from "next/navigation";
 import {
   Gift,
   Plus,
@@ -9,10 +11,12 @@ import {
   Trash2,
   RefreshCw,
   Loader2,
+  ShieldAlert,
 } from "lucide-react";
 import { RewardCategory, RewardKind } from "@prisma/client";
 import {
   getRewardsList,
+  getBrandsForCatalog,
   toggleRewardActive,
   deleteReward,
 } from "@/app/actions/reward";
@@ -25,8 +29,17 @@ import {
   FilterChips,
 } from "@/components/ui/kopi-ui";
 
+interface BrandCatalogOption {
+  id: string;
+  slug: string;
+  name: string;
+  isActive: boolean;
+}
+
 interface RewardItem {
   id: string;
+  brandId: string;
+  brand?: { id: string; name: string; slug: string };
   name: string;
   description: string | null;
   pointsCost: number;
@@ -43,6 +56,12 @@ interface RewardItem {
 type CategoryFilter = "ALL" | "BUNDLE" | "DRINK" | "FOOD" | "SNACK" | "MERCH" | "BUNDLE_OPT";
 
 export default function AdminRewardPage() {
+  const { data: session, status } = useSession();
+  const router = useRouter();
+  const isGM = session?.user?.role === "GM";
+
+  const [brands, setBrands] = useState<BrandCatalogOption[]>([]);
+  const [selectedBrandId, setSelectedBrandId] = useState<string>("");
   const [rewards, setRewards] = useState<RewardItem[]>([]);
   const [filter, setFilter] = useState<CategoryFilter>("ALL");
   const [loading, setLoading] = useState(true);
@@ -50,9 +69,41 @@ export default function AdminRewardPage() {
   const [editingReward, setEditingReward] = useState<RewardItem | null>(null);
   const [actionId, setActionId] = useState<string | null>(null);
 
+  useEffect(() => {
+    if (status === "authenticated" && !isGM) {
+      router.replace("/admin");
+    }
+  }, [status, isGM, router]);
+
+  useEffect(() => {
+    if (!isGM) return;
+    let mounted = true;
+    getBrandsForCatalog()
+      .then((list) => {
+        if (!mounted) return;
+        setBrands(list);
+        const preferred = list.find((b) => b.isActive) ?? list[0];
+        if (preferred) {
+          setSelectedBrandId((prev) => prev || preferred.id);
+        } else {
+          setLoading(false);
+        }
+      })
+      .catch((err: unknown) => {
+        if (mounted) {
+          toast.error(err instanceof Error ? err.message : "Gagal memuat daftar brand");
+          setLoading(false);
+        }
+      });
+    return () => {
+      mounted = false;
+    };
+  }, [isGM]);
+
   const loadData = useCallback(() => {
+    if (!isGM || !selectedBrandId) return () => {};
     let isMounted = true;
-    getRewardsList(false)
+    getRewardsList(false, selectedBrandId)
       .then((data) => {
         if (isMounted) {
           setRewards(data as RewardItem[]);
@@ -70,7 +121,7 @@ export default function AdminRewardPage() {
     return () => {
       isMounted = false;
     };
-  }, []);
+  }, [isGM, selectedBrandId]);
 
   useEffect(() => {
     return loadData();
@@ -115,13 +166,43 @@ export default function AdminRewardPage() {
     return true;
   });
 
+  if (status === "authenticated" && !isGM) {
+    return (
+      <div
+        className="bg-[var(--card)] border border-[var(--line)] rounded-[20px] p-10 text-center text-[var(--mut)]"
+        style={{ boxShadow: "var(--sh)" }}
+      >
+        <ShieldAlert size={28} className="mx-auto mb-2 text-[var(--warn)]" />
+        Halaman Katalog Reward hanya dapat diakses oleh General Manager (GM).
+      </div>
+    );
+  }
+
   return (
     <div>
       <PageHeader
         title="Katalog reward &amp; voucher"
-        subtitle="Kelola item tunggal, Paket 1000 Poin (isBundleOption), dan stok merchandise."
+        subtitle="Kelola katalog reward per brand, Paket 1000 Poin, dan baseline merchandise."
         actions={
           <>
+            <select
+              value={selectedBrandId}
+              onChange={(e) => {
+                setLoading(true);
+                setSelectedBrandId(e.target.value);
+              }}
+              disabled={brands.length === 0}
+              aria-label="Pilih Brand"
+              className="border border-[var(--line)] bg-[var(--card)] text-[var(--ink)] rounded-[12px] px-3.5 py-2.5 text-[14px] font-semibold cursor-pointer"
+              style={{ boxShadow: "var(--sh)" }}
+            >
+              {brands.map((b) => (
+                <option key={b.id} value={b.id}>
+                  {b.name}
+                  {b.isActive ? "" : " (Nonaktif)"}
+                </option>
+              ))}
+            </select>
             <button
               type="button"
               onClick={() => loadData()}
@@ -138,7 +219,8 @@ export default function AdminRewardPage() {
                 setEditingReward(null);
                 setFormModalOpen(true);
               }}
-              className="inline-flex items-center gap-2 bg-[var(--btn)] text-white rounded-[12px] px-4 py-2.5 text-[14px] font-semibold cursor-pointer hover:opacity-95"
+              disabled={!selectedBrandId}
+              className="inline-flex items-center gap-2 bg-[var(--btn)] text-white rounded-[12px] px-4 py-2.5 text-[14px] font-semibold cursor-pointer hover:opacity-95 disabled:opacity-50"
             >
               <Plus size={17} />
               Tambah reward baru
@@ -295,6 +377,7 @@ export default function AdminRewardPage() {
 
       {formModalOpen && (
         <RewardFormModal
+          brandId={selectedBrandId}
           initialData={editingReward}
           onClose={() => {
             setFormModalOpen(false);

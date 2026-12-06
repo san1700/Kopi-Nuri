@@ -2,30 +2,21 @@
 -- Kopi Nuri: Skrip SQL Lengkap Data Reward & Pengaturan Penukaran (Staging)
 -- =============================================================================
 -- Catatan:
--- 1. Idempoten: aman dijalankan berkali-kali, tidak membuat duplikat (dicocokkan via "name").
--- 2. Aman: tidak pernah melakukan DELETE pada tabel "Reward" maupun "Redemption".
--- 3. Kolom "id" pada "Reward" diisi dengan gen_random_uuid()::text karena tidak
---    memiliki DEFAULT di level PostgreSQL.
--- 4. Representasi item khusus pilihan paket di skema:
---    - 7 item khusus pilihan "Paket 1000 Poin" (Mendoan, French Fries, Pisang Goreng Ori,
---      Dimsum, Chicken Katsu Black Pepper, Chicken Katsu Matah, Nasi Goreng Nuri)
---      memiliki kind = 'SINGLE', isBundleOption = true, isRedeemableAlone = false, isActive = true.
---    - Server (executeRedeemReward) menolak penukaran SINGLE untuk item dengan
---      isRedeemableAlone = false, dan UI kasir/member menyembunyikannya dari daftar
---      tukar satuan sementara tetap menampilkannya sebagai opsi slot paket.
---    - Item yang boleh ditukar satuan sekaligus menjadi opsi paket (Mineral Water,
---      Coffee Hazelnut, Coffee Caramel, Matcha, Tahu Cabe Garam) memiliki
---      isBundleOption = true dan isRedeemableAlone = true.
+-- 1. Idempoten & aman per Brand: semua upsert Setting dan Reward hanya menyentuh
+--    brand 'kopi-nuri-indonesia', tanpa menghapus "Reward" maupun "Redemption".
+-- 2. Kolom "id" diisi dengan gen_random_uuid()::text karena tidak punya DEFAULT.
 -- =============================================================================
 
 BEGIN;
 
--- 1. Setting batas penukaran harian per member (0 = tanpa batas)
-INSERT INTO "Setting" ("key", "value")
-VALUES ('redeem_daily_limit', '0')
-ON CONFLICT ("key") DO UPDATE SET "value" = '0';
+-- 1. Setting batas penukaran harian per member untuk Kopi Nuri Indonesia (0 = tanpa batas)
+INSERT INTO "Setting" ("id", "brandId", "key", "value")
+SELECT gen_random_uuid()::text, b."id", 'redeem_daily_limit', '0'
+FROM "Brand" b
+WHERE b."slug" = 'kopi-nuri-indonesia'
+ON CONFLICT ("brandId", "key") DO UPDATE SET "value" = '0';
 
--- 2. Daftar 17 reward aktif + 1 Merchandise placeholder resmi (sumber kebenaran sama dengan prisma/seed.ts)
+-- 2. Daftar 17 reward aktif resmi untuk Kopi Nuri Indonesia
 CREATE TEMP TABLE _official_rewards (
   "name" TEXT NOT NULL,
   "description" TEXT,
@@ -41,20 +32,15 @@ CREATE TEMP TABLE _official_rewards (
 INSERT INTO _official_rewards (
   "name", "description", "pointsCost", "stock", "category", "kind", "isBundleOption", "isRedeemableAlone", "isActive"
 ) VALUES
-  -- 100 poin SINGLE DRINK (3 aktif)
   ('Coffee Milk',                'Minuman reguler — Coffee Milk',                                 100,  NULL, 'DRINK'::"RewardCategory", 'SINGLE'::"RewardKind", false, true,  true),
   ('Mineral Water',              'Minuman reguler — Mineral Water',                               100,  NULL, 'DRINK'::"RewardCategory", 'SINGLE'::"RewardKind", true,  true,  true),
   ('Tea Original',               'Minuman reguler — Tea Original',                                100,  NULL, 'DRINK'::"RewardCategory", 'SINGLE'::"RewardKind", false, true,  true),
-
-  -- 500 poin SINGLE (6 aktif; sebagian sekaligus opsi paket)
   ('Coffee Hazelnut',            'Minuman reguler — Coffee Hazelnut',                             500,  NULL, 'DRINK'::"RewardCategory", 'SINGLE'::"RewardKind", true,  true,  true),
   ('Coffee Caramel',             'Minuman reguler — Coffee Caramel',                              500,  NULL, 'DRINK'::"RewardCategory", 'SINGLE'::"RewardKind", true,  true,  true),
   ('Matcha',                     'Minuman reguler — Matcha',                                      500,  NULL, 'DRINK'::"RewardCategory", 'SINGLE'::"RewardKind", true,  true,  true),
   ('Mie Goreng',                 'Makanan — Mie Goreng',                                          500,  NULL, 'FOOD'::"RewardCategory",  'SINGLE'::"RewardKind", false, true,  true),
   ('Mie Rebus',                  'Makanan — Mie Rebus',                                           500,  NULL, 'FOOD'::"RewardCategory",  'SINGLE'::"RewardKind", false, true,  true),
   ('Tahu Cabe Garam',            'Snack — Tahu Cabe Garam',                                       500,  NULL, 'SNACK'::"RewardCategory", 'SINGLE'::"RewardKind", true,  true,  true),
-
-  -- 7 item khusus pilihan paket (isBundleOption = true, isRedeemableAlone = false)
   ('Mendoan',                    'Snack — Mendoan (pilihan Paket 1000 Poin)',                     1000, NULL, 'SNACK'::"RewardCategory", 'SINGLE'::"RewardKind", true,  false, true),
   ('French Fries',               'Snack — French Fries (pilihan Paket 1000 Poin)',                1000, NULL, 'SNACK'::"RewardCategory", 'SINGLE'::"RewardKind", true,  false, true),
   ('Pisang Goreng Ori',          'Snack — Pisang Goreng Ori (pilihan Paket 1000 Poin)',           1000, NULL, 'SNACK'::"RewardCategory", 'SINGLE'::"RewardKind", true,  false, true),
@@ -62,11 +48,9 @@ INSERT INTO _official_rewards (
   ('Chicken Katsu Black Pepper', 'Makanan — Chicken Katsu Black Pepper (pilihan Paket 1000 Poin)',1000, NULL, 'FOOD'::"RewardCategory",  'SINGLE'::"RewardKind", true,  false, true),
   ('Chicken Katsu Matah',        'Makanan — Chicken Katsu Matah (pilihan Paket 1000 Poin)',       1000, NULL, 'FOOD'::"RewardCategory",  'SINGLE'::"RewardKind", true,  false, true),
   ('Nasi Goreng Nuri',           'Makanan — Nasi Goreng Nuri (pilihan Paket 1000 Poin)',          1000, NULL, 'FOOD'::"RewardCategory",  'SINGLE'::"RewardKind", true,  false, true),
-
-  -- BUNDLE (1 aktif)
   ('Paket 1000 Poin',            'Pilih tepat 1 Minuman + 1 Snack + 1 Makanan',                   1000, NULL, NULL,                      'BUNDLE'::"RewardKind", false, true,  true);
 
--- Upsert 17 reward aktif berdasarkan "name"
+-- Upsert 17 reward aktif pada brand kopi-nuri-indonesia
 UPDATE "Reward" r
 SET
   "description"       = o."description",
@@ -78,20 +62,23 @@ SET
   "isRedeemableAlone" = o."isRedeemableAlone",
   "isActive"          = o."isActive"
 FROM _official_rewards o
-WHERE r."name" = o."name";
+JOIN "Brand" b ON b."slug" = 'kopi-nuri-indonesia'
+WHERE r."brandId" = b."id"
+  AND r."name" = o."name";
 
 INSERT INTO "Reward" (
-  "id", "name", "description", "pointsCost", "stock", "category", "kind", "isBundleOption", "isRedeemableAlone", "isActive", "createdAt"
+  "id", "brandId", "name", "description", "pointsCost", "stock", "category", "kind", "isBundleOption", "isRedeemableAlone", "isActive", "createdAt"
 )
 SELECT
-  gen_random_uuid()::text, o."name", o."description", o."pointsCost", o."stock", o."category", o."kind", o."isBundleOption", o."isRedeemableAlone", o."isActive", CURRENT_TIMESTAMP
+  gen_random_uuid()::text, b."id", o."name", o."description", o."pointsCost", o."stock", o."category", o."kind", o."isBundleOption", o."isRedeemableAlone", o."isActive", CURRENT_TIMESTAMP
 FROM _official_rewards o
+JOIN "Brand" b ON b."slug" = 'kopi-nuri-indonesia'
 WHERE NOT EXISTS (
-  SELECT 1 FROM "Reward" r WHERE r."name" = o."name"
+  SELECT 1 FROM "Reward" r WHERE r."brandId" = b."id" AND r."name" = o."name"
 );
 
 -- 3. Upsert Merchandise Kopi Nuri (MERCH, 1000 poin, stok 0, nonaktif)
-UPDATE "Reward"
+UPDATE "Reward" r
 SET
   "description"       = 'Merchandise eksklusif Kopi Nuri',
   "pointsCost"        = 1000,
@@ -101,34 +88,44 @@ SET
   "isBundleOption"    = false,
   "isRedeemableAlone" = true,
   "isActive"          = false
-WHERE "name" = 'Merchandise Kopi Nuri';
+FROM "Brand" b
+WHERE b."slug" = 'kopi-nuri-indonesia'
+  AND r."brandId" = b."id"
+  AND r."name" = 'Merchandise Kopi Nuri';
 
 INSERT INTO "Reward" (
-  "id", "name", "description", "pointsCost", "stock", "category", "kind", "isBundleOption", "isRedeemableAlone", "isActive", "createdAt"
+  "id", "brandId", "name", "description", "pointsCost", "stock", "category", "kind", "isBundleOption", "isRedeemableAlone", "isActive", "createdAt"
 )
 SELECT
-  gen_random_uuid()::text, 'Merchandise Kopi Nuri', 'Merchandise eksklusif Kopi Nuri', 1000, 0, 'MERCH'::"RewardCategory", 'MERCH'::"RewardKind", false, true, false, CURRENT_TIMESTAMP
-WHERE NOT EXISTS (
-  SELECT 1 FROM "Reward" r WHERE r."name" = 'Merchandise Kopi Nuri'
-);
+  gen_random_uuid()::text, b."id", 'Merchandise Kopi Nuri', 'Merchandise eksklusif Kopi Nuri', 1000, 0, 'MERCH'::"RewardCategory", 'MERCH'::"RewardKind", false, true, false, CURRENT_TIMESTAMP
+FROM "Brand" b
+WHERE b."slug" = 'kopi-nuri-indonesia'
+  AND NOT EXISTS (
+    SELECT 1 FROM "Reward" r WHERE r."brandId" = b."id" AND r."name" = 'Merchandise Kopi Nuri'
+  );
 
--- 4. Nonaktifkan semua reward lain yang tidak ada di daftar resmi (tanpa DELETE)
-UPDATE "Reward"
+-- 4. Nonaktifkan reward lain milik Kopi Nuri Indonesia yang tidak ada di daftar resmi
+UPDATE "Reward" r
 SET "isActive" = false
-WHERE "name" NOT IN (SELECT "name" FROM _official_rewards)
-  AND "name" <> 'Merchandise Kopi Nuri';
+FROM "Brand" b
+WHERE b."slug" = 'kopi-nuri-indonesia'
+  AND r."brandId" = b."id"
+  AND r."name" NOT IN (SELECT "name" FROM _official_rewards)
+  AND r."name" <> 'Merchandise Kopi Nuri';
 
 COMMIT;
 
 -- 5. Query verifikasi hasil akhir
 SELECT
-  "name",
-  "kind",
-  "category",
-  "pointsCost",
-  "isBundleOption",
-  "isRedeemableAlone",
-  "stock",
-  "isActive"
-FROM "Reward"
-ORDER BY "isActive" DESC, "kind" ASC, "pointsCost" ASC, "name" ASC;
+  b."name" AS "brandName",
+  r."name",
+  r."kind",
+  r."category",
+  r."pointsCost",
+  r."isBundleOption",
+  r."isRedeemableAlone",
+  r."stock",
+  r."isActive"
+FROM "Reward" r
+JOIN "Brand" b ON b."id" = r."brandId"
+ORDER BY b."name" ASC, r."isActive" DESC, r."kind" ASC, r."pointsCost" ASC, r."name" ASC;

@@ -17,6 +17,14 @@ interface MemberCardModalProps {
     level: MemberLevel;
     balance: number;
     createdAt: Date | string;
+    brand?: {
+      name: string;
+      logoUrl?: string | null;
+      primaryColor?: string | null;
+    } | null;
+    branch?: {
+      name: string;
+    } | null;
   } | null;
   onClose: () => void;
 }
@@ -70,6 +78,13 @@ export function MemberCardModal({ member, onClose }: MemberCardModalProps) {
   };
 
   const style = levelStyles[member.level] || levelStyles.Silver;
+  const brandName = member.brand?.name || "Kopi Nuri Indonesia";
+  const brandLogoUrl =
+    member.brand !== undefined ? member.brand?.logoUrl ?? null : "/logo.png";
+  const brandColor = member.brand?.primaryColor || "#1F5C2E";
+  const brandSub = member.branch?.name || "LOYALTY CARD";
+  const isDefaultKopiNuri =
+    brandName.toLowerCase().includes("kopi nuri") || brandLogoUrl === "/logo.png";
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-in fade-in duration-150">
@@ -103,21 +118,30 @@ export function MemberCardModal({ member, onClose }: MemberCardModalProps) {
             {/* Header Kartu */}
             <div className="flex items-start justify-between relative z-10 mb-4">
               <div className="flex items-center gap-3">
-                <div className="bg-white p-1 rounded-lg">
-                  <Image
-                    src="/logo.png"
-                    alt="Kopi Nuri"
-                    width={38}
-                    height={38}
-                    className="object-contain"
-                  />
-                </div>
+                {brandLogoUrl ? (
+                  <div className="bg-white p-1 rounded-lg">
+                    <Image
+                      src={brandLogoUrl}
+                      alt={brandName}
+                      width={38}
+                      height={38}
+                      className="object-contain"
+                    />
+                  </div>
+                ) : (
+                  <div
+                    className="w-[46px] h-[46px] rounded-lg flex items-center justify-center font-bold text-sm text-white border border-white/25"
+                    style={{ backgroundColor: brandColor }}
+                  >
+                    {brandName.slice(0, 2).toUpperCase()}
+                  </div>
+                )}
                 <div>
-                  <h3 className="font-bold tracking-wide text-sm leading-tight text-white">
-                    KOPI NURI
+                  <h3 className="font-bold tracking-wide text-sm leading-tight text-white uppercase">
+                    {isDefaultKopiNuri ? "KOPI NURI" : brandName}
                   </h3>
-                  <p className="text-[10px] text-gray-300 tracking-wider">
-                    COFFEE &amp; SPACE
+                  <p className="text-[10px] text-gray-300 tracking-wider uppercase">
+                    {isDefaultKopiNuri ? "COFFEE & SPACE" : brandSub}
                   </p>
                 </div>
               </div>

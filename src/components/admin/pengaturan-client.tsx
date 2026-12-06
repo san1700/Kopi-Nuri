@@ -30,10 +30,27 @@ interface UserRow {
   id: string;
   name: string;
   username: string;
-  role: "ADMIN" | "CASHIER";
+  role: "GM" | "SM" | "CASHIER";
   isActive: boolean;
+  branchId: string | null;
+  brandId: string | null;
   createdAt: string | Date;
-  branch: { name: string };
+  branch: { id: string; name: string; isActive: boolean } | null;
+  brand: { id: string; name: string } | null;
+}
+
+interface BrandOption {
+  id: string;
+  slug: string;
+  name: string;
+  isActive: boolean;
+}
+
+interface OutletOption {
+  id: string;
+  name: string;
+  brandId: string;
+  isActive: boolean;
 }
 
 interface SettingsState {
@@ -54,9 +71,15 @@ interface SettingsState {
 }
 
 export function PengaturanClient({
+  brands,
+  outlets,
+  selectedBrandId,
   initialSettings,
   initialUsers,
 }: {
+  brands: BrandOption[];
+  outlets: OutletOption[];
+  selectedBrandId: string;
   initialSettings: SettingsState;
   initialUsers: UserRow[];
 }) {
@@ -67,6 +90,13 @@ export function PengaturanClient({
   const [newName, setNewName] = useState("");
   const [newUsername, setNewUsername] = useState("");
   const [newPassword, setNewPassword] = useState("");
+  const [newRole, setNewRole] = useState<"CASHIER" | "SM">("CASHIER");
+  const [newBranchId, setNewBranchId] = useState(
+    outlets.find((o) => o.brandId === selectedBrandId && o.isActive)?.id ||
+      outlets.find((o) => o.brandId === selectedBrandId)?.id ||
+      outlets[0]?.id ||
+      ""
+  );
 
   const [resetTarget, setResetTarget] = useState<UserRow | null>(null);
   const [resetPass, setResetPass] = useState("");
@@ -78,49 +108,66 @@ export function PengaturanClient({
   function handleSaveSettings(e: React.FormEvent) {
     e.preventDefault();
     startTransition(async () => {
-      const res = await updateSettings({ ...settings });
-      if (!res.success) {
-        toast.error(res.error || "Gagal menyimpan pengaturan");
-        return;
+      try {
+        const res = await updateSettings({
+          brandId: selectedBrandId,
+          ...settings,
+        });
+        if (!res.success) {
+          toast.error(res.error || "Gagal menyimpan pengaturan");
+          return;
+        }
+        toast.success("Pengaturan brand berhasil disimpan");
+        router.refresh();
+      } catch (err: unknown) {
+        toast.error(err instanceof Error ? err.message : "Terjadi kesalahan server");
       }
-      toast.success("Pengaturan berhasil disimpan");
-      router.refresh();
     });
   }
 
   function handleCreateCashier(e: React.FormEvent) {
     e.preventDefault();
     startTransition(async () => {
-      const fd = new FormData();
-      fd.set("name", newName);
-      fd.set("username", newUsername);
-      fd.set("password", newPassword);
-      const res = await createCashier(fd);
-      if (!res.success) {
-        toast.error(res.error || "Gagal menambah kasir");
-        return;
+      try {
+        const fd = new FormData();
+        fd.set("name", newName);
+        fd.set("username", newUsername);
+        fd.set("password", newPassword);
+        fd.set("role", newRole);
+        fd.set("branchId", newBranchId);
+        const res = await createCashier(fd);
+        if (!res.success) {
+          toast.error(res.error || "Gagal menambah staf");
+          return;
+        }
+        toast.success(`${newRole} "${newName}" berhasil ditambahkan`);
+        setNewName("");
+        setNewUsername("");
+        setNewPassword("");
+        router.refresh();
+      } catch (err: unknown) {
+        toast.error(err instanceof Error ? err.message : "Terjadi kesalahan server");
       }
-      toast.success(`Kasir "${newName}" berhasil ditambahkan`);
-      setNewName("");
-      setNewUsername("");
-      setNewPassword("");
-      router.refresh();
     });
   }
 
   function handleToggleStatus(user: UserRow) {
     startTransition(async () => {
-      const res = await toggleCashierStatus(user.id);
-      if (!res.success) {
-        toast.error(res.error || "Gagal mengubah status kasir");
-        return;
+      try {
+        const res = await toggleCashierStatus(user.id);
+        if (!res.success) {
+          toast.error(res.error || "Gagal mengubah status staf");
+          return;
+        }
+        toast.success(
+          res.isActive
+            ? `${user.name} diaktifkan`
+            : `${user.name} dinonaktifkan`
+        );
+        router.refresh();
+      } catch (err: unknown) {
+        toast.error(err instanceof Error ? err.message : "Terjadi kesalahan server");
       }
-      toast.success(
-        res.isActive
-          ? `Kasir ${user.name} diaktifkan`
-          : `Kasir ${user.name} dinonaktifkan`
-      );
-      router.refresh();
     });
   }
 
@@ -128,30 +175,48 @@ export function PengaturanClient({
     e.preventDefault();
     if (!resetTarget) return;
     startTransition(async () => {
-      const fd = new FormData();
-      fd.set("userId", resetTarget.id);
-      fd.set("newPassword", resetPass);
-      const res = await resetCashierPassword(fd);
-      if (!res.success) {
-        toast.error(res.error || "Gagal mereset password");
-        return;
+      try {
+        const fd = new FormData();
+        fd.set("userId", resetTarget.id);
+        fd.set("newPassword", resetPass);
+        const res = await resetCashierPassword(fd);
+        if (!res.success) {
+          toast.error(res.error || "Gagal mereset password");
+          return;
+        }
+        toast.success(`Password ${resetTarget.name} berhasil direset`);
+        setResetTarget(null);
+        setResetPass("");
+      } catch (err: unknown) {
+        toast.error(err instanceof Error ? err.message : "Terjadi kesalahan server");
       }
-      toast.success(`Password kasir ${resetTarget.name} berhasil direset`);
-      setResetTarget(null);
-      setResetPass("");
     });
   }
 
   return (
     <div>
       <PageHeader
-        title="Pengaturan"
-        subtitle="Atur aturan poin, level member, WhatsApp, dan akun staf."
+        title="Pengaturan brand & staf (GM)"
+        subtitle="Atur aturan poin, level member, parameter WhatsApp per brand, serta akun SM & Kasir per outlet."
         actions={
-          <span className="inline-flex items-center gap-2 font-semibold text-[13px] px-3.5 py-2 rounded-[12px] bg-[var(--warnbg)] text-[var(--warn)]">
-            <Info size={16} />
-            Berlaku untuk transaksi berikutnya
-          </span>
+          <div className="flex flex-wrap items-center gap-2">
+            <select
+              aria-label="Pilih Brand"
+              value={selectedBrandId}
+              onChange={(e) => router.push(`/admin/pengaturan?brandId=${e.target.value}`)}
+              className="border border-[var(--line)] bg-[var(--card)] text-[var(--ink)] rounded-[12px] px-3.5 py-2 text-[13.5px] font-semibold"
+            >
+              {brands.map((b) => (
+                <option key={b.id} value={b.id}>
+                  {b.name} {b.isActive ? "" : "(Belum Rilis)"}
+                </option>
+              ))}
+            </select>
+            <span className="inline-flex items-center gap-2 font-semibold text-[13px] px-3.5 py-2 rounded-[12px] bg-[var(--warnbg)] text-[var(--warn)]">
+              <Info size={16} />
+              Berlaku per brand
+            </span>
+          </div>
         }
       />
 
@@ -480,8 +545,35 @@ export function PengaturanClient({
           style={{ boxShadow: "var(--sh)" }}
         >
           <h2 className="text-[16px] font-bold text-[var(--ink)]">
-            Tambah user kasir
+            Tambah akun staf (SM / Kasir)
           </h2>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <FormField label="Role">
+              <select
+                value={newRole}
+                onChange={(e) => setNewRole(e.target.value as "CASHIER" | "SM")}
+                className="border border-[var(--line)] bg-[var(--in)] text-[var(--ink)] rounded-[12px] px-3.5 py-2.5 text-[14px]"
+              >
+                <option value="CASHIER">Kasir</option>
+                <option value="SM">Store Manager (SM)</option>
+              </select>
+            </FormField>
+
+            <FormField label="Outlet">
+              <select
+                value={newBranchId}
+                onChange={(e) => setNewBranchId(e.target.value)}
+                className="border border-[var(--line)] bg-[var(--in)] text-[var(--ink)] rounded-[12px] px-3.5 py-2.5 text-[14px]"
+              >
+                {outlets.map((o) => (
+                  <option key={o.id} value={o.id}>
+                    {o.name} {o.isActive ? "" : "(Nonaktif)"}
+                  </option>
+                ))}
+              </select>
+            </FormField>
+          </div>
 
           <FormField label="Nama lengkap">
             <input
@@ -536,7 +628,7 @@ export function PengaturanClient({
           </h2>
 
           <DataTable
-            columns={["Nama", "Username", "Role", "Status", "Aksi"]}
+            columns={["Nama", "Username", "Role", "Outlet", "Status", "Aksi"]}
             isEmpty={initialUsers.length === 0}
             empty={<p className="text-center text-[var(--mut)] py-6">Belum ada akun staf.</p>}
           >
@@ -547,9 +639,12 @@ export function PengaturanClient({
                   {u.username}
                 </td>
                 <td className="px-3.5 py-3">
-                  <StatusPill variant={u.role === "ADMIN" ? "warn" : "neutral"}>
-                    {u.role === "ADMIN" ? "Admin" : "Cashier"}
+                  <StatusPill variant={u.role === "GM" ? "success" : u.role === "SM" ? "warn" : "neutral"}>
+                    {u.role === "GM" ? "GM" : u.role === "SM" ? "SM" : "Kasir"}
                   </StatusPill>
+                </td>
+                <td className="px-3.5 py-3 text-[12.5px] text-[var(--mut)]">
+                  {u.branch?.name ?? "Semua Outlet"}
                 </td>
                 <td className="px-3.5 py-3">
                   <StatusPill variant={u.isActive ? "success" : "danger"}>
@@ -557,7 +652,7 @@ export function PengaturanClient({
                   </StatusPill>
                 </td>
                 <td className="px-3.5 py-3 whitespace-nowrap">
-                  {u.role === "CASHIER" ? (
+                  {u.role !== "GM" ? (
                     <div className="flex items-center gap-2">
                       <button
                         type="button"
@@ -581,7 +676,7 @@ export function PengaturanClient({
                       </button>
                     </div>
                   ) : (
-                    <span className="text-[12.5px] text-[var(--mut)]">Admin utama</span>
+                    <span className="text-[12.5px] text-[var(--mut)]">Dikelola via CLI</span>
                   )}
                 </td>
               </tr>

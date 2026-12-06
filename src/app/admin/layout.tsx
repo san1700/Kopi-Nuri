@@ -7,7 +7,7 @@ import type { Metadata } from "next";
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
-  title: "Admin — Kopi Nuri",
+  title: "Manajemen — Bento Group Loyalty",
 };
 
 export default async function AdminLayout({
@@ -18,11 +18,13 @@ export default async function AdminLayout({
   const session = await auth();
 
   if (!session) redirect("/login");
-  if (session.user.role !== "ADMIN") redirect("/kasir");
+  if (session.user.role !== "GM" && session.user.role !== "SM") {
+    redirect("/kasir");
+  }
 
   return (
     <Providers>
-      <AppShell role="ADMIN">{children}</AppShell>
+      <AppShell role={session.user.role}>{children}</AppShell>
     </Providers>
   );
 }

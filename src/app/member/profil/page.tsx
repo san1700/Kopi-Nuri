@@ -90,28 +90,32 @@ export default function ProfilPage() {
 
   function handleChangePin() {
     if (!oldPin || !newPin || !confirmPin) {
-      toast.error("Semua kolom PIN wajib diisi");
+      toast.error("Semua kolom kata sandi wajib diisi");
+      return;
+    }
+    if (newPin.length < 6 || /\s/.test(newPin)) {
+      toast.error("Kata sandi baru minimal 6 karakter (huruf/angka, tanpa spasi)");
       return;
     }
     if (newPin !== confirmPin) {
-      toast.error("Konfirmasi PIN baru tidak cocok");
+      toast.error("Konfirmasi kata sandi baru tidak cocok");
       return;
     }
 
     startTransition(async () => {
       const fd = new FormData();
-      fd.set("oldPin", oldPin);
+      fd.set("currentPin", oldPin);
       fd.set("newPin", newPin);
       fd.set("confirmPin", confirmPin);
 
       const result = await changeMemberPin(fd);
       if (result.success) {
-        toast.success("PIN berhasil diubah");
+        toast.success("Kata sandi berhasil diubah");
         setOldPin("");
         setNewPin("");
         setConfirmPin("");
       } else {
-        toast.error(result.error || "Gagal mengubah PIN");
+        toast.error(result.error || "Gagal mengubah kata sandi");
       }
     });
   }
@@ -256,33 +260,31 @@ export default function ProfilPage() {
             )}
           </section>
 
-          {/* Ganti PIN Section */}
+          {/* Ganti Kata Sandi Section */}
           <section className="bg-[var(--card)] border border-[var(--line)] rounded-[20px] p-4.5 shadow-xs">
             <div className="flex items-center gap-2 mb-3.5">
               <div className="w-8 h-8 rounded-[10px] bg-[var(--in)] border border-[var(--line)] text-[var(--brand)] flex items-center justify-center">
                 <Lock className="w-4 h-4 stroke-[2.2]" />
               </div>
               <h2 className="text-[13.5px] font-extrabold text-[var(--ink)]">
-                Ganti PIN Akun
+                Ganti Kata Sandi
               </h2>
             </div>
 
             <div className="space-y-3">
               <div>
                 <label className="block text-[11.5px] font-bold text-[var(--ink)] mb-1">
-                  PIN Lama (6 angka)
+                  Kata Sandi Lama
                 </label>
                 <div className="relative">
                   <input
                     type={showOldPin ? "text" : "password"}
-                    inputMode="numeric"
-                    maxLength={6}
+                    autoComplete="current-password"
+                    maxLength={64}
                     value={oldPin}
-                    onChange={(e) =>
-                      setOldPin(e.target.value.replace(/\D/g, "").slice(0, 6))
-                    }
-                    placeholder="••••••"
-                    className="w-full border border-[var(--line)] bg-[var(--in)] text-[var(--ink)] rounded-[12px] px-3.5 py-2.5 text-[13.5px] font-mono tracking-widest focus:outline-none focus:border-[var(--brand)]"
+                    onChange={(e) => setOldPin(e.target.value.replace(/\s/g, ""))}
+                    placeholder="Masukkan kata sandi lama"
+                    className="w-full border border-[var(--line)] bg-[var(--in)] text-[var(--ink)] rounded-[12px] px-3.5 py-2.5 text-[13.5px] focus:outline-none focus:border-[var(--brand)]"
                   />
                   <button
                     type="button"
@@ -300,19 +302,17 @@ export default function ProfilPage() {
 
               <div>
                 <label className="block text-[11.5px] font-bold text-[var(--ink)] mb-1">
-                  PIN Baru (6 angka)
+                  Kata Sandi Baru (min. 6 karakter, huruf/angka)
                 </label>
                 <div className="relative">
                   <input
                     type={showNewPin ? "text" : "password"}
-                    inputMode="numeric"
-                    maxLength={6}
+                    autoComplete="new-password"
+                    maxLength={64}
                     value={newPin}
-                    onChange={(e) =>
-                      setNewPin(e.target.value.replace(/\D/g, "").slice(0, 6))
-                    }
-                    placeholder="••••••"
-                    className="w-full border border-[var(--line)] bg-[var(--in)] text-[var(--ink)] rounded-[12px] px-3.5 py-2.5 text-[13.5px] font-mono tracking-widest focus:outline-none focus:border-[var(--brand)]"
+                    onChange={(e) => setNewPin(e.target.value.replace(/\s/g, ""))}
+                    placeholder="Minimal 6 karakter"
+                    className="w-full border border-[var(--line)] bg-[var(--in)] text-[var(--ink)] rounded-[12px] px-3.5 py-2.5 text-[13.5px] focus:outline-none focus:border-[var(--brand)]"
                   />
                   <button
                     type="button"
@@ -330,18 +330,16 @@ export default function ProfilPage() {
 
               <div>
                 <label className="block text-[11.5px] font-bold text-[var(--ink)] mb-1">
-                  Konfirmasi PIN Baru
+                  Konfirmasi Kata Sandi Baru
                 </label>
                 <input
                   type="password"
-                  inputMode="numeric"
-                  maxLength={6}
+                  autoComplete="new-password"
+                  maxLength={64}
                   value={confirmPin}
-                  onChange={(e) =>
-                    setConfirmPin(e.target.value.replace(/\D/g, "").slice(0, 6))
-                  }
-                  placeholder="••••••"
-                  className="w-full border border-[var(--line)] bg-[var(--in)] text-[var(--ink)] rounded-[12px] px-3.5 py-2.5 text-[13.5px] font-mono tracking-widest focus:outline-none focus:border-[var(--brand)]"
+                  onChange={(e) => setConfirmPin(e.target.value.replace(/\s/g, ""))}
+                  placeholder="Ulangi kata sandi baru"
+                  className="w-full border border-[var(--line)] bg-[var(--in)] text-[var(--ink)] rounded-[12px] px-3.5 py-2.5 text-[13.5px] focus:outline-none focus:border-[var(--brand)]"
                 />
               </div>
 
@@ -352,7 +350,7 @@ export default function ProfilPage() {
                 className="w-full bg-[var(--btn)] text-white rounded-[12px] py-2.5 text-[13px] font-bold flex items-center justify-center gap-2 shadow-xs hover:opacity-95 active:scale-[0.99] transition-all disabled:opacity-50 mt-1 cursor-pointer"
               >
                 {isPending && <Loader2 className="w-4 h-4 animate-spin" />}
-                Ubah PIN
+                Ubah Kata Sandi
               </button>
             </div>
           </section>

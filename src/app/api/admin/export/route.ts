@@ -25,10 +25,11 @@ function formatWibDateTime(date: Date): string {
 
 export async function GET(req: NextRequest) {
   const session = await auth();
-  if (!session?.user) {
+  const user = session?.user;
+  if (!user) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
-  if (session.user.role !== "ADMIN") {
+  if (user.role !== "GM" && user.role !== "SM") {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
 
@@ -37,6 +38,38 @@ export async function GET(req: NextRequest) {
   const from = sp.get("from");
   const to = sp.get("to");
   const shiftParam = sp.get("shift");
+  const reqBrandId = sp.get("brandId");
+  const reqBranchId = sp.get("branchId");
+
+  // SM terkunci ketat ke outletnya sendiri
+  if (user.role === "SM") {
+    if (!user.branchId || !user.brandId) {
+      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    }
+    if (reqBranchId && reqBranchId !== "ALL" && reqBranchId !== user.branchId) {
+      return NextResponse.json(
+        { error: "Forbidden: Anda tidak berhak mengekspor data outlet lain" },
+        { status: 403 }
+      );
+    }
+    if (reqBrandId && reqBrandId !== "ALL" && reqBrandId !== user.brandId) {
+      return NextResponse.json(
+        { error: "Forbidden: Anda tidak berhak mengekspor data brand lain" },
+        { status: 403 }
+      );
+    }
+  }
+
+  const scopeWhere =
+    user.role === "GM"
+      ? {
+          ...(reqBrandId && reqBrandId !== "ALL" ? { brandId: reqBrandId } : {}),
+          ...(reqBranchId && reqBranchId !== "ALL" ? { branchId: reqBranchId } : {}),
+        }
+      : {
+          brandId: user.brandId!,
+          branchId: user.branchId!,
+        };
 
   const now = new Date();
   const todayStr = new Intl.DateTimeFormat("en-CA", {
@@ -66,11 +99,13 @@ export async function GET(req: NextRequest) {
   if (type === "transactions") {
     const transactions = await prisma.transaction.findMany({
       where: {
+        ...scopeWhere,
         createdAt: { gte: startDate, lte: endDate },
         ...(shiftFilter ? { shift: shiftFilter } : {}),
       },
       orderBy: { createdAt: "desc" },
       include: {
+        branch: { select: { name: true } },
         member: { select: { code: true, name: true, phone: true } },
         cashier: { select: { name: true, username: true } },
       },
@@ -79,6 +114,7 @@ export async function GET(req: NextRequest) {
     lines.push(
       [
         "Waktu (WIB)",
+        "Outlet",
         "Shift",
         "Kode Member",
         "Nama Member",
@@ -103,6 +139,7 @@ export async function GET(req: NextRequest) {
       lines.push(
         [
           escapeCsv(formatWibDateTime(tx.createdAt)),
+          escapeCsv(tx.branch.name),
           escapeCsv(tx.shift),
           escapeCsv(tx.member.code),
           escapeCsv(tx.member.name),
@@ -114,7 +151,6 @@ export async function GET(req: NextRequest) {
       );
     }
 
-    // Ringkasan per shift
     lines.push("");
     lines.push("RINGKASAN PER SHIFT,,,");
     lines.push("Shift,Jumlah Transaksi,Total Omzet (Rp),Total Poin");
@@ -124,11 +160,13 @@ export async function GET(req: NextRequest) {
   } else {
     const ledger = await prisma.pointLedger.findMany({
       where: {
+        ...scopeWhere,
         createdAt: { gte: startDate, lte: endDate },
         ...(shiftFilter ? { transaction: { shift: shiftFilter } } : {}),
       },
       orderBy: { createdAt: "desc" },
       include: {
+        branch: { select: { name: true } },
         member: { select: { code: true, name: true } },
         transaction: { select: { shift: true } },
         createdBy: { select: { name: true } },
@@ -138,6 +176,7 @@ export async function GET(req: NextRequest) {
     lines.push(
       [
         "Waktu (WIB)",
+        "Outlet",
         "Kode Member",
         "Nama Member",
         "Tipe",
@@ -152,6 +191,7 @@ export async function GET(req: NextRequest) {
       lines.push(
         [
           escapeCsv(formatWibDateTime(row.createdAt)),
+          escapeCsv(row.branch.name),
           escapeCsv(row.member.code),
           escapeCsv(row.member.name),
           escapeCsv(row.type),
@@ -164,7 +204,6 @@ export async function GET(req: NextRequest) {
     }
   }
 
-  // UTF-8 BOM agar Microsoft Excel langsung membaca karakter & kolom dengan benar
   const csvContent = "\uFEFF" + lines.join("\r\n");
   const filename = `kopi-nuri-${type}-${fromStr}-sd-${toStr}.csv`;
 
@@ -176,4 +215,3 @@ export async function GET(req: NextRequest) {
     },
   });
 }
-

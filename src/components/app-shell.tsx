@@ -5,6 +5,7 @@ import Link from "next/link";
 import Image from "next/image";
 import { usePathname } from "next/navigation";
 import { signOut, useSession } from "next-auth/react";
+import type { StaffRole } from "@/types/next-auth";
 import {
   LayoutDashboard,
   Users,
@@ -20,6 +21,9 @@ import {
   Moon,
   Sun,
   LogOut,
+  PackageCheck,
+  UserCog,
+  ShieldCheck,
 } from "lucide-react";
 
 interface NavItem {
@@ -33,14 +37,38 @@ interface NavGroup {
   items: NavItem[];
 }
 
-function getNavGroups(role: string): NavGroup[] {
-  if (role === "ADMIN") {
+function getNavGroups(role: StaffRole): NavGroup[] {
+  if (role === "GM") {
     return [
       {
         group: "Utama",
         items: [
           { label: "Dashboard", href: "/admin", icon: <LayoutDashboard size={19} /> },
           { label: "Member", href: "/admin/member", icon: <Users size={19} /> },
+          { label: "Riwayat poin", href: "/admin/riwayat", icon: <History size={19} /> },
+        ],
+      },
+      {
+        group: "Kelola Brand & Outlet",
+        items: [
+          { label: "Katalog reward", href: "/admin/reward", icon: <Gift size={19} /> },
+          { label: "Stok merch", href: "/admin/stok-merch", icon: <PackageCheck size={19} /> },
+          { label: "Laporan", href: "/admin/laporan", icon: <FileText size={19} /> },
+          { label: "WhatsApp", href: "/admin/whatsapp", icon: <MessageCircle size={19} /> },
+          { label: "Pengaturan", href: "/admin/pengaturan", icon: <Settings size={19} /> },
+          { label: "Log audit", href: "/admin/audit", icon: <ShieldCheck size={19} /> },
+        ],
+      },
+    ];
+  }
+
+  if (role === "SM") {
+    return [
+      {
+        group: "Utama",
+        items: [
+          { label: "Dashboard", href: "/admin", icon: <LayoutDashboard size={19} /> },
+          { label: "Member outlet", href: "/admin/member", icon: <Users size={19} /> },
           { label: "Riwayat poin", href: "/admin/riwayat", icon: <History size={19} /> },
         ],
       },
@@ -53,12 +81,11 @@ function getNavGroups(role: string): NavGroup[] {
         ],
       },
       {
-        group: "Kelola",
+        group: "Kelola Outlet",
         items: [
-          { label: "Katalog reward", href: "/admin/reward", icon: <Gift size={19} /> },
+          { label: "Stok merch", href: "/admin/stok-merch", icon: <PackageCheck size={19} /> },
+          { label: "Akun kasir", href: "/admin/staf", icon: <UserCog size={19} /> },
           { label: "Laporan", href: "/admin/laporan", icon: <FileText size={19} /> },
-          { label: "WhatsApp", href: "/admin/whatsapp", icon: <MessageCircle size={19} /> },
-          { label: "Pengaturan", href: "/admin/pengaturan", icon: <Settings size={19} /> },
         ],
       },
     ];
@@ -86,7 +113,7 @@ export function AppShell({
   role,
   children,
 }: {
-  role: "ADMIN" | "CASHIER";
+  role: StaffRole;
   children: React.ReactNode;
 }) {
   const pathname = usePathname();
@@ -113,13 +140,20 @@ export function AppShell({
   }
 
   const navGroups = getNavGroups(role);
-  const userName = session?.user?.name || (role === "ADMIN" ? "Administrator" : "Kasir");
-  const roleLabel = role === "ADMIN" ? "Admin" : "Kasir";
+  const userName =
+    session?.user?.name ||
+    (role === "GM" ? "General Manager" : role === "SM" ? "Store Manager" : "Kasir");
+  const roleLabel =
+    role === "GM" ? "General Manager" : role === "SM" ? "Store Manager" : "Kasir";
+  const scopeSubtitle =
+    role === "GM"
+      ? "Bento Group · Semua Outlet"
+      : session?.user?.branchName || "Kopi Nuri Concat";
+  const logoUrl = session?.user?.logoUrl === null ? null : session?.user?.logoUrl || "/logo.png";
   const initial = userName.charAt(0).toUpperCase();
 
   return (
     <div className="min-h-screen grid grid-cols-1 md:grid-cols-[260px_1fr] bg-[var(--bg)] text-[var(--ink)]">
-      {/* Backdrop mobile */}
       {sidebarOpen && (
         <div
           className="fixed inset-0 bg-black/50 z-30 md:hidden"
@@ -128,7 +162,6 @@ export function AppShell({
         />
       )}
 
-      {/* Sidebar */}
       <aside
         className={`fixed inset-y-0 left-0 w-[270px] md:w-[260px] md:sticky md:top-0 md:h-screen z-40
           bg-[var(--side)] text-[#CFE3D5] border-r border-white/[0.08] px-3.5 py-5 flex flex-col gap-1 overflow-y-auto overflow-x-hidden
@@ -136,22 +169,30 @@ export function AppShell({
             sidebarOpen ? "translate-x-0" : "-translate-x-full"
           }`}
       >
-        {/* Brand */}
         <div className="flex items-center gap-3 px-2 pt-1 pb-4">
           <div className="w-14 h-14 rounded-[14px] bg-white p-0.5 shrink-0 flex items-center justify-center overflow-hidden shadow-xs">
-            <Image
-              src="/logo.png"
-              alt="Logo Kopi Nuri"
-              width={54}
-              height={54}
-              className="w-full h-full object-contain scale-105"
-              priority
-            />
+            {logoUrl ? (
+              <Image
+                src={logoUrl}
+                alt="Logo Brand"
+                width={54}
+                height={54}
+                className="w-full h-full object-contain scale-105"
+                priority
+              />
+            ) : (
+              <span className="font-extrabold text-[#334155] text-[18px]">
+                {(session?.user?.brandName || "BG").slice(0, 2).toUpperCase()}
+              </span>
+            )}
           </div>
           <div className="min-w-0 flex-1">
             <small className="block text-[#CFE3D5] text-[13px] font-semibold leading-snug">
               Sistem Poin Member
             </small>
+            <span className="block text-[11px] text-[#8FB09A] truncate">
+              {scopeSubtitle}
+            </span>
           </div>
           <button
             type="button"
@@ -163,7 +204,6 @@ export function AppShell({
           </button>
         </div>
 
-        {/* Nav Groups */}
         <nav className="flex-1 space-y-0.5">
           {navGroups.map((group) => (
             <div key={group.group}>
@@ -203,22 +243,25 @@ export function AppShell({
           ))}
         </nav>
 
-        {/* Bottom Profile Card */}
         <div className="mt-auto pt-4">
-          <div className="bg-[var(--side2)] rounded-[16px] p-3.5 flex items-center gap-2.5">
-            <div className="w-9 h-9 rounded-full bg-[var(--olive)] text-[#10331F] grid place-items-center font-extrabold shrink-0">
+          <div className="flex items-center gap-2.5 p-2.5 rounded-[14px] bg-white/[0.06]">
+            <div className="w-[34px] h-[34px] rounded-[10px] bg-[var(--olive)] text-[#10331F] grid place-items-center font-extrabold text-[14px] shrink-0">
               {initial}
             </div>
-            <div className="min-w-0 flex-1">
-              <b className="block text-white text-[13px] truncate">{userName}</b>
-              <small className="text-[#8FB09A] text-[12px]">{roleLabel}</small>
+            <div className="min-w-0 flex-1 leading-tight">
+              <div className="text-[13px] font-bold text-white truncate">
+                {userName}
+              </div>
+              <small className="text-[11px] text-[#8FB09A] block truncate">
+                {roleLabel}
+              </small>
             </div>
             <button
               type="button"
               onClick={() => signOut({ callbackUrl: "/login" })}
-              className="p-2 rounded-[10px] text-[#CFE3D5] hover:bg-white/10 hover:text-white transition-colors cursor-pointer"
+              className="p-2 rounded-[10px] text-[#CFE3D5] hover:bg-white/10 hover:text-white transition-colors shrink-0 cursor-pointer"
               title="Keluar"
-              aria-label="Keluar dari sistem"
+              aria-label="Keluar"
             >
               <LogOut size={16} />
             </button>
@@ -226,36 +269,40 @@ export function AppShell({
         </div>
       </aside>
 
-      {/* Main Content */}
-      <main className="px-4 py-4 md:px-7 md:pt-4 md:pb-10 min-w-0">
-        {/* Topbar */}
-        <div className="flex items-center gap-2.5 mb-4 text-[var(--mut)]">
-          <button
-            type="button"
-            onClick={() => setSidebarOpen(true)}
-            className="md:hidden inline-flex items-center gap-1.5 border border-[var(--line)] bg-[var(--card)] text-[var(--ink)] rounded-[12px] px-3 py-2 font-semibold cursor-pointer"
-            style={{ boxShadow: "var(--sh)" }}
-            aria-label="Buka menu"
-          >
-            <Menu size={17} />
-          </button>
-          <span className="text-[13px] font-medium">Sistem Poin Member</span>
-          <div className="flex-1" />
-          <button
-            type="button"
-            onClick={toggleTheme}
-            className="inline-flex items-center gap-2 border border-[var(--line)] bg-[var(--card)] text-[var(--ink)] rounded-[12px] px-3.5 py-2 font-semibold text-[13px] cursor-pointer"
-            style={{ boxShadow: "var(--sh)" }}
-            aria-label="Ganti tema terang atau gelap"
-          >
-            {dark ? <Sun size={16} /> : <Moon size={16} />}
-            <span>Tema</span>
-          </button>
-        </div>
+      <div className="min-w-0 flex flex-col">
+        <header className="sticky top-0 z-20 flex items-center justify-between gap-4 px-5 md:px-7 py-3.5 bg-[var(--bg)]/85 backdrop-blur-md border-b border-[var(--line)]">
+          <div className="flex items-center gap-3 min-w-0">
+            <button
+              type="button"
+              onClick={() => setSidebarOpen(true)}
+              className="md:hidden p-2 rounded-[10px] border border-[var(--line)] bg-[var(--card)] text-[var(--ink)]"
+              aria-label="Buka menu"
+            >
+              <Menu size={18} />
+            </button>
+            <div className="text-[13.5px] font-medium text-[var(--mut)] truncate">
+              {scopeSubtitle}
+            </div>
+          </div>
 
-        {children}
-      </main>
+          <div className="flex items-center gap-2.5">
+            <button
+              type="button"
+              onClick={toggleTheme}
+              className="inline-flex items-center gap-2 border border-[var(--line)] bg-[var(--card)] text-[var(--ink)] rounded-full px-3.5 py-2 text-[13px] font-semibold cursor-pointer hover:border-[var(--brand)]/40 transition-colors"
+              style={{ boxShadow: "var(--sh)" }}
+              aria-label="Ubah tema terang atau gelap"
+            >
+              {dark ? <Sun size={15} /> : <Moon size={15} />}
+              <span>Tema</span>
+            </button>
+          </div>
+        </header>
+
+        <main className="flex-1 px-5 md:px-7 pb-10 pt-5 max-w-[1280px] w-full">
+          {children}
+        </main>
+      </div>
     </div>
   );
 }
-

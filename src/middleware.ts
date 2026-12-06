@@ -5,6 +5,13 @@ import type { NextRequest } from "next/server";
 
 const { auth } = NextAuth(authConfig);
 
+const GM_ONLY_ADMIN_PREFIXES = [
+  "/admin/reward",
+  "/admin/pengaturan",
+  "/admin/whatsapp",
+  "/admin/audit",
+];
+
 // Member routes handled outside NextAuth
 function handleMemberRoute(req: NextRequest): NextResponse | null {
   const { nextUrl } = req;
@@ -43,29 +50,38 @@ export default auth((req) => {
   // Halaman login: redirect jika sudah login
   if (pathname === "/login") {
     if (isLoggedIn) {
-      const redirectTo = role === "ADMIN" ? "/admin" : "/kasir";
+      const redirectTo = role === "GM" || role === "SM" ? "/admin" : "/kasir";
       return NextResponse.redirect(new URL(redirectTo, nextUrl));
     }
     return NextResponse.next();
   }
 
-  // Proteksi /admin/*: hanya ADMIN
+  // Proteksi /admin/*: GM dan SM (halaman konfigurasi tertentu hanya GM)
   if (pathname.startsWith("/admin")) {
     if (!isLoggedIn) {
       return NextResponse.redirect(new URL("/login", nextUrl));
     }
-    if (role !== "ADMIN") {
+    if (role !== "GM" && role !== "SM") {
       return NextResponse.redirect(new URL("/kasir", nextUrl));
+    }
+    const isGmOnly = GM_ONLY_ADMIN_PREFIXES.some((prefix) =>
+      pathname.startsWith(prefix)
+    );
+    if (isGmOnly && role !== "GM") {
+      return NextResponse.redirect(new URL("/admin", nextUrl));
     }
     return NextResponse.next();
   }
 
-  // Proteksi /kasir/*: ADMIN dan CASHIER
+  // Proteksi /kasir/*: hanya SM dan CASHIER (GM hanya memantau & mengatur, diarahkan ke /admin)
   if (pathname.startsWith("/kasir")) {
     if (!isLoggedIn) {
       return NextResponse.redirect(new URL("/login", nextUrl));
     }
-    if (role !== "ADMIN" && role !== "CASHIER") {
+    if (role === "GM") {
+      return NextResponse.redirect(new URL("/admin", nextUrl));
+    }
+    if (role !== "SM" && role !== "CASHIER") {
       return NextResponse.redirect(new URL("/login", nextUrl));
     }
     return NextResponse.next();
@@ -76,7 +92,7 @@ export default auth((req) => {
     if (!isLoggedIn) {
       return NextResponse.redirect(new URL("/login", nextUrl));
     }
-    const redirectTo = role === "ADMIN" ? "/admin" : "/kasir";
+    const redirectTo = role === "GM" || role === "SM" ? "/admin" : "/kasir";
     return NextResponse.redirect(new URL(redirectTo, nextUrl));
   }
 
@@ -85,7 +101,6 @@ export default auth((req) => {
 
 export const config = {
   matcher: [
-    "/((?!api/auth|api/cron|api/wa|_next/static|_next/image|favicon.ico|logo.png|og-image.png|icon-192.png|icon-512.png|manifest.json|sw.js).*)",
+    "/((?!api/auth|api/cron|api/wa|_next/static|_next/image|favicon.ico|logo.png|icon-192.png|icon-512.png|manifest.json|sw.js).*)",
   ],
 };
-
