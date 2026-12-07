@@ -181,8 +181,8 @@ export default function AdminRewardPage() {
   return (
     <div>
       <PageHeader
-        title="Katalog reward &amp; voucher"
-        subtitle="Kelola katalog reward per brand, Paket 1000 Poin, dan baseline merchandise."
+        title="Katalog reward & voucher"
+        subtitle="Kelola reward, Paket 1000 Poin & stok"
         actions={
           <>
             <select

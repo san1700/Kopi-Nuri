@@ -1,13 +1,12 @@
 import type { Metadata } from "next";
-import { Plus_Jakarta_Sans } from "next/font/google";
+import { Figtree } from "next/font/google";
 import { buildShareMetadata, getMetadataBase } from "@/lib/metadata";
 import "./globals.css";
 
-const plusJakarta = Plus_Jakarta_Sans({
+const figtree = Figtree({
   subsets: ["latin"],
-  weight: ["400", "500", "600", "700", "800"],
   display: "swap",
-  variable: "--font-plus-jakarta",
+  variable: "--font-figtree",
 });
 
 export const metadata: Metadata = {
@@ -31,7 +30,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="id" suppressHydrationWarning className={plusJakarta.variable}>
+    <html lang="id" suppressHydrationWarning className={figtree.variable}>
       <head>
         <script
           dangerouslySetInnerHTML={{
@@ -49,7 +48,7 @@ export default function RootLayout({
           }}
         />
       </head>
-      <body className="antialiased min-h-screen bg-[var(--bg)] text-[var(--ink)]">
+      <body className="font-sans antialiased min-h-screen bg-[var(--bg)] text-[var(--ink)]">
         {children}
       </body>
     </html>

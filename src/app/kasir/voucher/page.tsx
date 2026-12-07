@@ -137,7 +137,7 @@ export default function KasirValidasiVoucherPage() {
     <div>
       <PageHeader
         title="Validasi voucher"
-        subtitle="Scan QR voucher atau masukkan kode unik untuk memverifikasi dan menandai voucher yang sudah dipakai."
+        subtitle="Scan QR atau input kode voucher"
       />
 
       {/* Satu kartu utama */}

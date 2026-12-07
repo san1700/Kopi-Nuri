@@ -196,8 +196,8 @@ export function PengaturanClient({
   return (
     <div>
       <PageHeader
-        title="Pengaturan brand & staf (GM)"
-        subtitle="Atur aturan poin, level member, parameter WhatsApp per brand, serta akun SM & Kasir per outlet."
+        title="Pengaturan brand & staf"
+        subtitle="Aturan poin, level, parameter WA & akun staf"
         actions={
           <div className="flex flex-wrap items-center gap-2">
             <select

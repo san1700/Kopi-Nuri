@@ -129,8 +129,9 @@
 }
 
 @theme inline {
-  --font-sans: var(--font-plus-jakarta), system-ui, sans-serif;
-  --font-heading: var(--font-plus-jakarta), system-ui, sans-serif;
+  --font-sans: var(--font-figtree), system-ui, sans-serif;
+  --font-heading: var(--font-figtree), system-ui, sans-serif;
+  --tracking-tight: -0.025em;
   --color-kopi-green: var(--btn);
   --color-kopi-green-light: var(--brand);
   --color-kopi-olive: var(--olive);
@@ -159,12 +160,23 @@
   html,
   body {
     height: 100%;
-    font-family: var(--font-plus-jakarta), system-ui, sans-serif;
+    font-family: var(--font-figtree), system-ui, sans-serif;
     font-size: 14px;
     line-height: 1.5;
     background: var(--bg);
     color: var(--ink);
     -webkit-font-smoothing: antialiased;
+  }
+  h1,
+  h2,
+  h3,
+  h4 {
+    font-family: var(--font-heading);
+    letter-spacing: -0.02em;
+    text-wrap: balance;
+  }
+  p {
+    text-wrap: pretty;
   }
   ::selection {
     background: var(--mint);

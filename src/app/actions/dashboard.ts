@@ -7,6 +7,7 @@ import {
   resolveBranchScope,
 } from "@/lib/auth-guard";
 import { getLevelFromTotal } from "@/lib/points";
+import { computeRedemptionRate } from "@/lib/dashboard-metrics";
 import { Shift } from "@prisma/client";
 
 function toWibDateKey(date: Date): string {
@@ -54,6 +55,7 @@ export async function getAdminDashboardData(filters?: {
 
   const todayStart = getWibDayStart(0);
   const sevenDaysStart = getWibDayStart(6);
+  const prevWeekStart = getWibDayStart(13);
   const weekAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000);
 
   const now = new Date();
@@ -68,10 +70,14 @@ export async function getAdminDashboardData(filters?: {
   const [
     totalMembers,
     activeMembers,
-    newMembersThisWeek,
+    membersBefore7Days,
+    newMembersPrevWeek,
+    last7DaysMembers,
     todayTransactions,
     pointsCirculatingAgg,
     pointsRedeemedAgg,
+    pointsBefore7DaysAgg,
+    last7DaysLedger,
     last7DaysTransactions,
     balanceGroups,
     earnedGroups,
@@ -83,7 +89,14 @@ export async function getAdminDashboardData(filters?: {
   ] = await Promise.all([
     prisma.member.count({ where: scopeWhere }),
     prisma.member.count({ where: { ...scopeWhere, isActive: true } }),
-    prisma.member.count({ where: { ...scopeWhere, createdAt: { gte: weekAgo } } }),
+    prisma.member.count({ where: { ...scopeWhere, createdAt: { lt: sevenDaysStart } } }),
+    prisma.member.count({
+      where: { ...scopeWhere, createdAt: { gte: prevWeekStart, lt: sevenDaysStart } },
+    }),
+    prisma.member.findMany({
+      where: { ...scopeWhere, createdAt: { gte: sevenDaysStart } },
+      select: { createdAt: true },
+    }),
     prisma.transaction.findMany({
       where: { ...scopeWhere, isVoided: false, createdAt: { gte: todayStart } },
       select: { shift: true, amount: true, pointsEarned: true },
@@ -95,6 +108,14 @@ export async function getAdminDashboardData(filters?: {
     prisma.pointLedger.aggregate({
       where: { ...scopeWhere, type: "REDEEM" },
       _sum: { points: true },
+    }),
+    prisma.pointLedger.aggregate({
+      where: { ...scopeWhere, createdAt: { lt: sevenDaysStart } },
+      _sum: { points: true },
+    }),
+    prisma.pointLedger.findMany({
+      where: { ...scopeWhere, createdAt: { gte: sevenDaysStart } },
+      select: { points: true, createdAt: true },
     }),
     prisma.transaction.findMany({
       where: { ...scopeWhere, isVoided: false, createdAt: { gte: sevenDaysStart } },
@@ -170,8 +191,18 @@ export async function getAdminDashboardData(filters?: {
 
   const chartMap = new Map<
     string,
-    { dateKey: string; label: string; omzet: number; transaksi: number; poin: number }
+    {
+      dateKey: string;
+      label: string;
+      fullDateLabel: string;
+      omzet: number;
+      transaksi: number;
+      poin: number;
+    }
   >();
+  const dailyMemberAdditions = new Map<string, number>();
+  const dailyLedgerDelta = new Map<string, number>();
+
   for (let i = 6; i >= 0; i--) {
     const d = getWibDayStart(i);
     const key = toWibDateKey(d);
@@ -180,7 +211,23 @@ export async function getAdminDashboardData(filters?: {
       month: "short",
       timeZone: "Asia/Jakarta",
     }).format(d);
-    chartMap.set(key, { dateKey: key, label, omzet: 0, transaksi: 0, poin: 0 });
+    const fullDateLabel = new Intl.DateTimeFormat("id-ID", {
+      weekday: "short",
+      day: "numeric",
+      month: "short",
+      year: "numeric",
+      timeZone: "Asia/Jakarta",
+    }).format(d);
+    chartMap.set(key, {
+      dateKey: key,
+      label,
+      fullDateLabel,
+      omzet: 0,
+      transaksi: 0,
+      poin: 0,
+    });
+    dailyMemberAdditions.set(key, 0);
+    dailyLedgerDelta.set(key, 0);
   }
   for (const tx of last7DaysTransactions) {
     const key = toWibDateKey(tx.createdAt);
@@ -191,7 +238,45 @@ export async function getAdminDashboardData(filters?: {
       bucket.poin += tx.pointsEarned;
     }
   }
+  for (const m of last7DaysMembers) {
+    const key = toWibDateKey(m.createdAt);
+    if (dailyMemberAdditions.has(key)) {
+      dailyMemberAdditions.set(key, (dailyMemberAdditions.get(key) ?? 0) + 1);
+    }
+  }
+  for (const l of last7DaysLedger) {
+    const key = toWibDateKey(l.createdAt);
+    if (dailyLedgerDelta.has(key)) {
+      dailyLedgerDelta.set(key, (dailyLedgerDelta.get(key) ?? 0) + l.points);
+    }
+  }
+
   const chart7Days = Array.from(chartMap.values());
+
+  // Hitung tren kumulatif 7 hari untuk sparkline Total Member & Poin Beredar
+  let runningMembers = membersBefore7Days;
+  let runningPoints = pointsBefore7DaysAgg._sum.points ?? 0;
+  const memberTrend7Days: number[] = [];
+  const pointsTrend7Days: number[] = [];
+  for (const day of chart7Days) {
+    runningMembers += dailyMemberAdditions.get(day.dateKey) ?? 0;
+    runningPoints += dailyLedgerDelta.get(day.dateKey) ?? 0;
+    memberTrend7Days.push(runningMembers);
+    pointsTrend7Days.push(runningPoints);
+  }
+
+  const newMembersThisWeek = last7DaysMembers.length;
+  const memberGrowthPct =
+    newMembersPrevWeek > 0
+      ? Math.round(((newMembersThisWeek - newMembersPrevWeek) / newMembersPrevWeek) * 100)
+      : null;
+
+  const pointsCirculating = pointsCirculatingAgg._sum.points ?? 0;
+  const pointsRedeemed = Math.abs(pointsRedeemedAgg._sum.points ?? 0);
+  const redemptionRatePct = computeRedemptionRate(pointsRedeemed, pointsCirculating);
+  const avgOmzet7Days = Math.round(
+    chart7Days.reduce((sum, d) => sum + d.omzet, 0) / Math.max(chart7Days.length, 1)
+  );
 
   const earnedMap = new Map<string, number>();
   for (const g of earnedGroups) {
@@ -361,12 +446,18 @@ export async function getAdminDashboardData(filters?: {
       totalMembers,
       activeMembers,
       newMembersThisWeek,
+      newMembersPrevWeek,
+      memberGrowthPct,
+      memberTrend7Days,
       todayTransactionCount: todayTransactions.length,
       todayOmzet,
       shiftSummary,
-      pointsCirculating: pointsCirculatingAgg._sum.points ?? 0,
-      pointsRedeemed: Math.abs(pointsRedeemedAgg._sum.points ?? 0),
+      pointsCirculating,
+      pointsTrend7Days,
+      pointsRedeemed,
+      redemptionRatePct,
     },
+    avgOmzet7Days,
     chart7Days,
     topMembers,
     recentActivities,

@@ -9,11 +9,11 @@ export default async function AdminRiwayatPage() {
 
   return (
     <LedgerHistoryView
-      title="Riwayat Poin & Mutasi Ledger"
+      title="Riwayat poin"
       subtitle={
         isSM
-          ? "Monitoring mutasi poin outlet Anda serta koreksi atau pembatalan penukaran."
-          : "Monitoring semua mutasi poin member lintas outlet (mode lihat saja)."
+          ? "Mutasi, koreksi poin & batal penukaran"
+          : "Mutasi poin lintas outlet (lihat saja)"
       }
       allowAdjust={isSM}
     />

@@ -303,8 +303,8 @@ export default function KasirTukarRewardPage() {
   return (
     <div>
       <PageHeader
-        title="Tukar reward member"
-        subtitle="Pilih item tunggal, Paket 1000 Poin (1 Minuman + 1 Snack + 1 Makanan), atau Merchandise."
+        title="Tukar reward"
+        subtitle="Item satuan, Paket 1000 Poin & merchandise"
         actions={
           <SegmentedControl
             value={shift}

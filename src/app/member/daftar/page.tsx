@@ -2,7 +2,6 @@
 
 import { useState, useTransition, useRef, useEffect } from "react";
 import { useRouter } from "next/navigation";
-import Image from "next/image";
 import Link from "next/link";
 import {
   requestMemberOtp,
@@ -10,7 +9,8 @@ import {
   getActivePortalBrands,
 } from "@/app/actions/member-portal";
 import { toast } from "sonner";
-import { Eye, EyeOff, Loader2, PartyPopper } from "lucide-react";
+import { Eye, EyeOff, Loader2, LogIn, PartyPopper } from "lucide-react";
+import { AuthSplitShell } from "@/components/auth/auth-split-shell";
 
 type Step = "form" | "otp" | "success";
 
@@ -48,6 +48,9 @@ interface OtpState {
   simulatedOtp?: string;
   formValues: FormValues;
 }
+
+const INPUT_BASE =
+  "w-full border rounded-[12px] px-3.5 py-2.5 text-[13.5px] bg-[var(--in)] text-[var(--ink)] placeholder:text-[var(--mut)]/80 transition-colors focus:outline-none focus:bg-[var(--card)] focus-visible:ring-2 focus-visible:ring-[var(--brand)]/25";
 
 export default function DaftarPage() {
   const router = useRouter();
@@ -238,328 +241,354 @@ export default function DaftarPage() {
 
   if (step === "success") {
     return (
-      <div className="flex flex-col items-center justify-center min-h-screen px-6 py-8 text-center">
-        <div className="bg-[var(--card)] border border-[var(--line)] rounded-[24px] p-7 shadow-sm max-w-xs w-full flex flex-col items-center">
+      <AuthSplitShell
+        variant="member"
+        heroTitle="Selamat datang di program poin kami"
+        heroSubtitle="Kartu member digital Anda sudah aktif dan siap digunakan saat bertransaksi di kasir."
+        brandName={displayBrandName}
+        logoUrl={displayLogo}
+        brandColor={activeBrand?.primaryColor}
+        formTitle="Selamat Bergabung!"
+        formSubtitle="Pendaftaran member Anda berhasil diselesaikan"
+      >
+        <div className="flex flex-col items-center text-center py-2">
           <div className="w-16 h-16 rounded-full bg-[var(--mint)] text-[var(--brand)] flex items-center justify-center mb-4">
             <PartyPopper className="w-8 h-8" />
           </div>
-          <h1 className="text-[20px] font-extrabold text-[var(--ink)] mb-2">
-            Selamat Bergabung!
-          </h1>
           <p className="text-[13px] text-[var(--mut)] mb-4 leading-relaxed">
-            Pendaftaran berhasil! Anda mendapatkan bonus sambutan:
+            Anda mendapatkan bonus sambutan:
           </p>
-          <div className="bg-[var(--mint)] border border-[var(--brand)]/20 rounded-[14px] px-4 py-2.5 mb-6">
-            <span className="text-[22px] font-black text-[var(--brand)]">
+          <div className="bg-[var(--mint)] border border-[var(--brand)]/20 rounded-[14px] px-5 py-3 mb-6">
+            <span className="text-[24px] font-bold tabular-nums text-[var(--brand)]">
               +{bonusPoints} Poin
             </span>
           </div>
           <button
             type="button"
             onClick={() => router.push("/member/beranda")}
-            className="w-full bg-[var(--btn)] text-white rounded-[12px] py-3 text-[14px] font-bold shadow-xs hover:opacity-95 active:scale-[0.99] transition-all cursor-pointer"
+            className="w-full bg-[var(--btn)] text-white rounded-[12px] py-3.5 text-[14px] font-semibold shadow-sm hover:opacity-95 active:scale-[0.99] transition-all cursor-pointer"
           >
             Buka Kartu Member →
           </button>
         </div>
-      </div>
+      </AuthSplitShell>
     );
   }
 
   if (step === "otp") {
     return (
-      <div className="flex flex-col min-h-screen px-5 py-8 justify-center">
-        <div className="flex flex-col items-center mb-6">
-          <div className="w-20 h-20 rounded-[18px] bg-white p-1 border border-[var(--line)] shadow-sm flex items-center justify-center overflow-hidden">
-            <Image
-              src="/logo.png"
-              alt="Logo Kopi Nuri"
-              width={74}
-              height={74}
-              className="w-full h-full object-contain scale-105"
+      <AuthSplitShell
+        variant="member"
+        heroTitle="Satu langkah lagi menuju poin pertama"
+        heroSubtitle="Kami memastikan nomor WhatsApp Anda terhubung aman untuk pengiriman poin dan info promo."
+        brandName={displayBrandName}
+        logoUrl={displayLogo}
+        brandColor={activeBrand?.primaryColor}
+        formTitle="Verifikasi OTP"
+        formSubtitle={`Masukkan kode yang dikirim ke ${otpState?.phone ?? ""}`}
+      >
+        {/* Banner Mode Simulasi */}
+        {otpState?.simulatedOtp && (
+          <div className="bg-[var(--warnbg)] border border-[var(--warn)]/30 rounded-[14px] p-3.5 mb-4">
+            <p className="text-[11px] font-semibold text-[var(--warn)] mb-0.5">
+              Mode Uji (Simulasi OTP)
+            </p>
+            <p className="text-[13px] text-[var(--ink)]">
+              Kode OTP Anda:{" "}
+              <span className="font-mono font-bold text-[16px] tracking-widest text-[var(--brand)]">
+                {otpState.simulatedOtp}
+              </span>
+            </p>
+          </div>
+        )}
+
+        <div className="space-y-4">
+          <div>
+            <label
+              htmlFor="otp-input"
+              className="block text-[12.5px] font-medium text-[var(--ink)] mb-1.5 text-center"
+            >
+              Kode OTP (6 Digit)
+            </label>
+            <input
+              id="otp-input"
+              type="text"
+              inputMode="numeric"
+              maxLength={6}
+              value={otpInput}
+              onChange={(e) =>
+                setOtpInput(e.target.value.replace(/\D/g, "").slice(0, 6))
+              }
+              placeholder="••••••"
+              className="w-full border border-[var(--line)] bg-[var(--in)] text-[var(--ink)] rounded-[14px] px-4 py-3 text-center text-[22px] tracking-[0.4em] font-mono font-bold focus:outline-none focus:bg-[var(--card)] focus:border-[var(--brand)] focus-visible:ring-2 focus-visible:ring-[var(--brand)]/25"
             />
           </div>
+
+          <button
+            type="button"
+            onClick={handleVerifyAndRegister}
+            disabled={isPending || otpInput.length !== 6}
+            className="w-full bg-[var(--btn)] text-white rounded-[12px] py-3.5 text-[14px] font-semibold shadow-sm hover:opacity-95 active:scale-[0.99] transition-all disabled:opacity-50 flex items-center justify-center gap-2 cursor-pointer"
+          >
+            {isPending && <Loader2 className="w-4 h-4 animate-spin" />}
+            Verifikasi &amp; Selesai
+          </button>
+
+          <button
+            type="button"
+            onClick={handleResend}
+            disabled={resendCooldown > 0 || isPending}
+            className="w-full text-[var(--brand)] text-[12.5px] font-semibold py-2 disabled:text-[var(--mut)] cursor-pointer"
+          >
+            {resendCooldown > 0
+              ? `Kirim ulang dalam ${resendCooldown}s`
+              : "Kirim ulang kode OTP"}
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setStep("form")}
+            className="w-full text-[var(--mut)] hover:text-[var(--ink)] text-[12.5px] font-medium py-1 cursor-pointer"
+          >
+            ← Ubah nomor atau data
+          </button>
         </div>
-
-        <div className="bg-[var(--card)] border border-[var(--line)] rounded-[22px] p-6 shadow-sm">
-          <h2 className="text-[17px] font-extrabold text-[var(--ink)] mb-1">
-            Verifikasi OTP
-          </h2>
-          <p className="text-[12.5px] text-[var(--mut)] mb-4">
-            Masukkan kode yang dikirim ke <b>{otpState?.phone}</b>
-          </p>
-
-          {/* Banner Mode Simulasi */}
-          {otpState?.simulatedOtp && (
-            <div className="bg-[var(--warnbg)] border border-[var(--warn)]/30 rounded-[14px] p-3.5 mb-4">
-              <p className="text-[11px] font-bold text-[var(--warn)] mb-0.5">
-                🔧 Mode Uji (Simulasi OTP)
-              </p>
-              <p className="text-[13px] text-[var(--ink)]">
-                Kode OTP Anda:{" "}
-                <span className="font-mono font-black text-[16px] tracking-widest text-[var(--brand)]">
-                  {otpState.simulatedOtp}
-                </span>
-              </p>
-            </div>
-          )}
-
-          <div className="space-y-4">
-            <div>
-              <label className="block text-[12px] font-bold text-[var(--ink)] mb-1.5 text-center">
-                Kode OTP (6 Digit)
-              </label>
-              <input
-                type="text"
-                inputMode="numeric"
-                maxLength={6}
-                value={otpInput}
-                onChange={(e) =>
-                  setOtpInput(e.target.value.replace(/\D/g, "").slice(0, 6))
-                }
-                placeholder="••••••"
-                className="w-full border border-[var(--line)] bg-[var(--in)] text-[var(--ink)] rounded-[14px] px-4 py-3 text-center text-[22px] tracking-[0.4em] font-mono font-extrabold focus:outline-none focus:border-[var(--brand)]"
-              />
-            </div>
-
-            <button
-              type="button"
-              onClick={handleVerifyAndRegister}
-              disabled={isPending || otpInput.length !== 6}
-              className="w-full bg-[var(--btn)] text-white rounded-[12px] py-3 text-[14px] font-bold shadow-xs hover:opacity-95 active:scale-[0.99] transition-all disabled:opacity-50 flex items-center justify-center gap-2 cursor-pointer"
-            >
-              {isPending && <Loader2 className="w-4 h-4 animate-spin" />}
-              Verifikasi & Selesai
-            </button>
-
-            <button
-              type="button"
-              onClick={handleResend}
-              disabled={resendCooldown > 0 || isPending}
-              className="w-full text-[var(--brand)] text-[12.5px] font-bold py-2 disabled:text-[var(--mut)] cursor-pointer"
-            >
-              {resendCooldown > 0
-                ? `Kirim ulang dalam ${resendCooldown}s`
-                : "Kirim ulang kode OTP"}
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setStep("form")}
-              className="w-full text-[var(--mut)] hover:text-[var(--ink)] text-[12.5px] font-medium py-1 cursor-pointer"
-            >
-              ← Ubah nomor atau data
-            </button>
-          </div>
-        </div>
-      </div>
+      </AuthSplitShell>
     );
   }
 
   // Step: form
   return (
-    <div className="flex flex-col min-h-screen px-5 py-8 justify-center">
-      <div className="flex flex-col items-center mb-6">
-        <div className="w-20 h-20 rounded-[18px] bg-white p-1 border border-[var(--line)] shadow-sm flex items-center justify-center overflow-hidden">
-          {displayLogo ? (
-            <Image
-              src={displayLogo}
-              alt={`Logo ${displayBrandName}`}
-              width={74}
-              height={74}
-              className="w-full h-full object-contain scale-105"
-            />
-          ) : (
-            <div
-              className="w-full h-full rounded-[14px] flex items-center justify-center text-white font-black text-xl"
-              style={{ backgroundColor: activeBrand?.primaryColor || "#334155" }}
-            >
-              {displayBrandName.slice(0, 2).toUpperCase()}
-            </div>
-          )}
+    <AuthSplitShell
+      variant="member"
+      heroTitle="Gabung dan nikmati reward spesial"
+      heroSubtitle="Daftar sekali untuk mengumpulkan poin di setiap transaksi, naik level, dan tukar voucher eksklusif."
+      brandName={displayBrandName}
+      logoUrl={displayLogo}
+      brandColor={activeBrand?.primaryColor}
+      formTitle="Daftar Member Baru"
+      formSubtitle={
+        activeBranch ? `Outlet ${activeBranch.name}` : "Lengkapi data diri Anda"
+      }
+      footer={
+        <div>
+          <div className="relative flex items-center justify-center my-4">
+            <span className="w-full border-t border-[var(--line)]" />
+            <span className="px-3 text-[12px] text-[var(--mut)] bg-[var(--card)] whitespace-nowrap">
+              Sudah punya akun?
+            </span>
+            <span className="w-full border-t border-[var(--line)]" />
+          </div>
+          <Link
+            href="/member/login"
+            className="w-full inline-flex items-center justify-center gap-2 border border-[var(--line)] bg-[var(--card)] hover:bg-[var(--in)] text-[var(--ink)] rounded-[12px] px-3 py-2.5 text-[13px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand)]/25"
+          >
+            <LogIn size={15} className="text-[var(--brand)] shrink-0" />
+            <span>Masuk ke Portal Member</span>
+          </Link>
         </div>
-        <h1 className="text-[19px] font-extrabold text-[var(--ink)] mt-3 tracking-tight">
-          Daftar Member Baru
-        </h1>
-        <p className="text-[12px] text-[var(--mut)] text-center">
-          {displayBrandName}
-          {activeBranch ? ` — Outlet ${activeBranch.name}` : ""}
-        </p>
-      </div>
+      }
+    >
+      {errors.general && (
+        <div
+          role="alert"
+          className="bg-[var(--badbg)] border border-[var(--bad)]/20 rounded-[12px] p-3 mb-4 text-[12.5px] font-medium text-[var(--bad)]"
+        >
+          {errors.general}
+        </div>
+      )}
 
-      <div className="bg-[var(--card)] border border-[var(--line)] rounded-[22px] p-6 shadow-sm">
-        {errors.general && (
-          <div className="bg-[var(--badbg)] border border-[var(--bad)]/20 rounded-[12px] p-3 mb-4 text-[12.5px] font-semibold text-[var(--bad)]">
-            {errors.general}
+      <div className="space-y-3.5">
+        {brands.length > 1 && (
+          <div>
+            <label
+              htmlFor="reg-brand"
+              className="block text-[12px] font-medium text-[var(--ink)] mb-1"
+            >
+              Brand
+            </label>
+            <select
+              id="reg-brand"
+              value={selectedBrandId}
+              onChange={(e) => {
+                const nextBrandId = e.target.value;
+                setSelectedBrandId(nextBrandId);
+                const nextBrand = brands.find((b) => b.id === nextBrandId);
+                setSelectedBranchId(nextBrand?.branches[0]?.id ?? "");
+              }}
+              className={`${INPUT_BASE} border-[var(--line)] focus:border-[var(--brand)]`}
+            >
+              {brands.map((b) => (
+                <option key={b.id} value={b.id}>
+                  {b.name}
+                </option>
+              ))}
+            </select>
           </div>
         )}
 
-        <div className="space-y-3.5">
-          {brands.length > 1 && (
-            <div>
-              <label className="block text-[12px] font-bold text-[var(--ink)] mb-1">
-                Brand
-              </label>
-              <select
-                value={selectedBrandId}
-                onChange={(e) => {
-                  const nextBrandId = e.target.value;
-                  setSelectedBrandId(nextBrandId);
-                  const nextBrand = brands.find((b) => b.id === nextBrandId);
-                  setSelectedBranchId(nextBrand?.branches[0]?.id ?? "");
-                }}
-                className="w-full border border-[var(--line)] rounded-[12px] px-3.5 py-2.5 text-[13.5px] bg-[var(--in)] text-[var(--ink)] focus:outline-none focus:border-[var(--brand)]"
-              >
-                {brands.map((b) => (
-                  <option key={b.id} value={b.id}>
-                    {b.name}
-                  </option>
-                ))}
-              </select>
-            </div>
-          )}
-
-          {activeBranches.length > 1 && (
-            <div>
-              <label className="block text-[12px] font-bold text-[var(--ink)] mb-1">
-                Outlet
-              </label>
-              <select
-                value={selectedBranchId}
-                onChange={(e) => setSelectedBranchId(e.target.value)}
-                className="w-full border border-[var(--line)] rounded-[12px] px-3.5 py-2.5 text-[13.5px] bg-[var(--in)] text-[var(--ink)] focus:outline-none focus:border-[var(--brand)]"
-              >
-                {activeBranches.map((br) => (
-                  <option key={br.id} value={br.id}>
-                    {br.name}
-                  </option>
-                ))}
-              </select>
-            </div>
-          )}
-
-          {/* Nama */}
+        {activeBranches.length > 1 && (
           <div>
-            <label className="block text-[12px] font-bold text-[var(--ink)] mb-1">
-              Nama Lengkap *
-            </label>
-            <input
-              type="text"
-              value={form.name}
-              onChange={(e) => handleFormChange("name", e.target.value)}
-              placeholder="Masukkan nama Anda"
-              className={`w-full border rounded-[12px] px-3.5 py-2.5 text-[13.5px] bg-[var(--in)] text-[var(--ink)] focus:outline-none ${
-                errors.name
-                  ? "border-[var(--bad)]"
-                  : "border-[var(--line)] focus:border-[var(--brand)]"
-              }`}
-            />
-            {errors.name && (
-              <p className="text-[11px] text-[var(--bad)] mt-1 font-semibold">
-                {errors.name}
-              </p>
-            )}
-          </div>
-
-          {/* HP */}
-          <div>
-            <label className="block text-[12px] font-bold text-[var(--ink)] mb-1">
-              Nomor WhatsApp *
-            </label>
-            <input
-              type="tel"
-              inputMode="numeric"
-              value={form.phone}
-              onChange={(e) => handleFormChange("phone", e.target.value)}
-              placeholder="08xx atau 62xx"
-              className={`w-full border rounded-[12px] px-3.5 py-2.5 text-[13.5px] bg-[var(--in)] text-[var(--ink)] focus:outline-none ${
-                errors.phone
-                  ? "border-[var(--bad)]"
-                  : "border-[var(--line)] focus:border-[var(--brand)]"
-              }`}
-            />
-            {errors.phone && (
-              <p className="text-[11px] text-[var(--bad)] mt-1 font-semibold">
-                {errors.phone}
-              </p>
-            )}
-          </div>
-
-          {/* Kategori Status */}
-          <div>
-            <span
-              id="segment-label"
-              className="block text-[12px] font-bold text-[var(--ink)] mb-1.5"
+            <label
+              htmlFor="reg-branch"
+              className="block text-[12px] font-medium text-[var(--ink)] mb-1"
             >
-              Status / Kategori *
-            </span>
-            <div
-              role="radiogroup"
-              aria-labelledby="segment-label"
-              className="grid grid-cols-2 gap-2"
-            >
-              {SEGMENT_OPTIONS.map((opt) => {
-                const selected = form.segment === opt.value;
-                return (
-                  <button
-                    key={opt.value}
-                    type="button"
-                    role="radio"
-                    aria-checked={selected}
-                    onClick={() => handleFormChange("segment", opt.value)}
-                    className={`rounded-[12px] px-3.5 py-2.5 text-[13px] font-bold border text-left transition-colors cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand)] ${
-                      selected
-                        ? "border-[var(--brand)] bg-[var(--mint)] text-[var(--brand)]"
-                        : errors.segment
-                        ? "border-[var(--bad)] bg-[var(--in)] text-[var(--ink)]"
-                        : "border-[var(--line)] bg-[var(--in)] text-[var(--ink)] hover:border-[var(--brand)]/50"
-                    }`}
-                  >
-                    {opt.label}
-                  </button>
-                );
-              })}
-            </div>
-            {errors.segment && (
-              <p className="text-[11px] text-[var(--bad)] mt-1 font-semibold">
-                {errors.segment}
-              </p>
-            )}
-          </div>
-
-          {/* Email */}
-          <div>
-            <label className="block text-[12px] font-bold text-[var(--ink)] mb-1">
-              Alamat Email *
+              Outlet
             </label>
-            <input
-              type="email"
-              value={form.email}
-              onChange={(e) => handleFormChange("email", e.target.value)}
-              placeholder="email@contoh.com"
-              className={`w-full border rounded-[12px] px-3.5 py-2.5 text-[13.5px] bg-[var(--in)] text-[var(--ink)] focus:outline-none ${
-                errors.email
-                  ? "border-[var(--bad)]"
-                  : "border-[var(--line)] focus:border-[var(--brand)]"
-              }`}
-            />
-            <p className="text-[11px] text-[var(--mut)] mt-1">
-              Wajib diisi dengan email aktif untuk verifikasi jika lupa kata sandi.
+            <select
+              id="reg-branch"
+              value={selectedBranchId}
+              onChange={(e) => setSelectedBranchId(e.target.value)}
+              className={`${INPUT_BASE} border-[var(--line)] focus:border-[var(--brand)]`}
+            >
+              {activeBranches.map((br) => (
+                <option key={br.id} value={br.id}>
+                  {br.name}
+                </option>
+              ))}
+            </select>
+          </div>
+        )}
+
+        {/* Nama */}
+        <div>
+          <label
+            htmlFor="member-reg-name"
+            className="block text-[12px] font-medium text-[var(--ink)] mb-1"
+          >
+            Nama Lengkap *
+          </label>
+          <input
+            id="member-reg-name"
+            type="text"
+            value={form.name}
+            onChange={(e) => handleFormChange("name", e.target.value)}
+            placeholder="Masukkan nama Anda"
+            className={`${INPUT_BASE} ${
+              errors.name
+                ? "border-[var(--bad)]"
+                : "border-[var(--line)] focus:border-[var(--brand)]"
+            }`}
+          />
+          {errors.name && (
+            <p className="text-[11px] text-[var(--bad)] mt-1 font-medium">
+              {errors.name}
             </p>
-            {errors.email && (
-              <p className="text-[11px] text-[var(--bad)] mt-1 font-semibold">
-                {errors.email}
-              </p>
-            )}
-          </div>
+          )}
+        </div>
 
-          {/* Kata Sandi */}
+        {/* HP */}
+        <div>
+          <label
+            htmlFor="member-reg-phone"
+            className="block text-[12px] font-medium text-[var(--ink)] mb-1"
+          >
+            Nomor WhatsApp *
+          </label>
+          <input
+            id="member-reg-phone"
+            type="tel"
+            inputMode="numeric"
+            value={form.phone}
+            onChange={(e) => handleFormChange("phone", e.target.value)}
+            placeholder="08xx atau 62xx"
+            className={`${INPUT_BASE} ${
+              errors.phone
+                ? "border-[var(--bad)]"
+                : "border-[var(--line)] focus:border-[var(--brand)]"
+            }`}
+          />
+          {errors.phone && (
+            <p className="text-[11px] text-[var(--bad)] mt-1 font-medium">
+              {errors.phone}
+            </p>
+          )}
+        </div>
+
+        {/* Kategori Status */}
+        <div>
+          <span
+            id="segment-label"
+            className="block text-[12px] font-medium text-[var(--ink)] mb-1.5"
+          >
+            Status / Kategori *
+          </span>
+          <div
+            role="radiogroup"
+            aria-labelledby="segment-label"
+            className="grid grid-cols-2 gap-2"
+          >
+            {SEGMENT_OPTIONS.map((opt) => {
+              const selected = form.segment === opt.value;
+              return (
+                <button
+                  key={opt.value}
+                  type="button"
+                  role="radio"
+                  aria-checked={selected}
+                  onClick={() => handleFormChange("segment", opt.value)}
+                  className={`rounded-[12px] px-3.5 py-2.5 text-[13px] font-medium border text-left transition-colors cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand)]/30 ${
+                    selected
+                      ? "border-[var(--brand)] bg-[var(--mint)] text-[var(--brand)] font-semibold"
+                      : errors.segment
+                      ? "border-[var(--bad)] bg-[var(--in)] text-[var(--ink)]"
+                      : "border-[var(--line)] bg-[var(--in)] text-[var(--ink)] hover:border-[var(--brand)]/50"
+                  }`}
+                >
+                  {opt.label}
+                </button>
+              );
+            })}
+          </div>
+          {errors.segment && (
+            <p className="text-[11px] text-[var(--bad)] mt-1 font-medium">
+              {errors.segment}
+            </p>
+          )}
+        </div>
+
+        {/* Email */}
+        <div>
+          <label
+            htmlFor="member-reg-email"
+            className="block text-[12px] font-medium text-[var(--ink)] mb-1"
+          >
+            Alamat Email *
+          </label>
+          <input
+            id="member-reg-email"
+            type="email"
+            value={form.email}
+            onChange={(e) => handleFormChange("email", e.target.value)}
+            placeholder="email@contoh.com"
+            className={`${INPUT_BASE} ${
+              errors.email
+                ? "border-[var(--bad)]"
+                : "border-[var(--line)] focus:border-[var(--brand)]"
+            }`}
+          />
+          <p className="text-[11px] text-[var(--mut)] mt-1 leading-snug">
+            Wajib diisi dengan email aktif untuk verifikasi jika lupa kata sandi.
+          </p>
+          {errors.email && (
+            <p className="text-[11px] text-[var(--bad)] mt-1 font-medium">
+              {errors.email}
+            </p>
+          )}
+        </div>
+
+        {/* Kata Sandi & Konfirmasi */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div>
-            <label className="block text-[12px] font-bold text-[var(--ink)] mb-1">
-              Kata Sandi (min. 6 karakter, huruf/angka) *
+            <label
+              htmlFor="member-reg-pin"
+              className="block text-[12px] font-medium text-[var(--ink)] mb-1"
+            >
+              Kata Sandi *
             </label>
             <div className="relative">
               <input
+                id="member-reg-pin"
                 type={showPin ? "text" : "password"}
                 autoComplete="new-password"
                 maxLength={64}
@@ -567,8 +596,8 @@ export default function DaftarPage() {
                 onChange={(e) =>
                   handleFormChange("pin", e.target.value.replace(/\s/g, ""))
                 }
-                placeholder="Minimal 6 karakter (huruf atau angka)"
-                className={`w-full border rounded-[12px] px-3.5 py-2.5 pr-12 text-[13.5px] bg-[var(--in)] text-[var(--ink)] focus:outline-none ${
+                placeholder="Min. 6 karakter"
+                className={`${INPUT_BASE} pr-10 ${
                   errors.pin
                     ? "border-[var(--bad)]"
                     : "border-[var(--line)] focus:border-[var(--brand)]"
@@ -577,28 +606,28 @@ export default function DaftarPage() {
               <button
                 type="button"
                 onClick={() => setShowPin(!showPin)}
-                className="absolute right-3 top-1/2 -translate-y-1/2 text-[var(--mut)] hover:text-[var(--ink)]"
+                aria-label={showPin ? "Sembunyikan kata sandi" : "Tampilkan kata sandi"}
+                className="absolute right-1 top-1/2 -translate-y-1/2 w-9 h-9 rounded-[9px] flex items-center justify-center text-[var(--mut)] hover:text-[var(--ink)] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand)]/30"
               >
-                {showPin ? (
-                  <EyeOff className="w-4 h-4" />
-                ) : (
-                  <Eye className="w-4 h-4" />
-                )}
+                {showPin ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
               </button>
             </div>
             {errors.pin && (
-              <p className="text-[11px] text-[var(--bad)] mt-1 font-semibold">
+              <p className="text-[11px] text-[var(--bad)] mt-1 font-medium">
                 {errors.pin}
               </p>
             )}
           </div>
 
-          {/* Konfirmasi Kata Sandi */}
           <div>
-            <label className="block text-[12px] font-bold text-[var(--ink)] mb-1">
-              Konfirmasi Kata Sandi *
+            <label
+              htmlFor="member-reg-pin-confirm"
+              className="block text-[12px] font-medium text-[var(--ink)] mb-1"
+            >
+              Konfirmasi Sandi *
             </label>
             <input
+              id="member-reg-pin-confirm"
               type={showPin ? "text" : "password"}
               autoComplete="new-password"
               maxLength={64}
@@ -609,84 +638,74 @@ export default function DaftarPage() {
                   e.target.value.replace(/\s/g, "")
                 )
               }
-              placeholder="Ulangi kata sandi"
-              className={`w-full border rounded-[12px] px-3.5 py-2.5 text-[13.5px] bg-[var(--in)] text-[var(--ink)] focus:outline-none ${
+              placeholder="Ulangi sandi"
+              className={`${INPUT_BASE} ${
                 errors.pinConfirm
                   ? "border-[var(--bad)]"
                   : "border-[var(--line)] focus:border-[var(--brand)]"
               }`}
             />
             {errors.pinConfirm && (
-              <p className="text-[11px] text-[var(--bad)] mt-1 font-semibold">
+              <p className="text-[11px] text-[var(--bad)] mt-1 font-medium">
                 {errors.pinConfirm}
               </p>
             )}
           </div>
+        </div>
 
-          {/* WhatsApp opt-in */}
-          <label className="flex items-start gap-2.5 cursor-pointer pt-1">
+        {/* WhatsApp opt-in */}
+        <label className="flex items-start gap-2.5 cursor-pointer py-0.5">
+          <input
+            type="checkbox"
+            checked={form.waOptIn}
+            onChange={(e) => handleFormChange("waOptIn", e.target.checked)}
+            className="mt-0.5 w-4 h-4 rounded-[4px] accent-[var(--brand)] shrink-0"
+          />
+          <span className="text-[12px] text-[var(--mut)] leading-snug">
+            Kirim info poin &amp; penawaran spesial lewat WhatsApp
+          </span>
+        </label>
+
+        {/* Persetujuan Syarat & Privasi (FR24 - Wajib) */}
+        <div>
+          <label className="flex items-start gap-2.5 cursor-pointer py-0.5">
             <input
               type="checkbox"
-              checked={form.waOptIn}
-              onChange={(e) => handleFormChange("waOptIn", e.target.checked)}
-              className="mt-0.5 w-4 h-4 rounded-[4px] accent-[var(--brand)]"
+              checked={form.acceptedTerms}
+              onChange={(e) =>
+                handleFormChange("acceptedTerms", e.target.checked)
+              }
+              className="mt-0.5 w-4 h-4 rounded-[4px] accent-[var(--brand)] shrink-0"
             />
-            <span className="text-[12px] text-[var(--mut)] leading-snug">
-              Kirim info poin & penawaran spesial lewat WhatsApp
+            <span className="text-[12px] text-[var(--ink)] leading-snug">
+              Saya menyetujui{" "}
+              <Link
+                href="/member/kebijakan"
+                target="_blank"
+                className="text-[var(--brand)] font-semibold underline"
+              >
+                Syarat &amp; Ketentuan Program Poin dan Kebijakan Privasi
+              </Link>{" "}
+              *
             </span>
           </label>
-
-          {/* Persetujuan Syarat & Privasi (FR24 - Wajib) */}
-          <div className="pt-0.5">
-            <label className="flex items-start gap-2.5 cursor-pointer">
-              <input
-                type="checkbox"
-                checked={form.acceptedTerms}
-                onChange={(e) =>
-                  handleFormChange("acceptedTerms", e.target.checked)
-                }
-                className="mt-0.5 w-4 h-4 rounded-[4px] accent-[var(--brand)]"
-              />
-              <span className="text-[12px] text-[var(--ink)] leading-snug">
-                Saya menyetujui{" "}
-                <Link
-                  href="/member/kebijakan"
-                  target="_blank"
-                  className="text-[var(--brand)] font-bold underline"
-                >
-                  Syarat &amp; Ketentuan Program Poin dan Kebijakan Privasi
-                </Link>{" "}
-                *
-              </span>
-            </label>
-            {errors.acceptedTerms && (
-              <p className="text-[11px] text-[var(--bad)] mt-1 font-semibold">
-                {errors.acceptedTerms}
-              </p>
-            )}
-          </div>
-
-          <button
-            type="button"
-            onClick={handleRequestOtp}
-            disabled={isPending}
-            className="w-full bg-[var(--btn)] text-white rounded-[12px] py-3 text-[14px] font-bold shadow-xs hover:opacity-95 active:scale-[0.99] transition-all disabled:opacity-50 flex items-center justify-center gap-2 mt-2 cursor-pointer"
-          >
-            {isPending && <Loader2 className="w-4 h-4 animate-spin" />}
-            Lanjutkan ke Verifikasi
-          </button>
+          {errors.acceptedTerms && (
+            <p className="text-[11px] text-[var(--bad)] mt-1 font-medium">
+              {errors.acceptedTerms}
+            </p>
+          )}
         </div>
-      </div>
 
-      <p className="text-center text-[13px] text-[var(--mut)] mt-6">
-        Sudah punya akun member?{" "}
-        <Link
-          href="/member/login"
-          className="text-[var(--brand)] font-bold hover:underline"
+        <button
+          type="button"
+          onClick={handleRequestOtp}
+          disabled={isPending}
+          className="w-full bg-[var(--btn)] text-white rounded-[12px] py-3.5 text-[14px] font-semibold shadow-sm hover:opacity-95 active:scale-[0.99] transition-all disabled:opacity-50 flex items-center justify-center gap-2 mt-1 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand)]/35"
         >
-          Masuk di sini
-        </Link>
-      </p>
-    </div>
+          {isPending && <Loader2 className="w-4 h-4 animate-spin" />}
+          Lanjutkan ke Verifikasi
+        </button>
+      </div>
+    </AuthSplitShell>
   );
 }

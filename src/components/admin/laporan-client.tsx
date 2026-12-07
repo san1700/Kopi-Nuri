@@ -165,8 +165,8 @@ export function LaporanClient({ data }: LaporanProps) {
   return (
     <div>
       <PageHeader
-        title="Laporan &amp; export data"
-        subtitle="Ringkasan per shift dan export CSV transaksi serta riwayat poin."
+        title="Laporan & export"
+        subtitle="Rekap shift, void transaksi & export CSV"
         actions={
           <>
             <button

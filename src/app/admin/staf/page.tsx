@@ -29,7 +29,6 @@ interface CashierRow {
 
 export default function AdminStafPage() {
   const [users, setUsers] = useState<CashierRow[]>([]);
-  const [branchName, setBranchName] = useState("");
   const [loading, setLoading] = useState(true);
   const [isPending, startTransition] = useTransition();
 
@@ -46,7 +45,6 @@ export default function AdminStafPage() {
       .then((res) => {
         if (!mounted) return;
         setUsers(res.users as CashierRow[]);
-        setBranchName(res.branchName);
         setLoading(false);
       })
       .catch((err: unknown) => {
@@ -131,8 +129,8 @@ export default function AdminStafPage() {
   return (
     <div>
       <PageHeader
-        title={`Akun kasir — ${branchName || "Outlet"}`}
-        subtitle="Kelola akun kasir khusus untuk outlet Anda."
+        title="Akun kasir"
+        subtitle="Kelola akses kasir outlet"
         actions={
           <button
             type="button"

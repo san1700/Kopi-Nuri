@@ -1,4 +1,5 @@
 import React from "react";
+import { PageHeaderBridge } from "@/components/page-header-context";
 
 export function PageHeader({
   title,
@@ -9,20 +10,7 @@ export function PageHeader({
   subtitle?: string;
   actions?: React.ReactNode;
 }) {
-  return (
-    <div className="flex flex-wrap items-center gap-3 mb-5">
-      <div className="min-w-0">
-        <h1 className="text-[24px] font-extrabold tracking-[-0.4px] text-[var(--ink)] leading-tight">
-          {title}
-        </h1>
-        {subtitle && (
-          <p className="text-[14px] text-[var(--mut)] mt-0.5">{subtitle}</p>
-        )}
-      </div>
-      <div className="flex-1" />
-      {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
-    </div>
-  );
+  return <PageHeaderBridge title={title} subtitle={subtitle} actions={actions} />;
 }
 
 export function StatCard({
@@ -30,33 +18,40 @@ export function StatCard({
   value,
   icon,
   sub,
+  sideVisual,
   valueClassName = "",
 }: {
   label: string;
   value: React.ReactNode;
   icon?: React.ReactNode;
   sub?: React.ReactNode;
+  sideVisual?: React.ReactNode;
   valueClassName?: string;
 }) {
   return (
     <div
-      className="bg-[var(--card)] border border-[var(--line)] rounded-[20px] px-5 py-[18px]"
+      className="bg-[var(--card)] border border-[var(--line)] rounded-[20px] px-5 py-[18px] flex flex-col justify-between min-w-0"
       style={{ boxShadow: "var(--sh)" }}
     >
-      <div className="flex items-center justify-between gap-2 text-[var(--mut)] font-medium text-[14px]">
-        <span>{label}</span>
-        {icon && (
-          <span className="w-9 h-9 rounded-[11px] bg-[var(--in)] border border-[var(--line)] text-[var(--brand)] grid place-items-center shrink-0">
-            {icon}
-          </span>
-        )}
+      <div>
+        <div className="flex items-center justify-between gap-2 text-[var(--mut)] font-medium text-[13px] leading-5">
+          <span className="truncate">{label}</span>
+          {icon && (
+            <span className="w-8 h-8 rounded-[10px] bg-[var(--in)] border border-[var(--line)] text-[var(--brand)] grid place-items-center shrink-0">
+              {icon}
+            </span>
+          )}
+        </div>
+        <div className="flex items-center justify-between gap-2.5 mt-2.5 mb-1.5 min-w-0">
+          <div
+            className={`text-[24px] min-[1380px]:text-[28px] font-bold tracking-[-0.025em] leading-[1.2] tabular-nums text-[var(--ink)] min-w-0 truncate ${valueClassName}`}
+          >
+            {value}
+          </div>
+          {sideVisual && <div className="shrink-0">{sideVisual}</div>}
+        </div>
       </div>
-      <div
-        className={`text-[28px] font-extrabold tracking-[-0.6px] tabular-nums mt-2.5 mb-1 text-[var(--ink)] ${valueClassName}`}
-      >
-        {value}
-      </div>
-      {sub && <div className="text-[12.5px] text-[var(--mut)]">{sub}</div>}
+      {sub && <div className="text-[12px] font-normal leading-[1.4] text-[var(--mut)]">{sub}</div>}
     </div>
   );
 }
@@ -78,7 +73,7 @@ export function StatusPill({
   };
   return (
     <span
-      className={`inline-flex items-center gap-1 text-[12px] font-bold px-2.5 py-[3px] rounded-full whitespace-nowrap ${styles[variant]}`}
+      className={`inline-flex items-center gap-1 text-[12px] leading-4 font-semibold px-2.5 py-[3px] rounded-full whitespace-nowrap ${styles[variant]}`}
     >
       {children}
     </span>
@@ -101,8 +96,8 @@ export function EmptyState({
       <div className="w-[52px] h-[52px] rounded-[16px] bg-[var(--mint)] text-[var(--brand)] grid place-items-center mx-auto mb-3">
         {icon}
       </div>
-      <b className="block text-[var(--ink)] mb-1 font-bold">{title}</b>
-      {description && <div className="text-[13px] text-[var(--mut)]">{description}</div>}
+      <b className="block text-[15px] text-[var(--ink)] mb-1 font-semibold tracking-[-0.015em]">{title}</b>
+      {description && <div className="text-[13.5px] leading-[1.45] text-[var(--mut)]">{description}</div>}
       {action && <div className="mt-4">{action}</div>}
     </div>
   );
@@ -127,7 +122,7 @@ export function DataTable({
             {columns.map((col, idx) => (
               <th
                 key={idx}
-                className={`text-left text-[12.5px] font-semibold text-[var(--mut)] px-3.5 py-2.5 bg-[var(--bg)] ${
+                className={`text-left text-[12px] leading-4 font-semibold text-[var(--mut)] px-3.5 py-2.5 bg-[var(--bg)] ${
                   idx === 0 ? "rounded-l-[10px]" : ""
                 } ${idx === columns.length - 1 ? "rounded-r-[10px]" : ""}`}
               >
@@ -164,9 +159,9 @@ export function FormField({
   className?: string;
 }) {
   return (
-    <label className={`grid gap-1.5 font-semibold text-[13px] text-[var(--ink)] ${className}`}>
+    <label className={`grid gap-1.5 font-medium text-[13px] text-[var(--ink)] ${className}`}>
       <span>{label}</span>
-      {hint && <small className="text-[var(--mut)] font-normal text-[12px] -mt-1">{hint}</small>}
+      {hint && <small className="text-[var(--mut)] font-normal text-[12px] leading-[1.35] -mt-1">{hint}</small>}
       {children}
     </label>
   );
@@ -193,7 +188,7 @@ export function SegmentedControl<T extends string>({
             key={opt.value}
             type="button"
             onClick={() => onChange(opt.value)}
-            className={`px-4 py-[7px] rounded-[9px] text-[13px] font-semibold transition-colors cursor-pointer ${
+            className={`px-4 py-[7px] rounded-[9px] text-[13px] font-medium transition-colors cursor-pointer ${
               active
                 ? "bg-[var(--btn)] text-white"
                 : "text-[var(--mut)] hover:text-[var(--ink)]"
@@ -225,7 +220,7 @@ export function FilterChips<T extends string>({
             key={opt.value}
             type="button"
             onClick={() => onChange(opt.value)}
-            className={`text-[12px] font-semibold px-3 py-1 rounded-full transition-colors cursor-pointer ${
+            className={`text-[12px] leading-4 font-medium px-3 py-1 rounded-full transition-colors cursor-pointer ${
               active
                 ? "bg-[var(--btn)] text-white"
                 : "bg-[var(--bg)] text-[var(--mut)] hover:text-[var(--ink)]"
