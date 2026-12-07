@@ -48,8 +48,8 @@ export default async function AdminAuditPage({
   return (
     <div>
       <PageHeader
-        title="Log audit aktivitas"
-        subtitle="Pantau koreksi poin, pembatalan penukaran, perubahan katalog, stok merch, dan pengaturan."
+        title="Log audit"
+        subtitle="Jejak koreksi, void & perubahan sistem"
       />
 
       <div

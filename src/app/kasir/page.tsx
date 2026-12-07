@@ -157,7 +157,7 @@ export default function KasirPage() {
     <div>
       <PageHeader
         title="Terminal kasir"
-        subtitle="Scan QR member untuk mencatat transaksi dan menambah poin."
+        subtitle="Scan QR & catat transaksi poin"
         actions={
           <SegmentedControl
             value={shift}

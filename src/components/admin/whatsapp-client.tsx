@@ -202,8 +202,8 @@ export function WhatsappClient({ data, currentStatus }: DashboardProps) {
   return (
     <div>
       <PageHeader
-        title="WhatsApp comeback (GM)"
-        subtitle={`Penyedia utama WAGateway + cadangan Meta Cloud API per brand (${data.selectedBrand.name}). API key dikelola melalui environment variable.`}
+        title="WhatsApp comeback"
+        subtitle={`Konfigurasi & log pesan (${data.selectedBrand.name})`}
         actions={
           <div className="flex flex-wrap items-center gap-2">
             <select

@@ -23,8 +23,6 @@ interface MerchStockItem {
 export default function AdminStokMerchPage() {
   const [role, setRole] = useState<string>("SM");
   const [branchId, setBranchId] = useState<string>("");
-  const [branchName, setBranchName] = useState<string>("");
-  const [brandName, setBrandName] = useState<string>("");
   const [branches, setBranches] = useState<
     Array<{ id: string; name: string; isActive: boolean }>
   >([]);
@@ -40,8 +38,6 @@ export default function AdminStokMerchPage() {
         if (!mounted) return;
         setRole(res.role);
         setBranchId(res.branch.id);
-        setBranchName(res.branch.name);
-        setBrandName(res.branch.brandName);
         setBranches(res.branches);
         setItems(res.items);
         const initDrafts: Record<string, string> = {};
@@ -90,11 +86,11 @@ export default function AdminStokMerchPage() {
   return (
     <div>
       <PageHeader
-        title={`Stok merchandise — ${branchName || "Outlet"}`}
+        title="Stok merchandise"
         subtitle={
           role === "GM"
-            ? `Pantau stok merchandise per outlet (${brandName || "Brand"}). Pengelolaan stok dilakukan oleh Store Manager outlet.`
-            : `Kelola ketersediaan stok merchandise fisik outlet Anda (${brandName || "Brand"}).`
+            ? "Pantau stok per outlet (lihat saja)"
+            : "Kelola ketersediaan stok merch outlet"
         }
         actions={
           <div className="flex flex-wrap items-center gap-2">

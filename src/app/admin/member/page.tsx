@@ -150,8 +150,8 @@ export default function AdminMemberPage() {
         title="Data member"
         subtitle={
           isSM
-            ? `Total ${totalCount} member terdaftar atau pernah bertransaksi di outlet Anda.`
-            : `Total ${totalCount} member terdaftar lintas brand & outlet (mode lihat saja).`
+            ? `${totalCount} member terdaftar di outlet`
+            : `${totalCount} member lintas outlet (lihat saja)`
         }
         actions={
           isSM ? (

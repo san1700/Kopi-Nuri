@@ -6,6 +6,7 @@ import Image from "next/image";
 import { usePathname } from "next/navigation";
 import { signOut, useSession } from "next-auth/react";
 import type { StaffRole } from "@/types/next-auth";
+import { PageHeaderProvider, usePageHeader } from "@/components/page-header-context";
 import {
   LayoutDashboard,
   Users,
@@ -116,8 +117,23 @@ export function AppShell({
   role: StaffRole;
   children: React.ReactNode;
 }) {
+  return (
+    <PageHeaderProvider>
+      <AppShellInner role={role}>{children}</AppShellInner>
+    </PageHeaderProvider>
+  );
+}
+
+function AppShellInner({
+  role,
+  children,
+}: {
+  role: StaffRole;
+  children: React.ReactNode;
+}) {
   const pathname = usePathname();
   const { data: session } = useSession();
+  const pageHeader = usePageHeader();
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [dark, setDark] = useState(false);
 
@@ -151,9 +167,6 @@ export function AppShell({
       : session?.user?.brandName || "Kopi Nuri Indonesia";
   const outletSubtitle =
     role === "GM" ? "Semua Outlet" : session?.user?.branchName || null;
-  const headerScopeLabel = outletSubtitle
-    ? `${brandTitle} · ${outletSubtitle}`
-    : brandTitle;
   const logoUrl =
     role === "GM"
       ? "/logo-bgi.jpg"
@@ -201,17 +214,17 @@ export function AppShell({
                 priority
               />
             ) : (
-              <span className="font-extrabold text-[#334155] text-[18px]">
+              <span className="font-bold text-[#334155] text-[18px]">
                 {brandTitle.slice(0, 2).toUpperCase()}
               </span>
             )}
           </div>
           <div className="min-w-0 flex-1">
-            <div className="text-[#EEF6F0] text-[13.5px] font-bold leading-snug truncate">
+            <div className="text-[#EEF6F0] text-[14px] font-semibold tracking-[-0.015em] leading-snug truncate">
               {brandTitle}
             </div>
             {outletSubtitle && (
-              <span className="block text-[11.5px] text-[#8FB09A] truncate mt-0.5">
+              <span className="block text-[12px] font-normal leading-4 text-[#8FB09A] truncate mt-0.5">
                 {outletSubtitle}
               </span>
             )}
@@ -244,7 +257,7 @@ export function AppShell({
                     key={item.href}
                     href={item.href}
                     onClick={() => setSidebarOpen(false)}
-                    className={`relative flex items-center gap-3 px-3 py-2.5 rounded-[12px] font-medium transition-colors ${
+                    className={`relative flex items-center gap-3 px-3 py-2.5 rounded-[12px] text-[13.5px] font-medium leading-5 transition-colors ${
                       active
                         ? "bg-[var(--side2)] text-white border border-white/10"
                         : "text-[#CFE3D5] hover:bg-white/[0.06] border border-transparent"
@@ -267,14 +280,14 @@ export function AppShell({
 
         <div className="mt-auto pt-4">
           <div className="flex items-center gap-2.5 p-2.5 rounded-[14px] bg-white/[0.06]">
-            <div className="w-[34px] h-[34px] rounded-[10px] bg-[var(--olive)] text-[#10331F] grid place-items-center font-extrabold text-[14px] shrink-0">
+            <div className="w-[34px] h-[34px] rounded-[10px] bg-[var(--olive)] text-[#10331F] grid place-items-center font-bold text-[14px] shrink-0">
               {initial}
             </div>
             <div className="min-w-0 flex-1 leading-tight">
-              <div className="text-[13px] font-bold text-white truncate">
+              <div className="text-[13px] font-semibold text-white truncate">
                 {userName}
               </div>
-              <small className="text-[11px] text-[#8FB09A] block truncate">
+              <small className="text-[11.5px] font-normal text-[#8FB09A] block truncate">
                 {roleLabel}
               </small>
             </div>
@@ -292,22 +305,35 @@ export function AppShell({
       </aside>
 
       <div className="min-w-0 flex flex-col">
-        <header className="sticky top-0 z-20 flex items-center justify-between gap-4 px-5 md:px-7 py-3.5 bg-[var(--bg)]/85 backdrop-blur-md border-b border-[var(--line)]">
-          <div className="flex items-center gap-3 min-w-0">
+        <header className="sticky top-0 z-20 flex flex-wrap items-center justify-between gap-x-4 gap-y-2.5 px-5 md:px-7 py-3 bg-[var(--bg)]/85 backdrop-blur-md border-b border-[var(--line)] min-h-[64px]">
+          <div className="flex items-center gap-3 min-w-0 flex-1">
             <button
               type="button"
               onClick={() => setSidebarOpen(true)}
-              className="md:hidden p-2 rounded-[10px] border border-[var(--line)] bg-[var(--card)] text-[var(--ink)]"
+              className="md:hidden p-2 rounded-[10px] border border-[var(--line)] bg-[var(--card)] text-[var(--ink)] shrink-0"
               aria-label="Buka menu"
             >
               <Menu size={18} />
             </button>
-            <div className="text-[13.5px] font-medium text-[var(--mut)] truncate">
-              {headerScopeLabel}
-            </div>
+            {pageHeader?.header && (
+              <div className="min-w-0">
+                <h1 className="text-[22px] md:text-[24px] font-semibold tracking-[-0.02em] text-[var(--ink)] leading-[1.25] truncate">
+                  {pageHeader.header.title}
+                </h1>
+                {pageHeader.header.subtitle && (
+                  <p className="text-[12.5px] md:text-[13px] font-normal leading-[1.35] text-[var(--mut)] truncate mt-0.5">
+                    {pageHeader.header.subtitle}
+                  </p>
+                )}
+              </div>
+            )}
           </div>
 
-          <div className="flex items-center gap-2.5">
+          <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+            <div
+              ref={pageHeader?.setActionsEl}
+              className="flex flex-wrap items-center gap-2 empty:hidden"
+            />
             <button
               type="button"
               onClick={toggleTheme}

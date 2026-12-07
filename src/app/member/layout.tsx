@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { SwRegister } from "@/app/member/sw-register";
+import { MemberShellFrame } from "@/components/member/member-shell-frame";
 import { Toaster } from "sonner";
 import { buildShareMetadata } from "@/lib/metadata";
 
@@ -39,11 +40,11 @@ export default async function MemberLayout({ children }: Props) {
         - Layar mobile (<640px): 100% edge-to-edge (w-full) tanpa batas buatan
         - Layar tablet/desktop (>=640px): sm:max-w-md terpusat dengan frame rapi
       */}
-      <div className="w-full sm:max-w-md min-h-screen bg-[var(--bg)] sm:border-x sm:border-[var(--line)] relative flex flex-col pt-[env(safe-area-inset-top,0px)]">
+      <MemberShellFrame>
         <SwRegister />
         <Toaster position="top-center" richColors />
         {children}
-      </div>
+      </MemberShellFrame>
     </div>
   );
 }
