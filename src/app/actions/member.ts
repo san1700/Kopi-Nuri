@@ -8,141 +8,27 @@ import {
   resolveBranchScope,
   assertOutletAccess,
 } from "@/lib/auth-guard";
-import { normalizePhone } from "@/lib/phone";
-import { getSettingNumber, SETTING_KEYS } from "@/lib/settings";
 import { getMemberBalance, getMemberLevel } from "@/lib/points";
 import { generateMemberQrDataUrl } from "@/lib/qr";
-import { z } from "zod";
+import {
+  createMemberBySM,
+  updateMemberBySM,
+  type MemberFormData,
+} from "@/lib/member-service";
 import { revalidatePath } from "next/cache";
 
 export { generateMemberQrDataUrl };
-
-const MemberSchema = z.object({
-  name: z.string().trim().min(2, "Nama minimal 2 karakter"),
-  phone: z.string().trim().min(8, "Nomor HP minimal 8 digit"),
-  email: z
-    .string()
-    .trim()
-    .min(1, "Alamat email wajib diisi untuk pemulihan kata sandi")
-    .email("Format email tidak valid"),
-  waOptIn: z.boolean().default(false),
-  branchId: z.string().optional(),
-});
-
-export type MemberFormData = z.infer<typeof MemberSchema>;
-
-/**
- * Generate kode member berurutan per brand: MBR-000001
- */
-async function getNextMemberCode(brandId: string): Promise<string> {
-  const lastMember = await prisma.member.findFirst({
-    where: {
-      brandId,
-      code: { startsWith: "MBR-" },
-    },
-    orderBy: { code: "desc" },
-    select: { code: true },
-  });
-
-  if (!lastMember) {
-    return "MBR-000001";
-  }
-
-  const numPart = parseInt(lastMember.code.replace("MBR-", ""), 10);
-  const nextNum = isNaN(numPart) ? 1 : numPart + 1;
-  return `MBR-${String(nextNum).padStart(6, "0")}`;
-}
+export type { MemberFormData };
 
 /**
  * Buat Member Baru (hanya SM untuk outletnya sendiri; GM hanya lihat saja)
- * - Nomor HP unik per Brand
+ * - Nomor HP & Email Google unik per Brand
  */
 export async function createMember(data: MemberFormData) {
   const user = await requireSM();
-  const validated = MemberSchema.parse(data);
-  const normalizedPhone = normalizePhone(validated.phone);
-
-  const targetBranchId = resolveBranchScope(user, validated.branchId);
-  if (!targetBranchId) {
-    throw new Error("Akun SM belum terikat ke outlet");
-  }
-
-  const branch = await prisma.branch.findUnique({
-    where: { id: targetBranchId },
-    select: { id: true, brandId: true },
-  });
-  if (!branch) throw new Error("Outlet tidak ditemukan");
-
-  const brandId = branch.brandId;
-
-  const existingPhone = await prisma.member.findUnique({
-    where: { brandId_phone: { brandId, phone: normalizedPhone } },
-  });
-
-  if (existingPhone) {
-    throw new Error(
-      `Nomor HP ${normalizedPhone} sudah terdaftar di brand ini atas nama ${existingPhone.name}`
-    );
-  }
-
-  const signupBonus = await getSettingNumber(
-    SETTING_KEYS.SIGNUP_BONUS,
-    brandId
-  ).catch(() => 10);
-
-  let attempts = 0;
-  const maxAttempts = 5;
-
-  while (attempts < maxAttempts) {
-    attempts++;
-    const code = await getNextMemberCode(brandId);
-
-    try {
-      const result = await prisma.$transaction(async (tx) => {
-        const member = await tx.member.create({
-          data: {
-            brandId,
-            branchId: branch.id,
-            code,
-            name: validated.name,
-            phone: normalizedPhone,
-            email: validated.email.toLowerCase(),
-            source: "SM",
-            isActive: true,
-            waOptIn: validated.waOptIn,
-            waOptInAt: validated.waOptIn ? new Date() : null,
-          },
-        });
-
-        if (signupBonus > 0) {
-          await tx.pointLedger.create({
-            data: {
-              brandId,
-              branchId: branch.id,
-              memberId: member.id,
-              points: signupBonus,
-              type: "BONUS",
-              note: `Bonus pendaftaran member baru (${signupBonus} poin)`,
-              createdById: user.id,
-            },
-          });
-        }
-
-        return member;
-      });
-
-      revalidatePath("/admin/member");
-      return { success: true, member: result };
-    } catch (err: unknown) {
-      const error = err as { code?: string; message?: string };
-      if (error?.code === "P2002" && attempts < maxAttempts) {
-        continue;
-      }
-      throw new Error(error?.message || "Gagal membuat member");
-    }
-  }
-
-  throw new Error("Gagal mengalokasikan kode member. Silakan coba lagi.");
+  const result = await createMemberBySM(user, data);
+  revalidatePath("/admin/member");
+  return result;
 }
 
 /**
@@ -150,46 +36,9 @@ export async function createMember(data: MemberFormData) {
  */
 export async function updateMember(id: string, data: MemberFormData) {
   const user = await requireSM();
-  const existingMember = await prisma.member.findUnique({
-    where: { id },
-    select: { id: true, brandId: true, branchId: true },
-  });
-
-  if (!existingMember) {
-    throw new Error("Member tidak ditemukan");
-  }
-
-  assertOutletAccess(user, existingMember.branchId, existingMember.brandId);
-
-  const validated = MemberSchema.parse(data);
-  const normalizedPhone = normalizePhone(validated.phone);
-
-  const phoneConflict = await prisma.member.findFirst({
-    where: {
-      brandId: existingMember.brandId,
-      phone: normalizedPhone,
-      NOT: { id },
-    },
-  });
-
-  if (phoneConflict) {
-    throw new Error(
-      `Nomor HP ${normalizedPhone} sudah digunakan oleh member lain (${phoneConflict.name})`
-    );
-  }
-
-  const updated = await prisma.member.update({
-    where: { id },
-    data: {
-      name: validated.name,
-      phone: normalizedPhone,
-      email: validated.email.toLowerCase(),
-      waOptIn: validated.waOptIn,
-    },
-  });
-
+  const result = await updateMemberBySM(user, id, data);
   revalidatePath("/admin/member");
-  return { success: true, member: updated };
+  return result;
 }
 
 /**
