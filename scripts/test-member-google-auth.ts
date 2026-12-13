@@ -1,15 +1,23 @@
 import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
 import { SignJWT } from "jose";
 import prisma from "../src/lib/prisma";
+import {
+  CLEAR_MEMBER_COOKIE_SPECS,
+  MEMBER_SESSION_COOKIE,
+} from "../src/lib/member-auth";
 import {
   signMemberSessionToken,
   verifyMemberSessionToken,
 } from "../src/lib/member-session-token";
 import {
+  GOOGLE_OAUTH_STATE_COOKIE,
   createGoogleOAuthState,
   resolveGoogleMemberLogin,
   verifyGoogleOAuthState,
 } from "../src/lib/member-google-oauth";
+import * as memberPortalActions from "../src/app/actions/member-portal";
 
 async function main() {
   console.log("=== Pengujian Ticket 01: Google OAuth & Member Session ===");
@@ -164,7 +172,72 @@ async function main() {
     assert.deepEqual(verifiedState, { brandId: brandA.id });
     assert.equal(await verifyGoogleOAuthState(state, "wrong-nonce"), null);
 
-    console.log("Semua pengujian Ticket 01 lolos!");
+    // 7. Ticket 03: Logout cookie cleanup specs & single-entry route/action cleanup
+    assert.deepEqual(CLEAR_MEMBER_COOKIE_SPECS, [
+      { name: MEMBER_SESSION_COOKIE, path: "/" },
+      { name: MEMBER_SESSION_COOKIE, path: "/member" },
+      { name: GOOGLE_OAUTH_STATE_COOKIE, path: "/api/member/auth/google" },
+      { name: GOOGLE_OAUTH_STATE_COOKIE, path: "/" },
+    ]);
+
+    const portalRecord = memberPortalActions as Record<string, unknown>;
+    for (const removedAction of [
+      "loginMember",
+      "requestMemberOtp",
+      "verifyOtpAndRegister",
+      "requestPasswordResetOtp",
+      "verifyEmailOtpAndResetPassword",
+    ]) {
+      assert.equal(
+        portalRecord[removedAction],
+        undefined,
+        `Aksi lama ${removedAction} harus sudah dihapus`
+      );
+    }
+    assert.equal(typeof memberPortalActions.logoutMember, "function");
+    assert.equal(typeof memberPortalActions.getActivePortalBrands, "function");
+    assert.equal(typeof memberPortalActions.getOnboardingContext, "function");
+    assert.equal(
+      typeof memberPortalActions.completeGoogleMemberOnboarding,
+      "function"
+    );
+
+    const appMemberDir = path.resolve(__dirname, "../src/app/member");
+    assert.equal(
+      fs.existsSync(path.join(appMemberDir, "lupa-sandi/page.tsx")),
+      false,
+      "Rute /member/lupa-sandi harus dihapus"
+    );
+
+    const daftarSource = fs.readFileSync(
+      path.join(appMemberDir, "daftar/page.tsx"),
+      "utf8"
+    );
+    assert(
+      daftarSource.includes('redirect("/member/login")'),
+      "Rute /member/daftar harus mengarahkan ke /member/login"
+    );
+
+    const loginSource = fs.readFileSync(
+      path.join(appMemberDir, "login/page.tsx"),
+      "utf8"
+    );
+    assert(
+      loginSource.includes("Lanjutkan dengan Google"),
+      "Halaman /member/login harus menampilkan tombol Lanjutkan dengan Google"
+    );
+    assert.equal(
+      loginSource.includes("Lupa kata sandi"),
+      false,
+      "Halaman /member/login tidak boleh memiliki tautan Lupa kata sandi"
+    );
+    assert.equal(
+      loginSource.includes("loginMember"),
+      false,
+      "Halaman /member/login tidak boleh memakai loginMember"
+    );
+
+    console.log("Semua pengujian Ticket 01 & Ticket 03 lolos!");
   } finally {
     if (createdMemberIds.length > 0) {
       await prisma.member.deleteMany({

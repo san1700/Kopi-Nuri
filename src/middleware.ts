@@ -28,7 +28,6 @@ async function handleMemberRoute(req: NextRequest): Promise<NextResponse | null>
     pathname === "/member/login" ||
     pathname === "/member/daftar" ||
     pathname.startsWith("/member/daftar/") ||
-    pathname === "/member/lupa-sandi" ||
     pathname === "/member/kebijakan"
   ) {
     return NextResponse.next();

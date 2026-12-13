@@ -6,13 +6,12 @@ import { usePathname } from "next/navigation";
 const AUTH_ROUTES = new Set([
   "/member/login",
   "/member/daftar",
-  "/member/lupa-sandi",
   "/member/lengkapi-profil",
 ]);
 
 /**
  * Mengatur bingkai layout Portal Member:
- * - Halaman autentikasi (/member/login, /member/daftar, /member/lupa-sandi) memakai lebar penuh untuk split-card.
+ * - Halaman autentikasi (/member/login, /member/lengkapi-profil) memakai lebar penuh untuk split-card.
  * - Halaman aplikasi member tetap memakai frame mobile-first (sm:max-w-md).
  */
 export function MemberShellFrame({ children }: { children: React.ReactNode }) {
