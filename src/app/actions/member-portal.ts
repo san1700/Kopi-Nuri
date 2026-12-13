@@ -7,6 +7,7 @@ import { getMemberBalance, getMemberLevelInfo } from "@/lib/points";
 import { generateMemberQrDataUrl } from "@/lib/qr";
 import { sendTemplate } from "@/lib/whatsapp";
 import { sendPasswordResetEmail, maskEmailAddress } from "@/lib/email";
+import { updateMemberProfileForMember } from "@/lib/member-service";
 import { LedgerType, type MemberSegment } from "@prisma/client";
 import {
   setMemberSession,
@@ -476,6 +477,7 @@ export async function getMemberHome() {
       name: true,
       phone: true,
       email: true,
+      segment: true,
       isActive: true,
       waOptIn: true,
       source: true,
@@ -534,6 +536,7 @@ export async function getMemberHome() {
         name: member.name,
         phone: member.phone,
         email: member.email,
+        segment: member.segment,
         isActive: member.isActive,
         waOptIn: member.waOptIn,
         source: member.source,
@@ -730,36 +733,25 @@ export async function updateMemberProfile(formData: FormData) {
   const session = await getMemberSession();
   if (!session) return { success: false, error: "Tidak terautentikasi" };
 
-  const name = (formData.get("name") as string)?.trim();
-  const email = (formData.get("email") as string)?.trim();
+  const name = (formData.get("name") as string) ?? "";
+  const phone = (formData.get("phone") as string) ?? "";
+  const segment = (formData.get("segment") as string) ?? "";
   const waOptIn = formData.get("waOptIn") === "true";
 
-  if (!name || name.length < 2) {
-    return { success: false, error: "Nama minimal 2 karakter" };
-  }
-
-  const parsedEmail = EmailSchema.safeParse(email || "");
-  if (!parsedEmail.success) {
-    return { success: false, error: parsedEmail.error.issues[0].message };
-  }
-
-  const current = await prisma.member.findUnique({
-    where: { id: session.memberId },
-    select: { waOptIn: true },
+  // Email Google selalu dikunci dan diabaikan di sisi server
+  const result = await updateMemberProfileForMember(session.memberId, {
+    name,
+    phone,
+    segment,
+    waOptIn,
   });
 
-  const now = new Date();
-  await prisma.member.update({
-    where: { id: session.memberId },
-    data: {
-      name,
-      email: parsedEmail.data.toLowerCase(),
-      waOptIn,
-      waOptInAt: waOptIn && !current?.waOptIn ? now : undefined,
-    },
-  });
+  if (!result.success) {
+    return result;
+  }
 
   revalidatePath("/member");
+  revalidatePath("/member/profil");
   return { success: true };
 }
 
