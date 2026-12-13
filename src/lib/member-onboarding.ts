@@ -2,15 +2,12 @@ import prisma from "@/lib/prisma";
 import { normalizePhone } from "@/lib/phone";
 import { maskEmailAddress } from "@/lib/email";
 import { getSettingNumber, SETTING_KEYS } from "@/lib/settings";
+import {
+  MemberSegmentSchema,
+  createMemberWithBonus,
+} from "@/lib/member-service";
 import { type MemberSegment } from "@prisma/client";
 import { z } from "zod";
-
-const MEMBER_SEGMENT_VALUES = [
-  "MAHASISWA",
-  "PELAJAR",
-  "PEKERJA",
-  "UMUM",
-] as const satisfies readonly MemberSegment[];
 
 const OnboardingInputSchema = z.object({
   brandId: z.string().trim().min(1, "Brand wajib dipilih"),
@@ -29,10 +26,7 @@ const OnboardingInputSchema = z.object({
       (v) => v.replace(/\D/g, "").length >= 8,
       "Nomor WhatsApp minimal 8 digit"
     ),
-  segment: z.enum(MEMBER_SEGMENT_VALUES, {
-    message:
-      "Kategori status wajib dipilih (Mahasiswa, Pelajar, Pekerja, atau Umum)",
-  }),
+  segment: MemberSegmentSchema,
   branchId: z.string().trim().optional(),
   acceptedTerms: z.literal(true, {
     message:
@@ -190,7 +184,7 @@ export async function completeMemberOnboarding(
       return {
         success: false,
         error:
-          "Akun member Anda sedang dinonaktifkan. Hubungi kasir atau Store Manager.",
+          "Member Anda sedang dinonaktifkan. Hubungi kasir atau Store Manager.",
       };
     }
     return {
@@ -225,120 +219,77 @@ export async function completeMemberOnboarding(
     brandId
   ).catch(() => 10);
 
-  let attempts = 0;
-  while (attempts < 5) {
-    attempts++;
-    const members = await prisma.member.findMany({
-      where: { brandId, code: { startsWith: "MBR-" } },
-      select: { code: true },
+  try {
+    const now = new Date();
+    const member = await createMemberWithBonus({
+      brandId,
+      branchId: targetBranch.id,
+      name,
+      phone,
+      email,
+      source: "SELF",
+      segment,
+      pinHash: null,
+      waOptIn,
+      waOptInAt: waOptIn ? now : null,
+      termsAcceptedAt: now,
+      signupBonus,
+      bonusNote: `Bonus pendaftaran mandiri (${signupBonus} poin)`,
     });
-    let maxNum = 0;
-    for (const m of members) {
-      const match = /^MBR-(\d+)$/.exec(m.code);
-      if (match) {
-        const n = parseInt(match[1], 10);
-        if (n > maxNum) maxNum = n;
-      }
-    }
-    const code = `MBR-${String(maxNum + 1).padStart(6, "0")}`;
 
-    try {
-      const now = new Date();
-      const member = await prisma.$transaction(async (tx) => {
-        const created = await tx.member.create({
-          data: {
-            brandId,
-            branchId: targetBranch.id,
-            code,
-            name,
-            phone,
-            email,
-            pinHash: null,
-            source: "SELF",
-            segment,
+    return {
+      success: true,
+      member: {
+        id: member.id,
+        code: member.code,
+        name: member.name,
+        brandId: member.brandId,
+        branchId: member.branchId,
+      },
+      bonusPoints: signupBonus,
+    };
+  } catch (err: unknown) {
+    const error = err as { code?: string; meta?: { target?: string[] } };
+    if (error?.code === "P2002") {
+      const target = error.meta?.target ?? [];
+      if (target.includes("phone")) {
+        const racePhone = await prisma.member.findUnique({
+          where: { brandId_phone: { brandId, phone } },
+          select: { email: true },
+        });
+        return {
+          success: false,
+          error: buildPhoneConflictError(racePhone?.email ?? null),
+        };
+      }
+      if (target.includes("email")) {
+        const raceEmail = await prisma.member.findUnique({
+          where: { brandId_email: { brandId, email } },
+          select: {
+            id: true,
+            code: true,
+            name: true,
+            brandId: true,
+            branchId: true,
             isActive: true,
-            waOptIn,
-            waOptInAt: waOptIn ? now : null,
-            termsAcceptedAt: now,
           },
         });
-
-        if (signupBonus > 0) {
-          await tx.pointLedger.create({
-            data: {
-              brandId,
-              branchId: targetBranch.id,
-              memberId: created.id,
-              points: signupBonus,
-              type: "BONUS",
-              note: `Bonus pendaftaran mandiri (${signupBonus} poin)`,
-            },
-          });
-        }
-
-        return created;
-      });
-
-      return {
-        success: true,
-        member: {
-          id: member.id,
-          code: member.code,
-          name: member.name,
-          brandId: member.brandId,
-          branchId: member.branchId,
-        },
-        bonusPoints: signupBonus,
-      };
-    } catch (err: unknown) {
-      const error = err as { code?: string; meta?: { target?: string[] } };
-      if (error?.code === "P2002") {
-        const target = error.meta?.target ?? [];
-        if (target.includes("phone")) {
-          const racePhone = await prisma.member.findUnique({
-            where: { brandId_phone: { brandId, phone } },
-            select: { email: true },
-          });
+        if (raceEmail?.isActive) {
           return {
-            success: false,
-            error: buildPhoneConflictError(racePhone?.email ?? null),
+            success: true,
+            alreadyRegistered: true,
+            member: {
+              id: raceEmail.id,
+              code: raceEmail.code,
+              name: raceEmail.name,
+              brandId: raceEmail.brandId,
+              branchId: raceEmail.branchId,
+            },
+            bonusPoints: 0,
           };
         }
-        if (target.includes("email")) {
-          const raceEmail = await prisma.member.findUnique({
-            where: { brandId_email: { brandId, email } },
-            select: {
-              id: true,
-              code: true,
-              name: true,
-              brandId: true,
-              branchId: true,
-              isActive: true,
-            },
-          });
-          if (raceEmail?.isActive) {
-            return {
-              success: true,
-              alreadyRegistered: true,
-              member: {
-                id: raceEmail.id,
-                code: raceEmail.code,
-                name: raceEmail.name,
-                brandId: raceEmail.brandId,
-                branchId: raceEmail.branchId,
-              },
-              bonusPoints: 0,
-            };
-          }
-        }
-        if (attempts < 5) continue;
       }
-      throw err;
     }
+    throw err;
   }
-
-  return {
-    success: false,
-    error: "Gagal menyimpan profil member. Silakan coba lagi.",
-  };
 }

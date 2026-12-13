@@ -10,6 +10,7 @@ import {
 import {
   MEMBER_SESSION_COOKIE,
   MEMBER_SESSION_MAX_AGE,
+  MEMBER_SESSION_SECRET_STRING,
   signMemberSessionToken,
   verifyMemberSessionToken,
   type ActiveMemberSession,
@@ -27,9 +28,6 @@ export {
   type OnboardingMemberSession,
   type MemberSession,
 };
-
-const SECRET_STRING =
-  process.env.AUTH_SECRET ?? "dev-secret-ganti-di-production-min-32-char";
 
 const OTP_TTL_MS = 5 * 60 * 1000; // 5 menit
 const OTP_RESEND_COOLDOWN_MS = 60 * 1000; // 60 detik
@@ -169,7 +167,7 @@ function hashOtpCode(
   phone: string,
   otp: string
 ): string {
-  return createHmac("sha256", SECRET_STRING)
+  return createHmac("sha256", MEMBER_SESSION_SECRET_STRING)
     .update(`${brandId}:${purpose}:${phone}:${otp.trim()}`)
     .digest("hex");
 }

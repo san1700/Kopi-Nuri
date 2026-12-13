@@ -1,13 +1,10 @@
 import { randomBytes } from "crypto";
 import { SignJWT, jwtVerify } from "jose";
 import prisma from "@/lib/prisma";
+import { getMemberSessionSecret } from "@/lib/member-session-token";
 
 export const GOOGLE_OAUTH_STATE_COOKIE = "kopi_nuri_google_oauth_state";
 const STATE_TTL_SECONDS = 60 * 10; // 10 menit
-
-const SECRET_STRING =
-  process.env.AUTH_SECRET ?? "dev-secret-ganti-di-production-min-32-char";
-const SECRET = new TextEncoder().encode(SECRET_STRING);
 
 export interface GoogleUserProfile {
   email: string;
@@ -55,7 +52,7 @@ export async function createGoogleOAuthState(
     .setProtectedHeader({ alg: "HS256" })
     .setIssuedAt()
     .setExpirationTime(`${STATE_TTL_SECONDS}s`)
-    .sign(SECRET);
+    .sign(getMemberSessionSecret());
 
   return { state, nonce };
 }
@@ -69,7 +66,7 @@ export async function verifyGoogleOAuthState(
 ): Promise<{ brandId: string } | null> {
   if (!stateToken || !expectedNonce) return null;
   try {
-    const { payload } = await jwtVerify(stateToken, SECRET);
+    const { payload } = await jwtVerify(stateToken, getMemberSessionSecret());
     if (
       typeof payload.brandId !== "string" ||
       !payload.brandId ||
@@ -160,14 +157,14 @@ export async function exchangeGoogleCodeForProfile(params: {
   };
 
   const email = userInfo.email?.trim().toLowerCase();
-  if (!email || userInfo.email_verified === false) {
+  if (!email || userInfo.email_verified !== true) {
     throw new Error("Email Google tidak tersedia atau belum terverifikasi");
   }
 
   return {
     email,
     name: userInfo.name?.trim() || email.split("@")[0],
-    emailVerified: Boolean(userInfo.email_verified),
+    emailVerified: true,
   };
 }
 
@@ -243,7 +240,7 @@ export async function resolveGoogleMemberLogin(params: {
       return {
         outcome: "inactive",
         error:
-          "Akun member Anda sedang dinonaktifkan. Hubungi kasir atau Store Manager.",
+          "Member Anda sedang dinonaktifkan. Hubungi kasir atau Store Manager.",
       };
     }
 

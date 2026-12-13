@@ -122,6 +122,31 @@ async function main() {
     });
     assert.equal(samePhoneRes.success, true, "Menyimpan nomor HP milik sendiri harus berhasil");
 
+    // Slice 2b: Validasi Zod menolak nama terlalu pendek, nomor HP tidak valid, dan segment tidak valid
+    const badNameRes = await updateMemberProfileForMember(memberA.id, {
+      name: "A",
+      phone: newPhone,
+      segment: "PEKERJA",
+      waOptIn: false,
+    });
+    assert.equal(badNameRes.success, false, "Nama < 2 karakter harus ditolak");
+
+    const badPhoneRes = await updateMemberProfileForMember(memberA.id, {
+      name: "Member Valid",
+      phone: "123",
+      segment: "PEKERJA",
+      waOptIn: false,
+    });
+    assert.equal(badPhoneRes.success, false, "Nomor HP < 8 digit harus ditolak");
+
+    const badSegmentRes = await updateMemberProfileForMember(memberA.id, {
+      name: "Member Valid",
+      phone: newPhone,
+      segment: "INVALID_SEGMENT",
+      waOptIn: false,
+    });
+    assert.equal(badSegmentRes.success, false, "Segment tidak valid harus ditolak");
+
     // Slice 3: SM createMember & updateMember wajib email Google valid dan menolak duplikat (brandId, email)
     const tempSm = await prisma.user.create({
       data: {
