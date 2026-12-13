@@ -161,6 +161,7 @@ model Member {
 
   @@unique([brandId, phone])
   @@unique([brandId, code])
+  @@unique([brandId, email])
   @@index([brandId, branchId])
   @@index([name])
   @@index([lastVisitAt])
