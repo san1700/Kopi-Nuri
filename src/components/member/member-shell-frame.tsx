@@ -7,6 +7,7 @@ const AUTH_ROUTES = new Set([
   "/member/login",
   "/member/daftar",
   "/member/lupa-sandi",
+  "/member/lengkapi-profil",
 ]);
 
 /**
