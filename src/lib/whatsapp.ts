@@ -147,7 +147,7 @@ async function sendViaGatewayDriver(params: {
   const rawBaseUrl =
     params.baseUrl ||
     process.env.WA_GATEWAY_URL ||
-    "https://eatoreh.alifauzan.my.id/api";
+    "https://eatoreh-api.alifauzan.my.id/api/v1";
   const baseUrl = rawBaseUrl.replace(/\/+$/, "");
 
   if (!apiKey) {

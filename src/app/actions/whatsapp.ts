@@ -144,7 +144,7 @@ export async function getWhatsappDashboardData(params?: {
       baseUrl:
         selectedBrand.waBaseUrl ||
         process.env.WA_GATEWAY_URL ||
-        "https://eatoreh.alifauzan.my.id/api",
+        "https://eatoreh-api.alifauzan.my.id/api/v1",
       deviceId: selectedBrand.waDeviceId || process.env.WA_GATEWAY_DEVICE_ID || "",
       apiVersion: metaCreds.apiVersion,
       hasCredentials: provider === "gateway" ? hasGatewayKey : hasMetaCredentials,

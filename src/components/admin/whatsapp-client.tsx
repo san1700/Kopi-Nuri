@@ -299,7 +299,7 @@ export function WhatsappClient({ data, currentStatus }: DashboardProps) {
                   type="url"
                   value={waBaseUrl}
                   onChange={(e) => setWaBaseUrl(e.target.value)}
-                  placeholder="https://eatoreh.alifauzan.my.id/api"
+                  placeholder="https://eatoreh-api.alifauzan.my.id/api/v1"
                   className="border border-[var(--line)] bg-[var(--in)] text-[var(--ink)] rounded-[12px] px-3.5 py-2.5 text-[14px]"
                 />
               </FormField>

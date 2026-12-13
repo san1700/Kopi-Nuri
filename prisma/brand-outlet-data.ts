@@ -9,7 +9,7 @@ export const OFFICIAL_BRANDS = [
     primaryColor: "#1F5C2E",
     isActive: true,
     waProvider: "gateway",
-    waBaseUrl: "https://eatoreh.alifauzan.my.id/api",
+    waBaseUrl: "https://eatoreh-api.alifauzan.my.id/api/v1",
     waTemplateComeback: "comeback_template",
     waDryRun: true,
     outlets: [
