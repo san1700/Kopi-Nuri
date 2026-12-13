@@ -1,5 +1,4 @@
 import { cookies } from "next/headers";
-import { SignJWT, jwtVerify } from "jose";
 import { compare, hash } from "bcryptjs";
 import { createHmac, randomInt } from "crypto";
 import prisma from "@/lib/prisma";
@@ -8,79 +7,102 @@ import {
   recordLoginFailure,
   resetLoginAttempts,
 } from "@/lib/auth-rate-limit";
+import {
+  MEMBER_SESSION_COOKIE,
+  MEMBER_SESSION_MAX_AGE,
+  signMemberSessionToken,
+  verifyMemberSessionToken,
+  type ActiveMemberSession,
+  type OnboardingMemberSession,
+  type MemberSession,
+} from "@/lib/member-session-token";
 
-const MEMBER_SESSION_COOKIE = "kopi_nuri_member_session";
+export {
+  MEMBER_SESSION_COOKIE,
+  MEMBER_SESSION_MAX_AGE,
+  signMemberSessionToken,
+  verifyMemberSessionToken,
+  type ActiveMemberSession,
+  type OnboardingMemberSession,
+  type MemberSession,
+};
+
 const SECRET_STRING =
   process.env.AUTH_SECRET ?? "dev-secret-ganti-di-production-min-32-char";
-const SECRET = new TextEncoder().encode(SECRET_STRING);
-const SESSION_MAX_AGE = 60 * 60 * 24 * 30; // 30 hari
 
 const OTP_TTL_MS = 5 * 60 * 1000; // 5 menit
 const OTP_RESEND_COOLDOWN_MS = 60 * 1000; // 60 detik
 const OTP_MAX_ATTEMPTS = 5;
 
-export interface MemberSession {
-  memberId: string;
-  memberCode: string;
-  brandId: string;
-  branchId: string;
-}
+export type SetMemberSessionInput =
+  | MemberSession
+  | Omit<ActiveMemberSession, "status">;
 
 /**
  * Buat JWT session untuk member dan simpan sebagai cookie httpOnly
  */
-export async function setMemberSession(session: MemberSession): Promise<void> {
-  const token = await new SignJWT({ ...session })
-    .setProtectedHeader({ alg: "HS256" })
-    .setIssuedAt()
-    .setExpirationTime(`${SESSION_MAX_AGE}s`)
-    .sign(SECRET);
+export async function setMemberSession(
+  session: SetMemberSessionInput
+): Promise<void> {
+  const normalized: MemberSession =
+    "status" in session
+      ? session
+      : {
+          status: "active",
+          ...session,
+        };
+
+  const token = await signMemberSessionToken(normalized);
 
   const cookieStore = await cookies();
   cookieStore.set(MEMBER_SESSION_COOKIE, token, {
     httpOnly: true,
     secure: process.env.NODE_ENV === "production",
     sameSite: "lax",
-    maxAge: SESSION_MAX_AGE,
-    path: "/member",
+    maxAge: MEMBER_SESSION_MAX_AGE,
+    path: "/",
   });
 }
 
 /**
- * Baca session member dari cookie
+ * Baca session auth member (active maupun onboarding) dari cookie
  */
-export async function getMemberSession(): Promise<MemberSession | null> {
+export async function getMemberAuthSession(): Promise<MemberSession | null> {
   const cookieStore = await cookies();
   const token = cookieStore.get(MEMBER_SESSION_COOKIE)?.value;
   if (!token) return null;
 
-  try {
-    const { payload } = await jwtVerify(token, SECRET);
-    const memberId = payload.memberId as string;
-    const memberCode = payload.memberCode as string;
-    let brandId = payload.brandId as string | undefined;
-    let branchId = payload.branchId as string | undefined;
+  const parsed = await verifyMemberSessionToken(token);
+  if (!parsed) return null;
 
-    // Fallback untuk token member lama sebelum migrasi brandId
-    if (!brandId || !branchId) {
-      const m = await prisma.member.findUnique({
-        where: { id: memberId },
-        select: { brandId: true, branchId: true },
-      });
-      if (!m) return null;
-      brandId = m.brandId;
-      branchId = m.branchId;
-    }
-
-    return {
-      memberId,
-      memberCode,
-      brandId,
-      branchId,
-    };
-  } catch {
-    return null;
+  if (parsed.status === "onboarding") {
+    return parsed;
   }
+
+  // Fallback untuk token member lama sebelum migrasi brandId
+  if (!parsed.brandId || !parsed.branchId) {
+    const m = await prisma.member.findUnique({
+      where: { id: parsed.memberId },
+      select: { brandId: true, branchId: true },
+    });
+    if (!m) return null;
+    return {
+      ...parsed,
+      brandId: m.brandId,
+      branchId: m.branchId,
+    };
+  }
+
+  return parsed;
+}
+
+/**
+ * Baca session member aktif dari cookie (mengembalikan null jika masih onboarding)
+ */
+export async function getMemberSession(): Promise<ActiveMemberSession | null> {
+  const session = await getMemberAuthSession();
+  if (!session || session.status !== "active") return null;
+  return session;
 }
 
 /**
@@ -88,6 +110,13 @@ export async function getMemberSession(): Promise<MemberSession | null> {
  */
 export async function clearMemberSession(): Promise<void> {
   const cookieStore = await cookies();
+  cookieStore.set(MEMBER_SESSION_COOKIE, "", {
+    httpOnly: true,
+    secure: process.env.NODE_ENV === "production",
+    sameSite: "lax",
+    maxAge: 0,
+    path: "/",
+  });
   cookieStore.set(MEMBER_SESSION_COOKIE, "", {
     httpOnly: true,
     secure: process.env.NODE_ENV === "production",
