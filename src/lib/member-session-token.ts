@@ -3,9 +3,12 @@ import { SignJWT, jwtVerify } from "jose";
 export const MEMBER_SESSION_COOKIE = "kopi_nuri_member_session";
 export const MEMBER_SESSION_MAX_AGE = 60 * 60 * 24 * 30; // 30 hari
 
-const SECRET_STRING =
+export const MEMBER_SESSION_SECRET_STRING =
   process.env.AUTH_SECRET ?? "dev-secret-ganti-di-production-min-32-char";
-const SECRET = new TextEncoder().encode(SECRET_STRING);
+
+export function getMemberSessionSecret(): Uint8Array {
+  return new TextEncoder().encode(MEMBER_SESSION_SECRET_STRING);
+}
 
 export interface ActiveMemberSession {
   status: "active";
@@ -34,7 +37,7 @@ export async function signMemberSessionToken(
     .setProtectedHeader({ alg: "HS256" })
     .setIssuedAt()
     .setExpirationTime(`${MEMBER_SESSION_MAX_AGE}s`)
-    .sign(SECRET);
+    .sign(getMemberSessionSecret());
 }
 
 /**
@@ -46,7 +49,7 @@ export async function verifyMemberSessionToken(
 ): Promise<MemberSession | null> {
   if (!token) return null;
   try {
-    const { payload } = await jwtVerify(token, SECRET);
+    const { payload } = await jwtVerify(token, getMemberSessionSecret());
 
     if (payload.status === "onboarding") {
       const brandId = payload.brandId;

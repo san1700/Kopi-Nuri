@@ -52,7 +52,7 @@ export default function MemberLoginPage() {
       google_auth_failed:
         "Gagal memverifikasi akun Google. Silakan coba lagi.",
       member_inactive:
-        "Akun member Anda sedang dinonaktifkan. Hubungi kasir atau Store Manager.",
+        "Member Anda sedang dinonaktifkan. Hubungi kasir atau Store Manager.",
     };
     const timer = window.setTimeout(() => {
       setError(

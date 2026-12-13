@@ -17,6 +17,18 @@ export const MemberSegmentSchema = z.enum(MEMBER_SEGMENT_VALUES, {
     "Kategori status wajib dipilih (Mahasiswa, Pelajar, Pekerja, atau Umum)",
 });
 
+export const UpdateMemberProfileSchema = z.object({
+  name: z.string().trim().min(2, "Nama minimal 2 karakter"),
+  phone: z
+    .string()
+    .trim()
+    .min(1, "Nomor WhatsApp wajib diisi")
+    .transform((v) => normalizePhone(v))
+    .refine((v) => v.length >= 8, "Nomor WhatsApp minimal 8 digit"),
+  segment: MemberSegmentSchema,
+  waOptIn: z.boolean(),
+});
+
 export interface UpdateMemberProfileInput {
   name: string;
   phone: string;
@@ -31,24 +43,15 @@ export async function updateMemberProfileForMember(
   memberId: string,
   input: UpdateMemberProfileInput
 ): Promise<{ success: true } | { success: false; error: string }> {
-  const name = input.name?.trim();
-  if (!name || name.length < 2) {
-    return { success: false, error: "Nama minimal 2 karakter" };
-  }
-
-  const rawPhone = input.phone?.trim() ?? "";
-  const normalizedPhone = normalizePhone(rawPhone);
-  if (!rawPhone || normalizedPhone.length < 8) {
-    return { success: false, error: "Nomor WhatsApp minimal 8 digit" };
-  }
-
-  const parsedSegment = MemberSegmentSchema.safeParse(input.segment);
-  if (!parsedSegment.success) {
+  const parsed = UpdateMemberProfileSchema.safeParse(input);
+  if (!parsed.success) {
     return {
       success: false,
-      error: parsedSegment.error.issues[0].message,
+      error: parsed.error.issues[0].message,
     };
   }
+
+  const { name, phone: normalizedPhone, segment, waOptIn } = parsed.data;
 
   const current = await prisma.member.findUnique({
     where: { id: memberId },
@@ -80,9 +83,9 @@ export async function updateMemberProfileForMember(
     data: {
       name,
       phone: normalizedPhone,
-      segment: parsedSegment.data,
-      waOptIn: input.waOptIn,
-      waOptInAt: input.waOptIn && !current.waOptIn ? now : undefined,
+      segment,
+      waOptIn,
+      waOptInAt: waOptIn && !current.waOptIn ? now : undefined,
     },
   });
 
@@ -114,23 +117,119 @@ function parseMemberFormData(data: MemberFormData): MemberFormData {
 /**
  * Generate kode member berurutan per brand: MBR-000001
  */
-async function getNextMemberCode(brandId: string): Promise<string> {
-  const lastMember = await prisma.member.findFirst({
+export async function getNextMemberCode(brandId: string): Promise<string> {
+  const members = await prisma.member.findMany({
     where: {
       brandId,
       code: { startsWith: "MBR-" },
     },
-    orderBy: { code: "desc" },
     select: { code: true },
   });
 
-  if (!lastMember) {
-    return "MBR-000001";
+  let maxNum = 0;
+  for (const m of members) {
+    const match = /^MBR-(\d+)$/.exec(m.code);
+    if (match) {
+      const n = parseInt(match[1], 10);
+      if (n > maxNum) maxNum = n;
+    }
+  }
+  return `MBR-${String(maxNum + 1).padStart(6, "0")}`;
+}
+
+export interface CreateMemberWithBonusParams {
+  brandId: string;
+  branchId: string;
+  name: string;
+  phone: string;
+  email: string;
+  source: "SM" | "SELF";
+  segment?: MemberSegment;
+  pinHash?: string | null;
+  waOptIn: boolean;
+  waOptInAt?: Date | null;
+  termsAcceptedAt?: Date | null;
+  signupBonus: number;
+  bonusNote: string;
+  createdById?: string;
+  maxAttempts?: number;
+}
+
+/**
+ * Buat member baru beserta bonus poin pendaftaran dalam satu transaksi atomik
+ * dengan retry otomatis jika terjadi bentrok kode MBR-XXXXXX (P2002).
+ */
+export async function createMemberWithBonus(
+  params: CreateMemberWithBonusParams
+) {
+  const maxAttempts = params.maxAttempts ?? 5;
+  let attempts = 0;
+
+  while (attempts < maxAttempts) {
+    attempts++;
+    const code = await getNextMemberCode(params.brandId);
+
+    try {
+      return await prisma.$transaction(async (tx) => {
+        const created = await tx.member.create({
+          data: {
+            brandId: params.brandId,
+            branchId: params.branchId,
+            code,
+            name: params.name,
+            phone: params.phone,
+            email: params.email,
+            source: params.source,
+            ...(params.segment !== undefined
+              ? { segment: params.segment }
+              : {}),
+            ...(params.pinHash !== undefined
+              ? { pinHash: params.pinHash }
+              : {}),
+            isActive: true,
+            waOptIn: params.waOptIn,
+            waOptInAt: params.waOptInAt ?? null,
+            ...(params.termsAcceptedAt !== undefined
+              ? { termsAcceptedAt: params.termsAcceptedAt }
+              : {}),
+          },
+        });
+
+        if (params.signupBonus > 0) {
+          await tx.pointLedger.create({
+            data: {
+              brandId: params.brandId,
+              branchId: params.branchId,
+              memberId: created.id,
+              points: params.signupBonus,
+              type: "BONUS",
+              note: params.bonusNote,
+              ...(params.createdById
+                ? { createdById: params.createdById }
+                : {}),
+            },
+          });
+        }
+
+        return created;
+      });
+    } catch (err: unknown) {
+      const error = err as { code?: string; meta?: { target?: string[] } };
+      const target = error?.meta?.target ?? [];
+      const isPhoneOrEmailConflict =
+        target.includes("phone") || target.includes("email");
+      if (
+        error?.code === "P2002" &&
+        !isPhoneOrEmailConflict &&
+        attempts < maxAttempts
+      ) {
+        continue;
+      }
+      throw err;
+    }
   }
 
-  const numPart = parseInt(lastMember.code.replace("MBR-", ""), 10);
-  const nextNum = isNaN(numPart) ? 1 : numPart + 1;
-  return `MBR-${String(nextNum).padStart(6, "0")}`;
+  throw new Error("Gagal mengalokasikan kode member. Silakan coba lagi.");
 }
 
 /**
@@ -185,58 +284,26 @@ export async function createMemberBySM(
     brandId
   ).catch(() => 10);
 
-  let attempts = 0;
-  const maxAttempts = 5;
+  try {
+    const member = await createMemberWithBonus({
+      brandId,
+      branchId: branch.id,
+      name: validated.name,
+      phone: normalizedPhone,
+      email: normalizedEmail,
+      source: "SM",
+      waOptIn: validated.waOptIn,
+      waOptInAt: validated.waOptIn ? new Date() : null,
+      signupBonus,
+      bonusNote: `Bonus pendaftaran member baru (${signupBonus} poin)`,
+      createdById: user.id,
+    });
 
-  while (attempts < maxAttempts) {
-    attempts++;
-    const code = await getNextMemberCode(brandId);
-
-    try {
-      const member = await prisma.$transaction(async (tx) => {
-        const created = await tx.member.create({
-          data: {
-            brandId,
-            branchId: branch.id,
-            code,
-            name: validated.name,
-            phone: normalizedPhone,
-            email: normalizedEmail,
-            source: "SM",
-            isActive: true,
-            waOptIn: validated.waOptIn,
-            waOptInAt: validated.waOptIn ? new Date() : null,
-          },
-        });
-
-        if (signupBonus > 0) {
-          await tx.pointLedger.create({
-            data: {
-              brandId,
-              branchId: branch.id,
-              memberId: created.id,
-              points: signupBonus,
-              type: "BONUS",
-              note: `Bonus pendaftaran member baru (${signupBonus} poin)`,
-              createdById: user.id,
-            },
-          });
-        }
-
-        return created;
-      });
-
-      return { success: true as const, member };
-    } catch (err: unknown) {
-      const error = err as { code?: string; message?: string };
-      if (error?.code === "P2002" && attempts < maxAttempts) {
-        continue;
-      }
-      throw new Error(error?.message || "Gagal membuat member");
-    }
+    return { success: true as const, member };
+  } catch (err: unknown) {
+    const error = err as { message?: string };
+    throw new Error(error?.message || "Gagal membuat member");
   }
-
-  throw new Error("Gagal mengalokasikan kode member. Silakan coba lagi.");
 }
 
 /**

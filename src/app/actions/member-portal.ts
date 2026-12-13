@@ -11,21 +11,12 @@ import {
   getMemberSession,
   getMemberAuthSession,
   clearMemberSession,
-  hashPin,
-  verifyPin,
 } from "@/lib/member-auth";
 import {
   completeMemberOnboarding,
   getOnboardingBrandAndBranches,
 } from "@/lib/member-onboarding";
 import { revalidatePath } from "next/cache";
-import { z } from "zod";
-
-const EmailSchema = z
-  .string()
-  .trim()
-  .min(1, "Alamat email wajib diisi")
-  .email("Format email tidak valid");
 
 /**
  * Daftar brand & outlet aktif yang boleh tampil di Portal Member (fase pilot: hanya Kopi Nuri Concat)
@@ -96,7 +87,7 @@ export async function getMemberHome() {
     await clearMemberSession();
     return {
       success: false,
-      error: "Akun tidak ditemukan atau dinonaktifkan",
+      error: "Data member tidak ditemukan atau dinonaktifkan",
       data: null,
     };
   }
@@ -347,49 +338,6 @@ export async function updateMemberProfile(formData: FormData) {
 
   revalidatePath("/member");
   revalidatePath("/member/profil");
-  return { success: true };
-}
-
-export async function changeMemberPin(formData: FormData) {
-  const session = await getMemberSession();
-  if (!session) return { success: false, error: "Tidak terautentikasi" };
-
-  const currentPin =
-    (formData.get("currentPin") as string) ||
-    (formData.get("oldPin") as string);
-  const newPin = formData.get("newPin") as string;
-
-  if (!currentPin || !newPin) {
-    return { success: false, error: "Kata sandi lama dan baru wajib diisi" };
-  }
-
-  if (newPin.length < 6 || newPin.length > 64 || /\s/.test(newPin)) {
-    return {
-      success: false,
-      error: "Kata sandi baru minimal 6 karakter (huruf/angka, tanpa spasi)",
-    };
-  }
-
-  const member = await prisma.member.findUnique({
-    where: { id: session.memberId },
-    select: { pinHash: true },
-  });
-
-  if (!member?.pinHash) {
-    return { success: false, error: "Akun tidak memiliki kata sandi" };
-  }
-
-  const isCurrentValid = await verifyPin(currentPin, member.pinHash);
-  if (!isCurrentValid) {
-    return { success: false, error: "Kata sandi lama tidak sesuai" };
-  }
-
-  const newPinHash = await hashPin(newPin);
-  await prisma.member.update({
-    where: { id: session.memberId },
-    data: { pinHash: newPinHash },
-  });
-
   return { success: true };
 }
 

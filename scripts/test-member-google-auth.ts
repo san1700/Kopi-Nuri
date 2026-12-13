@@ -187,6 +187,7 @@ async function main() {
       "verifyOtpAndRegister",
       "requestPasswordResetOtp",
       "verifyEmailOtpAndResetPassword",
+      "changeMemberPin",
     ]) {
       assert.equal(
         portalRecord[removedAction],
