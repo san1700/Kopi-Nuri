@@ -16,6 +16,7 @@ import {
   type OnboardingMemberSession,
   type MemberSession,
 } from "@/lib/member-session-token";
+import { GOOGLE_OAUTH_STATE_COOKIE } from "@/lib/member-google-oauth";
 
 export {
   MEMBER_SESSION_COOKIE,
@@ -105,25 +106,27 @@ export async function getMemberSession(): Promise<ActiveMemberSession | null> {
   return session;
 }
 
+export const CLEAR_MEMBER_COOKIE_SPECS = [
+  { name: MEMBER_SESSION_COOKIE, path: "/" },
+  { name: MEMBER_SESSION_COOKIE, path: "/member" },
+  { name: GOOGLE_OAUTH_STATE_COOKIE, path: "/api/member/auth/google" },
+  { name: GOOGLE_OAUTH_STATE_COOKIE, path: "/" },
+] as const;
+
 /**
- * Hapus session member (logout)
+ * Hapus session member (logout) beserta state cookie OAuth jika masih ada
  */
 export async function clearMemberSession(): Promise<void> {
   const cookieStore = await cookies();
-  cookieStore.set(MEMBER_SESSION_COOKIE, "", {
-    httpOnly: true,
-    secure: process.env.NODE_ENV === "production",
-    sameSite: "lax",
-    maxAge: 0,
-    path: "/",
-  });
-  cookieStore.set(MEMBER_SESSION_COOKIE, "", {
-    httpOnly: true,
-    secure: process.env.NODE_ENV === "production",
-    sameSite: "lax",
-    maxAge: 0,
-    path: "/member",
-  });
+  for (const spec of CLEAR_MEMBER_COOKIE_SPECS) {
+    cookieStore.set(spec.name, "", {
+      httpOnly: true,
+      secure: process.env.NODE_ENV === "production",
+      sameSite: "lax",
+      maxAge: 0,
+      path: spec.path,
+    });
+  }
 }
 
 // --- PIN Hashing ---
