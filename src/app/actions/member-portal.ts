@@ -11,6 +11,7 @@ import { LedgerType, type MemberSegment } from "@prisma/client";
 import {
   setMemberSession,
   getMemberSession,
+  getMemberAuthSession,
   clearMemberSession,
   hashPin,
   verifyPin,
@@ -20,6 +21,10 @@ import {
   generateOtp,
   verifyOtp,
 } from "@/lib/member-auth";
+import {
+  completeMemberOnboarding,
+  getOnboardingBrandAndBranches,
+} from "@/lib/member-onboarding";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 
@@ -951,4 +956,77 @@ export async function verifyEmailOtpAndResetPassword(formData: FormData) {
   await clearLoginAttempts(phone, brand.id);
 
   return { success: true };
+}
+
+/**
+ * Ambil konteks onboarding untuk sesi member Google yang belum melengkapi profil
+ */
+export async function getOnboardingContext() {
+  const session = await getMemberAuthSession();
+  if (!session || session.status !== "onboarding") {
+    return { success: false as const, error: "Sesi onboarding tidak ditemukan" };
+  }
+
+  const brand = await getOnboardingBrandAndBranches(session.brandId);
+  if (!brand || !brand.isActive || brand.branches.length === 0) {
+    return {
+      success: false as const,
+      error: "Brand atau outlet aktif tidak ditemukan",
+    };
+  }
+
+  return {
+    success: true as const,
+    data: {
+      email: session.email,
+      name: session.name,
+      brand: {
+        id: brand.id,
+        slug: brand.slug,
+        name: brand.name,
+        logoUrl: brand.logoUrl,
+        primaryColor: brand.primaryColor,
+      },
+      branches: brand.branches,
+    },
+  };
+}
+
+/**
+ * Selesaikan onboarding member baru via Google OAuth tanpa OTP
+ */
+export async function completeGoogleMemberOnboarding(formData: FormData) {
+  const session = await getMemberAuthSession();
+  if (!session || session.status !== "onboarding") {
+    return {
+      success: false as const,
+      error: "Sesi pendaftaran Google tidak valid atau sudah kedaluwarsa. Silakan masuk ulang dengan Google.",
+    };
+  }
+
+  const result = await completeMemberOnboarding({
+    brandId: session.brandId,
+    email: session.email,
+    name: (formData.get("name") as string) ?? "",
+    phone: (formData.get("phone") as string) ?? "",
+    segment: (formData.get("segment") as string) ?? "",
+    branchId: ((formData.get("branchId") as string) || "").trim() || undefined,
+    acceptedTerms: formData.get("acceptedTerms") === "true",
+    waOptIn: formData.get("waOptIn") === "true",
+  });
+
+  if (!result.success) {
+    return result;
+  }
+
+  await setMemberSession({
+    status: "active",
+    memberId: result.member.id,
+    memberCode: result.member.code,
+    brandId: result.member.brandId,
+    branchId: result.member.branchId,
+  });
+
+  revalidatePath("/member");
+  return result;
 }
