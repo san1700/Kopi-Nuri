@@ -10,7 +10,7 @@ Sebelumnya, penukaran poin di `/kasir/tukar` menerbitkan voucher berstatus `UNUS
 
 ## Decision
 
-Penukaran poin oleh Kasir atau SM di `/kasir/tukar` wajib melalui dialog konfirmasi terlebih dahulu, lalu langsung disimpan berstatus `USED` (`validatedById` dan `validatedAt` terisi saat transaksi). Menu dan halaman terpisah `/kasir/voucher` dan `/member/voucher` dihapus dari navigasi dan dialihkan ke `/kasir/tukar` serta `/member/riwayat`. Pembatalan penukaran diperluas agar **Kasir dan SM** di outlet terkait dapat membatalkan penukaran (dengan alasan wajib dan pencatatan `AuditLog`, mengembalikan poin dan stok merch), sementara `GM` tetap baca-saja.
+Penukaran poin oleh Kasir atau SM di `/kasir/tukar` wajib melalui dialog konfirmasi terlebih dahulu, lalu langsung disimpan berstatus `USED` (`usedById` dan `usedAt` terisi saat transaksi). Menu dan halaman terpisah `/kasir/voucher` dan `/member/voucher` dihapus dari navigasi dan dialihkan ke `/kasir/tukar` serta `/member/riwayat`. Pembatalan penukaran diperluas agar **Kasir dan SM** di outlet terkait dapat membatalkan penukaran (dengan alasan wajib dan pencatatan `AuditLog`, mengembalikan poin dan stok merch), sementara `GM` tetap baca-saja.
 
 ## Considered Options
 

@@ -16,7 +16,6 @@ interface LedgerEntry {
   redemption?: {
     voucherCode: string;
     status: string;
-    cancelReason?: string | null;
     reward: { name: string; kind: string };
     items: Array<{ slot: string; reward: { name: string } }>;
   } | null;
@@ -216,13 +215,6 @@ export default function RiwayatPage() {
                       Isi paket: {item.redemption.items.map((it) => it.reward.name).join(" + ")}
                     </p>
                   )}
-                  {item.type === "REDEEM" &&
-                    item.redemption?.status === "CANCELLED" &&
-                    item.redemption.cancelReason && (
-                      <p className="text-[11px] text-[var(--bad)] truncate mt-0.5">
-                        Alasan batal: {item.redemption.cancelReason}
-                      </p>
-                    )}
                 </div>
                 <span
                   className={`text-[13.5px] font-black tabular-nums flex-shrink-0 ${

@@ -175,7 +175,6 @@ export async function getMemberLedger(
           select: {
             voucherCode: true,
             status: true,
-            cancelReason: true,
             reward: { select: { name: true, kind: true } },
             items: {
               select: {

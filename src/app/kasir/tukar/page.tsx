@@ -257,7 +257,7 @@ export default function KasirTukarRewardPage() {
       });
 
       if (res.success) {
-        toast.success(`Penukaran berhasil! Hadiah "${res.rewardName}" sudah diserahkan (USED).`);
+        toast.success(`Penukaran berhasil! Hadiah "${res.rewardName}" sudah diserahkan.`);
         setMember((prev) =>
           prev
             ? {

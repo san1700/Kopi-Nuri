@@ -39,7 +39,6 @@ export async function redeemReward(params: RedeemRewardParams) {
   });
 
   revalidatePath("/kasir/tukar");
-  revalidatePath("/kasir/voucher");
   revalidatePath("/admin/riwayat");
   revalidatePath("/admin/reward");
   revalidatePath("/admin/stok-merch");
@@ -80,7 +79,6 @@ export async function cancelRedemption(params: {
 
   revalidatePath("/kasir/tukar");
   revalidatePath("/kasir/riwayat");
-  revalidatePath("/kasir/voucher");
   revalidatePath("/admin/riwayat");
   revalidatePath("/admin/reward");
   revalidatePath("/admin/stok-merch");

@@ -157,7 +157,7 @@ export function VoucherCardModal({ voucher, onClose }: VoucherCardModalProps) {
 
             {voucher.status === "USED" && (
               <div className="mt-2 py-1 px-3 rounded-full bg-emerald-700 text-white font-bold text-xs uppercase tracking-wider">
-                Hadiah Sudah Diserahkan (USED)
+                Hadiah Sudah Diserahkan
               </div>
             )}
             {voucher.status === "CANCELLED" && (
