@@ -5,6 +5,7 @@ export default function KasirRiwayatPage() {
     <LedgerHistoryView
       title="Riwayat poin kasir"
       subtitle="Mutasi poin & transaksi kasir"
+      allowCancel
     />
   );
 }

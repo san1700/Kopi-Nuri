@@ -29,6 +29,7 @@ interface LedgerHistoryViewProps {
   title?: string;
   subtitle?: string;
   allowAdjust?: boolean;
+  allowCancel?: boolean;
 }
 
 interface LedgerItem {
@@ -76,9 +77,13 @@ export function LedgerHistoryView({
   title = "Riwayat poin & mutasi",
   subtitle = "Pantau semua mutasi poin: belanja, bonus daftar, penukaran, dan koreksi admin.",
   allowAdjust = false,
+  allowCancel = false,
 }: LedgerHistoryViewProps) {
   const { data: session } = useSession();
-  const canAdjustOrCancel = allowAdjust && session?.user?.role === "SM";
+  const role = session?.user?.role;
+  const canAdjust = allowAdjust && role === "SM";
+  const canCancel =
+    (allowCancel || allowAdjust) && (role === "SM" || role === "CASHIER");
   const [items, setItems] = useState<LedgerItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
@@ -185,7 +190,7 @@ export function LedgerHistoryView({
         title={title}
         subtitle={`${subtitle} (${totalCount} entri)`}
         actions={
-          canAdjustOrCancel ? (
+          canAdjust ? (
             <button
               type="button"
               onClick={() => setAdjustModalOpen(true)}
@@ -347,7 +352,7 @@ export function LedgerHistoryView({
                   <td className="px-3.5 py-3 text-[13px] text-[var(--mut)] whitespace-nowrap">
                     <div className="flex items-center gap-2">
                       <span>{item.createdBy ? item.createdBy.name : "Sistem"}</span>
-                      {canAdjustOrCancel &&
+                      {canCancel &&
                         item.type === "REDEEM" &&
                         item.redemption &&
                         item.redemption.status !== "CANCELLED" && (
@@ -363,7 +368,7 @@ export function LedgerHistoryView({
                               setCancelReason("");
                             }}
                             className="inline-flex items-center gap-1 px-2 py-1 rounded-md text-[11.5px] font-semibold bg-[var(--badbg)] text-[var(--bad)] hover:opacity-90 cursor-pointer"
-                            title="Batalkan penukaran (SM)"
+                            title="Batalkan penukaran"
                           >
                             <Ban size={12} />
                             Batalkan

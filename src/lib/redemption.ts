@@ -485,7 +485,7 @@ export interface ExecuteCancelRedemptionParams {
 }
 
 /**
- * Pembatalan Penukaran oleh GM/SM (Alasan Wajib) + Catat AuditLog
+ * Pembatalan Penukaran oleh Kasir/SM (Alasan Wajib) + Catat AuditLog
  */
 export async function executeCancelRedemption(
   params: ExecuteCancelRedemptionParams
@@ -512,14 +512,14 @@ export async function executeCancelRedemption(
       }),
     ]);
 
-    if (!actor || actor.role !== "SM") {
+    if (!actor || (actor.role !== "SM" && actor.role !== "CASHIER")) {
       throw new Error(
-        "Akses ditolak: pembatalan penukaran hanya diperbolehkan untuk Store Manager (SM) outlet"
+        "Akses ditolak: pembatalan penukaran hanya diperbolehkan untuk Kasir atau Store Manager (SM) outlet"
       );
     }
 
     if (!actor.branchId) {
-      throw new Error("Akses ditolak: akun SM tidak terikat ke outlet");
+      throw new Error("Akses ditolak: akun staf tidak terikat ke outlet");
     }
 
     if (!redemption) {
@@ -609,6 +609,7 @@ export async function executeCancelRedemption(
             voucherCode: redemption.voucherCode,
             rewardName: redemption.reward.name,
             pointsRestored: redemption.pointsSpent,
+            actorRole: actor.role,
           },
         },
         tx
