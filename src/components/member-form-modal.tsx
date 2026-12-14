@@ -122,18 +122,18 @@ export function MemberFormModal({ initialData, onClose, onSuccess }: MemberFormM
 
           <div>
             <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 uppercase tracking-wider mb-1">
-              Email Google (Wajib) <span className="text-kopi-coral">*</span>
+              Alamat Email <span className="text-kopi-coral">*</span>
             </label>
             <input
               type="email"
               required
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              placeholder="contoh@gmail.com"
+              placeholder="contoh@email.com"
               className="w-full px-3.5 py-2.5 rounded-lg border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-800 text-gray-900 dark:text-gray-100 text-sm focus:ring-2 focus:ring-kopi-green focus:border-transparent transition-colors"
             />
             <p className="text-[11px] text-gray-500 mt-1">
-              Wajib diisi agar member dapat langsung masuk ke portal menggunakan akun Google ini.
+              Wajib diisi untuk verifikasi jika member lupa kata sandi.
             </p>
           </div>
 

@@ -73,9 +73,9 @@
   color-scheme: dark;
 }
 
-/* Portal Member (/member/* termasuk /member/login) selalu memakai UI Light Mode yang bersih di desktop maupun HP */
-:root:has(.member-shell),
-:root.dark:has(.member-shell) {
+/* Portal Member (/member/* selain /member/login) selalu memakai UI Light Mode yang bersih */
+:root:has(.member-shell):not(:has([data-portal-login="true"])),
+:root.dark:has(.member-shell):not(:has([data-portal-login="true"])) {
   --bg: #F3F5F1;
   --card: #FFFFFF;
   --in: #EFF3EE;
@@ -98,9 +98,8 @@
   color-scheme: light;
 }
 
-/* Samakan palet halaman portal login (/member/login) di mode terang maupun gelap perangkat */
-:root:has([data-portal-login="true"]),
-:root.dark:has([data-portal-login="true"]) {
+/* Pertahankan palet awal khusus halaman portal login (/member/login) */
+:root:has([data-portal-login="true"]) {
   --bg: #EEF3EE;
   --card: #FFFFFF;
   --in: #EEF3EE;
@@ -112,7 +111,21 @@
   --mint: #DDF3E4;
   --bad: #D63A55;
   --badbg: rgba(242, 80, 106, 0.12);
-  color-scheme: light;
+}
+
+:root.dark:has([data-portal-login="true"]) {
+  --bg: #0D1C15;
+  --card: #13261C;
+  --in: #0F2018;
+  --ink: #E6F1E9;
+  --mut: #8CA396;
+  --line: #23402F;
+  --mint: rgba(95, 208, 131, 0.14);
+  --brand: #5FD083;
+  --btn: #1E6B35;
+  --bad: #FF8FA3;
+  --badbg: rgba(255, 143, 163, 0.10);
+  --sh: none;
 }
 
 @theme inline {

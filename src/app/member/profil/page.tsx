@@ -6,6 +6,7 @@ import Link from "next/link";
 import {
   getMemberHome,
   updateMemberProfile,
+  changeMemberPin,
   logoutMember,
 } from "@/app/actions/member-portal";
 import { BottomNav } from "@/components/member/bottom-nav";
@@ -13,19 +14,12 @@ import { toast } from "sonner";
 import {
   Loader2,
   LogOut,
+  Eye,
+  EyeOff,
   User,
   MessageCircle,
   Lock,
 } from "lucide-react";
-
-type MemberSegmentValue = "MAHASISWA" | "PELAJAR" | "PEKERJA" | "UMUM";
-
-const SEGMENT_OPTIONS: { value: MemberSegmentValue; label: string }[] = [
-  { value: "MAHASISWA", label: "Mahasiswa" },
-  { value: "PELAJAR", label: "Pelajar" },
-  { value: "PEKERJA", label: "Pekerja" },
-  { value: "UMUM", label: "Umum" },
-];
 
 interface ProfileData {
   member: {
@@ -34,7 +28,6 @@ interface ProfileData {
     memberCode: string;
     phone: string;
     email: string | null;
-    segment: MemberSegmentValue | null;
     waOptIn: boolean;
     createdAt: string | Date;
     source: string;
@@ -57,9 +50,15 @@ export default function ProfilPage() {
 
   // Profile form state
   const [name, setName] = useState("");
-  const [phone, setPhone] = useState("");
-  const [segment, setSegment] = useState<MemberSegmentValue | "">("");
+  const [email, setEmail] = useState("");
   const [waOptIn, setWaOptIn] = useState(true);
+
+  // PIN form state
+  const [oldPin, setOldPin] = useState("");
+  const [newPin, setNewPin] = useState("");
+  const [confirmPin, setConfirmPin] = useState("");
+  const [showOldPin, setShowOldPin] = useState(false);
+  const [showNewPin, setShowNewPin] = useState(false);
 
   useEffect(() => {
     getMemberHome().then((result) => {
@@ -67,8 +66,7 @@ export default function ProfilPage() {
         const m = (result.data as { member: ProfileData["member"] }).member;
         setData({ member: m });
         setName(m.name);
-        setPhone(m.phone);
-        setSegment(m.segment ?? "");
+        setEmail(m.email ?? "");
         setWaOptIn(m.waOptIn);
       }
       setLoading(false);
@@ -80,36 +78,53 @@ export default function ProfilPage() {
       toast.error("Nama minimal 2 karakter");
       return;
     }
-    const digits = phone.replace(/\D/g, "");
-    if (!digits || digits.length < 8) {
-      toast.error("Nomor WhatsApp minimal 8 digit");
-      return;
-    }
-    if (!segment) {
-      toast.error("Status wajib dipilih");
+    if (!email.trim() || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
+      toast.error("Alamat email wajib diisi dengan format yang valid");
       return;
     }
     startTransition(async () => {
       const fd = new FormData();
-      fd.set("name", name.trim());
-      fd.set("phone", phone.trim());
-      fd.set("segment", segment);
+      fd.set("name", name);
+      fd.set("email", email);
       fd.set("waOptIn", waOptIn ? "true" : "false");
 
       const result = await updateMemberProfile(fd);
       if (result.success) {
         toast.success("Profil berhasil diperbarui");
-        const refreshed = await getMemberHome();
-        if (refreshed.success && refreshed.data) {
-          const m = (refreshed.data as { member: ProfileData["member"] }).member;
-          setData({ member: m });
-          setName(m.name);
-          setPhone(m.phone);
-          setSegment(m.segment ?? "");
-          setWaOptIn(m.waOptIn);
-        }
       } else {
         toast.error(result.error || "Gagal memperbarui profil");
+      }
+    });
+  }
+
+  function handleChangePin() {
+    if (!oldPin || !newPin || !confirmPin) {
+      toast.error("Semua kolom kata sandi wajib diisi");
+      return;
+    }
+    if (newPin.length < 6 || /\s/.test(newPin)) {
+      toast.error("Kata sandi baru minimal 6 karakter (huruf/angka, tanpa spasi)");
+      return;
+    }
+    if (newPin !== confirmPin) {
+      toast.error("Konfirmasi kata sandi baru tidak cocok");
+      return;
+    }
+
+    startTransition(async () => {
+      const fd = new FormData();
+      fd.set("currentPin", oldPin);
+      fd.set("newPin", newPin);
+      fd.set("confirmPin", confirmPin);
+
+      const result = await changeMemberPin(fd);
+      if (result.success) {
+        toast.success("Kata sandi berhasil diubah");
+        setOldPin("");
+        setNewPin("");
+        setConfirmPin("");
+      } else {
+        toast.error(result.error || "Gagal mengubah kata sandi");
       }
     });
   }
@@ -176,53 +191,31 @@ export default function ProfilPage() {
               </div>
 
               <div>
-                <label className="flex items-center gap-1.5 text-[11.5px] font-bold text-[var(--ink)] mb-1">
-                  <Lock className="w-3.5 h-3.5 text-[var(--mut)]" />
-                  Email Google
+                <label className="block text-[11.5px] font-bold text-[var(--ink)] mb-1">
+                  Email *
                 </label>
                 <input
                   type="email"
-                  value={data?.member.email ?? "-"}
-                  readOnly
-                  disabled
-                  className="w-full border border-[var(--line)] bg-[var(--line)]/30 text-[var(--mut)] rounded-[12px] px-3.5 py-2.5 text-[13.5px] cursor-not-allowed"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  placeholder="contoh@email.com"
+                  className="w-full border border-[var(--line)] bg-[var(--in)] text-[var(--ink)] rounded-[12px] px-3.5 py-2.5 text-[13.5px] focus:outline-none focus:border-[var(--brand)]"
                 />
                 <p className="text-[11px] text-[var(--mut)] mt-1">
-                  Email Google terkunci sebagai identitas masuk.
+                  Digunakan untuk verifikasi saat lupa kata sandi.
                 </p>
               </div>
 
               <div>
                 <label className="block text-[11.5px] font-bold text-[var(--ink)] mb-1">
-                  Nomor WhatsApp
+                  Nomor HP (Terdaftar)
                 </label>
                 <input
                   type="tel"
-                  value={phone}
-                  onChange={(e) => setPhone(e.target.value)}
-                  placeholder="Contoh: 081234567890"
-                  className="w-full border border-[var(--line)] bg-[var(--in)] text-[var(--ink)] rounded-[12px] px-3.5 py-2.5 text-[13.5px] focus:outline-none focus:border-[var(--brand)]"
+                  value={data?.member.phone ?? ""}
+                  disabled
+                  className="w-full border border-[var(--line)] bg-[var(--line)]/30 text-[var(--mut)] rounded-[12px] px-3.5 py-2.5 text-[13.5px] cursor-not-allowed"
                 />
-              </div>
-
-              <div>
-                <label className="block text-[11.5px] font-bold text-[var(--ink)] mb-1">
-                  Status
-                </label>
-                <select
-                  value={segment}
-                  onChange={(e) => setSegment(e.target.value as MemberSegmentValue)}
-                  className="w-full border border-[var(--line)] bg-[var(--in)] text-[var(--ink)] rounded-[12px] px-3.5 py-2.5 text-[13.5px] focus:outline-none focus:border-[var(--brand)]"
-                >
-                  <option value="" disabled>
-                    Pilih status...
-                  </option>
-                  {SEGMENT_OPTIONS.map((opt) => (
-                    <option key={opt.value} value={opt.value}>
-                      {opt.label}
-                    </option>
-                  ))}
-                </select>
               </div>
 
               <button
@@ -277,6 +270,109 @@ export default function ProfilPage() {
                 Simpan Preferensi
               </button>
             )}
+          </section>
+
+          {/* Ganti Kata Sandi Section */}
+          <section className="bg-[var(--card)] border border-[var(--line)] rounded-[20px] p-4.5 shadow-xs">
+            <div className="flex items-center gap-2 mb-3.5">
+              <div className="w-8 h-8 rounded-[10px] bg-[var(--in)] border border-[var(--line)] text-[var(--brand)] flex items-center justify-center">
+                <Lock className="w-4 h-4 stroke-[2.2]" />
+              </div>
+              <h2 className="text-[13.5px] font-extrabold text-[var(--ink)]">
+                Ganti Kata Sandi
+              </h2>
+            </div>
+
+            <div className="space-y-3">
+              <div>
+                <div className="flex items-center justify-between mb-1">
+                  <label className="block text-[11.5px] font-bold text-[var(--ink)]">
+                    Kata Sandi Lama
+                  </label>
+                  <Link
+                    href="/member/lupa-sandi"
+                    className="text-[11px] font-bold text-[var(--brand)] hover:underline"
+                  >
+                    Lupa kata sandi?
+                  </Link>
+                </div>
+                <div className="relative">
+                  <input
+                    type={showOldPin ? "text" : "password"}
+                    autoComplete="current-password"
+                    maxLength={64}
+                    value={oldPin}
+                    onChange={(e) => setOldPin(e.target.value.replace(/\s/g, ""))}
+                    placeholder="Masukkan kata sandi lama"
+                    className="w-full border border-[var(--line)] bg-[var(--in)] text-[var(--ink)] rounded-[12px] px-3.5 py-2.5 text-[13.5px] focus:outline-none focus:border-[var(--brand)]"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowOldPin(!showOldPin)}
+                    className="absolute right-3 top-1/2 -translate-y-1/2 text-[var(--mut)] hover:text-[var(--ink)]"
+                  >
+                    {showOldPin ? (
+                      <EyeOff className="w-4 h-4" />
+                    ) : (
+                      <Eye className="w-4 h-4" />
+                    )}
+                  </button>
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-[11.5px] font-bold text-[var(--ink)] mb-1">
+                  Kata Sandi Baru (min. 6 karakter, huruf/angka)
+                </label>
+                <div className="relative">
+                  <input
+                    type={showNewPin ? "text" : "password"}
+                    autoComplete="new-password"
+                    maxLength={64}
+                    value={newPin}
+                    onChange={(e) => setNewPin(e.target.value.replace(/\s/g, ""))}
+                    placeholder="Minimal 6 karakter"
+                    className="w-full border border-[var(--line)] bg-[var(--in)] text-[var(--ink)] rounded-[12px] px-3.5 py-2.5 text-[13.5px] focus:outline-none focus:border-[var(--brand)]"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowNewPin(!showNewPin)}
+                    className="absolute right-3 top-1/2 -translate-y-1/2 text-[var(--mut)] hover:text-[var(--ink)]"
+                  >
+                    {showNewPin ? (
+                      <EyeOff className="w-4 h-4" />
+                    ) : (
+                      <Eye className="w-4 h-4" />
+                    )}
+                  </button>
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-[11.5px] font-bold text-[var(--ink)] mb-1">
+                  Konfirmasi Kata Sandi Baru
+                </label>
+                <input
+                  type="password"
+                  autoComplete="new-password"
+                  maxLength={64}
+                  value={confirmPin}
+                  onChange={(e) => setConfirmPin(e.target.value.replace(/\s/g, ""))}
+                  placeholder="Ulangi kata sandi baru"
+                  className="w-full border border-[var(--line)] bg-[var(--in)] text-[var(--ink)] rounded-[12px] px-3.5 py-2.5 text-[13.5px] focus:outline-none focus:border-[var(--brand)]"
+                />
+              </div>
+
+              <button
+                type="button"
+                onClick={handleChangePin}
+                disabled={isPending}
+                className="w-full bg-[var(--btn)] text-white rounded-[12px] py-2.5 text-[13px] font-bold flex items-center justify-center gap-2 shadow-xs hover:opacity-95 active:scale-[0.99] transition-all disabled:opacity-50 mt-1 cursor-pointer"
+              >
+                {isPending && <Loader2 className="w-4 h-4 animate-spin" />}
+                Ubah Kata Sandi
+              </button>
+            </div>
           </section>
 
           {/* Tombol Logout */}
