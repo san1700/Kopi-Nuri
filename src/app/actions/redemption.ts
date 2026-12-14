@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { requireOutletOperator, requireSM } from "@/lib/auth-guard";
+import { requireOutletOperator } from "@/lib/auth-guard";
 import { RewardCategory, Shift } from "@prisma/client";
 import {
   executeRedeemReward,
@@ -63,13 +63,13 @@ export async function redeemReward(params: RedeemRewardParams) {
 }
 
 /**
- * Pembatalan Penukaran Reward oleh SM (outlet sendiri) — Alasan Wajib + AuditLog (GM ditolak)
+ * Pembatalan Penukaran Reward oleh Kasir atau SM (outlet sendiri) — Alasan Wajib + AuditLog (GM ditolak)
  */
 export async function cancelRedemption(params: {
   redemptionId: string;
   reason: string;
 }) {
-  const user = await requireSM();
+  const user = await requireOutletOperator();
 
   const result = await executeCancelRedemption({
     redemptionId: params.redemptionId,
@@ -79,6 +79,7 @@ export async function cancelRedemption(params: {
   });
 
   revalidatePath("/kasir/tukar");
+  revalidatePath("/kasir/riwayat");
   revalidatePath("/kasir/voucher");
   revalidatePath("/admin/riwayat");
   revalidatePath("/admin/reward");
