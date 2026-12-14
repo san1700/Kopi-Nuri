@@ -19,3 +19,7 @@ _Avoid_: User, Customer, Akun
 **Staff**:
 Karyawan internal (General Manager, Store Manager, atau Kasir) yang mengakses portal admin atau kasir menggunakan kredensial internal.
 _Avoid_: User, Member
+
+**Penukaran**:
+Transaksi penukaran poin Member dengan produk Reward yang dilakukan di kasir, langsung berstatus selesai saat dikonfirmasi, dan dapat dibatalkan oleh Kasir atau Store Manager outlet terkait dengan alasan wajib.
+_Avoid_: Voucher, Klaim terpisah
