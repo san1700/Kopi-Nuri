@@ -18,6 +18,7 @@ interface VoucherCardModalProps {
     createdAt: Date | string;
     qrDataUrl?: string;
     usedAt?: Date | string | null;
+    newBalance?: number;
   } | null;
   onClose: () => void;
 }
@@ -144,13 +145,19 @@ export function VoucherCardModal({ voucher, onClose }: VoucherCardModalProps) {
               </p>
             )}
 
+            {voucher.newBalance !== undefined && (
+              <p className="text-xs text-emerald-200 print:text-black mt-1">
+                Saldo poin terbaru: <strong>{voucher.newBalance.toLocaleString("id-ID")} poin</strong>
+              </p>
+            )}
+
             <p className="text-[10px] text-gray-400 print:text-gray-500 mt-1">
               Diterbitkan: {formatTanggalWaktu(voucher.createdAt)}
             </p>
 
             {voucher.status === "USED" && (
               <div className="mt-2 py-1 px-3 rounded-full bg-emerald-700 text-white font-bold text-xs uppercase tracking-wider">
-                Penukaran Selesai / Diserahkan
+                Hadiah Sudah Diserahkan (USED)
               </div>
             )}
             {voucher.status === "CANCELLED" && (

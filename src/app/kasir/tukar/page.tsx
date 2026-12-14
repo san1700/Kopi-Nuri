@@ -50,6 +50,7 @@ interface IssuedVoucher {
   items?: Array<{ slot: string; name: string }>;
   memberName: string;
   memberCode: string;
+  newBalance?: number;
   createdAt: Date | string;
   qrDataUrl: string;
 }
@@ -256,7 +257,7 @@ export default function KasirTukarRewardPage() {
       });
 
       if (res.success) {
-        toast.success(`Penukaran berhasil! Voucher "${res.voucherCode}" langsung ditandai selesai.`);
+        toast.success(`Penukaran berhasil! Hadiah "${res.rewardName}" sudah diserahkan (USED).`);
         setMember((prev) =>
           prev
             ? {
@@ -284,6 +285,7 @@ export default function KasirTukarRewardPage() {
           items: res.items,
           memberName: member.name,
           memberCode: member.code,
+          newBalance: res.newBalance,
           createdAt: res.createdAt,
           qrDataUrl: res.qrDataUrl,
         });
@@ -716,7 +718,8 @@ export default function KasirTukarRewardPage() {
                 <b className="text-[var(--ink)]">
                   {confirmReward.pointsCost.toLocaleString("id-ID")} poin
                 </b>{" "}
-                milik <b className="text-[var(--ink)]">{member.name}</b> untuk{" "}
+                milik <b className="text-[var(--ink)]">{member.name}</b> (
+                <span className="font-mono text-[var(--ink)]">{member.code}</span>) untuk{" "}
                 <b className="text-[var(--ink)]">{confirmReward.name}</b> (Shift{" "}
                 <b>{shift}</b>)?
               </p>
@@ -757,8 +760,9 @@ export default function KasirTukarRewardPage() {
             <div className="flex justify-end gap-2 pt-2">
               <button
                 type="button"
+                disabled={redeemingId === confirmReward.id}
                 onClick={() => setConfirmReward(null)}
-                className="border border-[var(--line)] bg-[var(--card)] text-[var(--ink)] rounded-[12px] px-4 py-2 text-[14px] font-semibold cursor-pointer"
+                className="border border-[var(--line)] bg-[var(--card)] text-[var(--ink)] rounded-[12px] px-4 py-2 text-[14px] font-semibold cursor-pointer disabled:opacity-50"
               >
                 Batal
               </button>
@@ -772,7 +776,7 @@ export default function KasirTukarRewardPage() {
                 className="bg-[var(--btn)] text-white rounded-[12px] px-4 py-2 text-[14px] font-semibold cursor-pointer disabled:opacity-50 inline-flex items-center gap-2"
               >
                 {redeemingId === confirmReward.id && <Loader2 size={16} className="animate-spin" />}
-                Ya, tukarkan &amp; serahkan
+                Ya, Tukar &amp; Serahkan
               </button>
             </div>
           </div>
