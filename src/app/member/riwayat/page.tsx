@@ -16,6 +16,7 @@ interface LedgerEntry {
   redemption?: {
     voucherCode: string;
     status: string;
+    cancelReason?: string | null;
     reward: { name: string; kind: string };
     items: Array<{ slot: string; reward: { name: string } }>;
   } | null;
@@ -195,9 +196,18 @@ export default function RiwayatPage() {
               >
                 <ActivityIcon type={item.type} />
                 <div className="flex-1 min-w-0">
-                  <p className="text-[13px] font-bold text-[var(--ink)] truncate">
-                    {TYPE_LABEL[item.type]}
-                  </p>
+                  <div className="flex items-center gap-1.5 min-w-0">
+                    <p className="text-[13px] font-bold text-[var(--ink)] truncate">
+                      {item.type === "REDEEM" && item.redemption?.reward?.name
+                        ? `Tukar: ${item.redemption.reward.name}`
+                        : TYPE_LABEL[item.type]}
+                    </p>
+                    {item.type === "REDEEM" && item.redemption?.status === "CANCELLED" && (
+                      <span className="flex-shrink-0 px-1.5 py-0.5 rounded-md text-[10px] font-bold bg-[var(--badbg)] text-[var(--bad)]">
+                        Dibatalkan
+                      </span>
+                    )}
+                  </div>
                   <p className="text-[11px] text-[var(--mut)] truncate mt-0.5">
                     {item.note || "—"} · {formatDate(item.createdAt)}
                   </p>
@@ -206,6 +216,13 @@ export default function RiwayatPage() {
                       Isi paket: {item.redemption.items.map((it) => it.reward.name).join(" + ")}
                     </p>
                   )}
+                  {item.type === "REDEEM" &&
+                    item.redemption?.status === "CANCELLED" &&
+                    item.redemption.cancelReason && (
+                      <p className="text-[11px] text-[var(--bad)] truncate mt-0.5">
+                        Alasan batal: {item.redemption.cancelReason}
+                      </p>
+                    )}
                 </div>
                 <span
                   className={`text-[13.5px] font-black tabular-nums flex-shrink-0 ${

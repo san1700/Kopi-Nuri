@@ -1,13 +1,12 @@
 "use client";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Home, List, Gift, Ticket, User } from "lucide-react";
+import { Home, List, Gift, User } from "lucide-react";
 
 const NAV_ITEMS = [
   { href: "/member/beranda", label: "Beranda", icon: Home },
   { href: "/member/riwayat", label: "Riwayat", icon: List },
   { href: "/member/reward", label: "Reward", icon: Gift },
-  { href: "/member/voucher", label: "Voucher", icon: Ticket },
   { href: "/member/profil", label: "Profil", icon: User },
 ];
 
@@ -22,7 +21,7 @@ export function BottomNav() {
         paddingBottom: "max(0.625rem, env(safe-area-inset-bottom, 0.625rem))",
       }}
     >
-      <div className="grid grid-cols-5 items-center px-1.5 pt-1.5">
+      <div className="grid grid-cols-4 items-center px-1.5 pt-1.5">
         {NAV_ITEMS.map(({ href, label, icon: Icon }) => {
           const active = pathname === href || pathname.startsWith(href + "/");
           return (
