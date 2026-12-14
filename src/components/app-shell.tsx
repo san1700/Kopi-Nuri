@@ -13,7 +13,6 @@ import {
   History,
   ScanLine,
   Gift,
-  TicketCheck,
   FileText,
   MessageCircle,
   Settings,
@@ -78,7 +77,6 @@ function getNavGroups(role: StaffRole): NavGroup[] {
         items: [
           { label: "Kasir transaksi", href: "/kasir", icon: <ScanLine size={19} /> },
           { label: "Tukar reward", href: "/kasir/tukar", icon: <Gift size={19} /> },
-          { label: "Validasi voucher", href: "/kasir/voucher", icon: <TicketCheck size={19} /> },
         ],
       },
       {
@@ -104,7 +102,6 @@ function getNavGroups(role: StaffRole): NavGroup[] {
       items: [
         { label: "Kasir transaksi", href: "/kasir", icon: <ScanLine size={19} /> },
         { label: "Tukar reward", href: "/kasir/tukar", icon: <Gift size={19} /> },
-        { label: "Validasi voucher", href: "/kasir/voucher", icon: <TicketCheck size={19} /> },
       ],
     },
   ];

@@ -12,7 +12,6 @@ import {
   Settings,
   ChevronLeft,
   ChevronRight,
-  TicketCheck,
   MessageCircle,
   FileSpreadsheet,
 } from "lucide-react";
@@ -56,11 +55,6 @@ const smNav: NavItem[] = [
   { label: "Kasir Transaksi", href: "/kasir", icon: <ScanLine size={20} /> },
   { label: "Tukar Reward", href: "/kasir/tukar", icon: <Gift size={20} /> },
   {
-    label: "Validasi Voucher",
-    href: "/kasir/voucher",
-    icon: <TicketCheck size={20} />,
-  },
-  {
     label: "Riwayat Poin",
     href: "/admin/riwayat",
     icon: <History size={20} />,
@@ -75,11 +69,6 @@ const smNav: NavItem[] = [
 const cashierNav: NavItem[] = [
   { label: "Kasir Transaksi", href: "/kasir", icon: <ScanLine size={20} /> },
   { label: "Tukar Reward", href: "/kasir/tukar", icon: <Gift size={20} /> },
-  {
-    label: "Validasi Voucher",
-    href: "/kasir/voucher",
-    icon: <TicketCheck size={20} />,
-  },
   {
     label: "Riwayat Poin",
     href: "/kasir/riwayat",
