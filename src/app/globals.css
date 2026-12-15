@@ -51,25 +51,25 @@
 }
 
 .dark {
-  --bg: #0E110F;
-  --card: #151A17;
-  --in: #111513;
-  --side: #0C2115;
-  --side2: #173F28;
-  --ink: #EDF2EE;
-  --mut: #94A399;
-  --line: #252D28;
-  --mint: rgba(86, 194, 121, 0.11);
-  --brand: #56C279;
-  --btn: #22743B;
-  --chart: #4AB86E;
-  --olive: #ACB53D;
-  --coral: #F2506A;
+  --bg: #181D1A;
+  --card: #212824;
+  --in: #141916;
+  --side: #133923;
+  --side2: #1A4B2F;
+  --ink: #EEF3EF;
+  --mut: #9AA89F;
+  --line: #2F3933;
+  --mint: rgba(75, 184, 114, 0.13);
+  --brand: #4BB872;
+  --btn: #257D43;
+  --chart: #42AD69;
+  --olive: #AEB742;
+  --coral: #F2586F;
   --warn: #D4D268;
-  --warnbg: rgba(212, 210, 104, 0.11);
+  --warnbg: rgba(212, 210, 104, 0.12);
   --bad: #FF8599;
-  --badbg: rgba(255, 133, 153, 0.10);
-  --sh: 0 1px 2px rgba(0, 0, 0, 0.35), 0 10px 26px -14px rgba(0, 0, 0, 0.65);
+  --badbg: rgba(255, 133, 153, 0.11);
+  --sh: 0 1px 2px rgba(0, 0, 0, 0.28), 0 10px 26px -14px rgba(0, 0, 0, 0.55);
   color-scheme: dark;
 }
 
