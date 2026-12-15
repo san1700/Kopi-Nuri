@@ -184,12 +184,12 @@ function AppShellInner({
 
       <aside
         className={`fixed inset-y-0 left-0 w-[270px] md:w-[260px] md:sticky md:top-0 md:h-screen z-40
-          bg-[var(--side)] text-[#CFE3D5] border-r border-white/[0.08] md:border-r-0 px-3.5 py-5 flex flex-col gap-1 overflow-y-auto overflow-x-hidden
+          bg-[var(--side)] text-[#CFE3D5] border-r border-white/[0.08] md:border-r-0 px-3.5 md:pl-3.5 md:pr-0 py-5 flex flex-col gap-1 overflow-y-auto overflow-x-hidden
           transition-transform duration-200 md:translate-x-0 ${
             sidebarOpen ? "translate-x-0" : "-translate-x-full"
           }`}
       >
-        <div className="flex items-center gap-3 px-2 pt-1 pb-4">
+        <div className="flex items-center gap-3 px-2 pt-1 pb-4 md:mr-3.5">
           <div
             className={`w-14 h-14 rounded-[14px] shrink-0 flex items-center justify-center overflow-hidden shadow-xs ${
               role === "GM"
@@ -236,10 +236,10 @@ function AppShellInner({
           </button>
         </div>
 
-        <nav className="flex-1 space-y-0.5">
+        <nav className="flex-1 space-y-1 pb-5">
           {navGroups.map((group) => (
-            <div key={group.group}>
-              <div className="text-[12px] font-semibold text-[#8FB09A] px-3 pt-3 pb-1">
+            <div key={group.group} className="space-y-1">
+              <div className="text-[12px] font-semibold text-[#8FB09A] px-3 pt-3 pb-1 md:pr-3.5">
                 {group.group}
               </div>
               {group.items.map((item) => {
@@ -254,20 +254,36 @@ function AppShellInner({
                     key={item.href}
                     href={item.href}
                     onClick={() => setSidebarOpen(false)}
-                    className={`relative flex items-center gap-3 px-3.5 py-2.5 rounded-full text-[13.5px] font-medium leading-5 transition-colors ${
+                    className={`relative flex items-center gap-3 px-3.5 py-2.5 text-[13.5px] leading-5 transition-colors ${
                       active
-                        ? "bg-[var(--side2)] text-white border border-white/12 shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]"
-                        : "text-[#CFE3D5] hover:bg-white/[0.06] border border-transparent"
+                        ? "rounded-full md:rounded-r-none md:rounded-l-full bg-[var(--bg)] text-[var(--ink)] font-semibold md:pr-4"
+                        : "md:mr-3.5 rounded-full bg-white/[0.06] text-[#CFE3D5] font-medium hover:bg-white/[0.12] hover:text-white"
                     }`}
                   >
-                    <span className="shrink-0">{item.icon}</span>
-                    <span className="truncate">{item.label}</span>
                     {active && (
-                      <span
-                        aria-hidden="true"
-                        className="ml-auto w-2 h-2 rounded-full bg-[var(--coral)] shrink-0"
-                      />
+                      <>
+                        <span
+                          aria-hidden="true"
+                          className="pointer-events-none hidden md:block absolute right-0 -top-5 w-5 h-5"
+                          style={{
+                            background:
+                              "radial-gradient(circle at 0 0, transparent 20px, var(--bg) 20.5px)",
+                          }}
+                        />
+                        <span
+                          aria-hidden="true"
+                          className="pointer-events-none hidden md:block absolute right-0 -bottom-5 w-5 h-5"
+                          style={{
+                            background:
+                              "radial-gradient(circle at 0 100%, transparent 20px, var(--bg) 20.5px)",
+                          }}
+                        />
+                      </>
                     )}
+                    <span className={`shrink-0 ${active ? "text-[var(--brand)]" : ""}`}>
+                      {item.icon}
+                    </span>
+                    <span className="truncate">{item.label}</span>
                   </Link>
                 );
               })}
@@ -275,7 +291,7 @@ function AppShellInner({
           ))}
         </nav>
 
-        <div className="mt-auto pt-4">
+        <div className="mt-auto pt-4 md:mr-3.5">
           <div className="flex items-center gap-2.5 p-2.5 rounded-[14px] bg-white/[0.06]">
             <div className="w-[34px] h-[34px] rounded-[10px] bg-[var(--olive)] text-[#10331F] grid place-items-center font-bold text-[14px] shrink-0">
               {initial}
@@ -301,7 +317,7 @@ function AppShellInner({
         </div>
       </aside>
 
-      <div className="min-w-0 flex flex-col bg-[var(--bg)] md:my-3 md:mr-3 md:rounded-[26px] md:border md:border-white/10 md:shadow-[0_18px_48px_rgba(0,0,0,0.28)] md:overflow-clip">
+      <div className="min-w-0 flex flex-col bg-[var(--bg)] md:my-3 md:mr-3 md:rounded-[26px] md:border-y md:border-r md:border-white/10 md:shadow-[0_18px_48px_rgba(0,0,0,0.28)] md:overflow-clip">
         <header className="sticky top-0 z-20 flex flex-wrap items-center justify-between gap-x-4 gap-y-2.5 px-5 md:px-7 py-3 bg-[var(--bg)]/85 backdrop-blur-md border-b border-[var(--line)] min-h-[64px] md:rounded-t-[26px]">
           <div className="flex items-center gap-3 min-w-0 flex-1">
             <button
