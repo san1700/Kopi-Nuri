@@ -281,7 +281,7 @@ export default function BerandaPage() {
       <div
         className="flex flex-col flex-1"
         style={{
-          paddingBottom: "calc(5rem + env(safe-area-inset-bottom, 1rem))",
+          paddingBottom: "calc(6.5rem + env(safe-area-inset-bottom, 1rem))",
         }}
       >
         {/* Top Header Mobile */}

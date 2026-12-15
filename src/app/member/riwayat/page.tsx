@@ -142,7 +142,7 @@ export default function RiwayatPage() {
       <div
         className="flex flex-col min-h-screen"
         style={{
-          paddingBottom: "calc(5.5rem + env(safe-area-inset-bottom, 1rem))",
+          paddingBottom: "calc(6.5rem + env(safe-area-inset-bottom, 1rem))",
         }}
       >
         {/* Sticky Header with Filter Chips */}

@@ -173,7 +173,7 @@ function AppShellInner({
   const initial = userName.charAt(0).toUpperCase();
 
   return (
-    <div className="min-h-screen grid grid-cols-1 md:grid-cols-[260px_1fr] bg-[var(--bg)] text-[var(--ink)]">
+    <div className="min-h-screen grid grid-cols-1 md:grid-cols-[260px_1fr] bg-[var(--bg)] md:bg-[var(--side)] text-[var(--ink)]">
       {sidebarOpen && (
         <div
           className="fixed inset-0 bg-black/50 z-30 md:hidden"
@@ -184,7 +184,7 @@ function AppShellInner({
 
       <aside
         className={`fixed inset-y-0 left-0 w-[270px] md:w-[260px] md:sticky md:top-0 md:h-screen z-40
-          bg-[var(--side)] text-[#CFE3D5] border-r border-white/[0.08] px-3.5 py-5 flex flex-col gap-1 overflow-y-auto overflow-x-hidden
+          bg-[var(--side)] text-[#CFE3D5] border-r border-white/[0.08] md:border-r-0 px-3.5 py-5 flex flex-col gap-1 overflow-y-auto overflow-x-hidden
           transition-transform duration-200 md:translate-x-0 ${
             sidebarOpen ? "translate-x-0" : "-translate-x-full"
           }`}
@@ -254,9 +254,9 @@ function AppShellInner({
                     key={item.href}
                     href={item.href}
                     onClick={() => setSidebarOpen(false)}
-                    className={`relative flex items-center gap-3 px-3 py-2.5 rounded-[12px] text-[13.5px] font-medium leading-5 transition-colors ${
+                    className={`relative flex items-center gap-3 px-3.5 py-2.5 rounded-full text-[13.5px] font-medium leading-5 transition-colors ${
                       active
-                        ? "bg-[var(--side2)] text-white border border-white/10"
+                        ? "bg-[var(--side2)] text-white border border-white/12 shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]"
                         : "text-[#CFE3D5] hover:bg-white/[0.06] border border-transparent"
                     }`}
                   >
@@ -301,8 +301,8 @@ function AppShellInner({
         </div>
       </aside>
 
-      <div className="min-w-0 flex flex-col">
-        <header className="sticky top-0 z-20 flex flex-wrap items-center justify-between gap-x-4 gap-y-2.5 px-5 md:px-7 py-3 bg-[var(--bg)]/85 backdrop-blur-md border-b border-[var(--line)] min-h-[64px]">
+      <div className="min-w-0 flex flex-col bg-[var(--bg)] md:my-3 md:mr-3 md:rounded-[26px] md:border md:border-white/10 md:shadow-[0_18px_48px_rgba(0,0,0,0.28)] md:overflow-clip">
+        <header className="sticky top-0 z-20 flex flex-wrap items-center justify-between gap-x-4 gap-y-2.5 px-5 md:px-7 py-3 bg-[var(--bg)]/85 backdrop-blur-md border-b border-[var(--line)] min-h-[64px] md:rounded-t-[26px]">
           <div className="flex items-center gap-3 min-w-0 flex-1">
             <button
               type="button"

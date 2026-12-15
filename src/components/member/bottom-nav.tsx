@@ -1,4 +1,5 @@
 "use client";
+
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Home, List, Gift, User } from "lucide-react";
@@ -16,39 +17,37 @@ export function BottomNav() {
   return (
     <nav
       aria-label="Navigasi Member"
-      className="fixed bottom-0 left-1/2 -translate-x-1/2 w-full sm:max-w-md bg-[var(--card)]/95 backdrop-blur-md border-t border-[var(--line)] z-40 shadow-[0_-4px_24px_rgba(16,51,31,0.06)]"
+      className="fixed bottom-0 left-1/2 -translate-x-1/2 w-full sm:max-w-md z-40 px-4 pointer-events-none"
       style={{
-        paddingBottom: "max(0.625rem, env(safe-area-inset-bottom, 0.625rem))",
+        paddingBottom: "max(0.875rem, env(safe-area-inset-bottom, 0.875rem))",
       }}
     >
-      <div className="grid grid-cols-4 items-center px-1.5 pt-1.5">
+      <div className="pointer-events-auto mx-auto flex items-center justify-between gap-1.5 p-1.5 rounded-full bg-white/68 backdrop-blur-2xl backdrop-saturate-150 border border-white/85 ring-1 ring-[#1F5C2E]/8 shadow-[0_12px_32px_rgba(16,51,31,0.12),inset_0_1px_1px_rgba(255,255,255,0.95)]">
         {NAV_ITEMS.map(({ href, label, icon: Icon }) => {
           const active = pathname === href || pathname.startsWith(href + "/");
           return (
             <Link
               key={href}
               href={href}
+              aria-label={label}
+              title={label}
               aria-current={active ? "page" : undefined}
-              className={`flex flex-col items-center justify-center min-h-[48px] py-1 px-1 rounded-[12px] transition-all relative ${
+              className={`flex items-center justify-center rounded-full transition-all duration-300 ease-out active:scale-95 ${
                 active
-                  ? "text-[var(--brand)] font-bold"
-                  : "text-[var(--mut)] hover:text-[var(--ink)] font-medium"
+                  ? "flex-1 max-w-[148px] gap-2 px-4 py-2.5 bg-[var(--brand)] text-white shadow-[0_6px_16px_rgba(31,92,46,0.32),inset_0_1px_0_rgba(255,255,255,0.22)]"
+                  : "w-11 h-11 shrink-0 text-[#2D4735]/70 hover:text-[var(--brand)] hover:bg-white/65"
               }`}
             >
-              <div
-                className={`p-1 rounded-[10px] transition-all flex items-center justify-center ${
-                  active ? "bg-[var(--mint)]" : ""
+              <Icon
+                className={`shrink-0 transition-transform duration-300 ${
+                  active ? "w-[18px] h-[18px] stroke-[2.2]" : "w-5 h-5 stroke-[1.85]"
                 }`}
-              >
-                <Icon
-                  className={`w-5 h-5 ${
-                    active ? "stroke-[2.5]" : "stroke-[1.8]"
-                  }`}
-                />
-              </div>
-              <span className="text-[10.5px] leading-tight mt-0.5 tracking-tight truncate max-w-full">
-                {label}
-              </span>
+              />
+              {active && (
+                <span className="text-[13px] font-semibold leading-none tracking-tight whitespace-nowrap">
+                  {label}
+                </span>
+              )}
             </Link>
           );
         })}
