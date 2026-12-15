@@ -72,6 +72,7 @@ export default function MemberLoginPage() {
   return (
     <AuthSplitShell
       variant="member"
+      mobileHero="top"
       portalLoginAttr
       heroTitle="Kumpulkan poin di setiap tegukan"
       heroSubtitle="Scan QR di kasir untuk kumpulkan poin otomatis, pantau level member, dan tukar voucher favorit Anda."
@@ -84,16 +85,16 @@ export default function MemberLoginPage() {
         <div>
           <div className="relative flex items-center justify-center my-4">
             <span className="w-full border-t border-[var(--line)]" />
-            <span className="px-3 text-[12px] text-[var(--mut)] bg-[var(--card)] whitespace-nowrap">
+            <span className="px-3 text-[12px] text-[var(--mut)] bg-white md:bg-[var(--card)] whitespace-nowrap">
               Akses Internal
             </span>
             <span className="w-full border-t border-[var(--line)]" />
           </div>
           <Link
             href="/login"
-            className="w-full inline-flex items-center justify-center gap-2 border border-[var(--line)] bg-[var(--card)] hover:bg-[var(--in)] text-[var(--ink)] rounded-[12px] px-3 py-2.5 text-[13px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand)]/25"
+            className="w-full inline-flex items-center justify-center gap-2 border border-[var(--line)] bg-white md:bg-[var(--card)] hover:bg-[var(--in)] text-[var(--ink)] rounded-[12px] px-3 py-3 text-[13.5px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand)]/25"
           >
-            <ShieldCheck size={15} className="text-[var(--brand)] shrink-0" />
+            <ShieldCheck size={16} className="text-[var(--brand)] shrink-0" />
             <span>Login Staf / Kasir</span>
           </Link>
         </div>
@@ -159,7 +160,7 @@ export default function MemberLoginPage() {
           <span>Lanjutkan dengan Google</span>
         </a>
 
-        <p className="text-[12.5px] leading-relaxed text-[var(--mut)] text-center">
+        <p className="text-[12px] leading-[1.45] text-[var(--mut)] text-center px-1">
           Pelanggan baru akan diminta melengkapi profil singkat setelah masuk
           untuk langsung mendapatkan kartu QR dan bonus poin.
         </p>

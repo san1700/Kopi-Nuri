@@ -17,10 +17,15 @@ const AUTH_ROUTES = new Set([
 export function MemberShellFrame({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const isAuthPage = AUTH_ROUTES.has(pathname);
+  const isMemberLogin = pathname === "/member/login";
 
   if (isAuthPage) {
     return (
-      <div className="w-full min-h-screen bg-[var(--bg)] relative flex flex-col pt-[env(safe-area-inset-top,0px)]">
+      <div
+        className={`w-full min-h-screen bg-[var(--bg)] relative flex flex-col ${
+          isMemberLogin ? "" : "pt-[env(safe-area-inset-top,0px)]"
+        }`}
+      >
         {children}
       </div>
     );

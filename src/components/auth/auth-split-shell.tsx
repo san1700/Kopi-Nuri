@@ -6,6 +6,8 @@ import Image from "next/image";
 interface AuthSplitShellProps {
   /** Tema visual panel kiri: 'staff' untuk admin/kasir, 'member' untuk portal pelanggan */
   variant: "staff" | "member";
+  /** Tampilkan panel hero di atas pada layar mobile (< md) seperti desain Figma 390px */
+  mobileHero?: "hidden" | "top";
   heroTitle: string;
   heroSubtitle: string;
   brandName: string;
@@ -22,7 +24,13 @@ interface AuthSplitShellProps {
 /**
  * Ilustrasi vektor khusus bertema Kopi Nuri & Bento Group (tanpa aset eksternal).
  */
-function AuthHeroIllustration({ variant }: { variant: "staff" | "member" }) {
+function AuthHeroIllustration({
+  variant,
+  compactMobile = false,
+}: {
+  variant: "staff" | "member";
+  compactMobile?: boolean;
+}) {
   if (variant === "staff") {
     return (
       <svg
@@ -127,7 +135,9 @@ function AuthHeroIllustration({ variant }: { variant: "staff" | "member" }) {
       viewBox="0 0 360 240"
       fill="none"
       xmlns="http://www.w3.org/2000/svg"
-      className="w-full max-w-[330px] h-auto mx-auto select-none"
+      className={`w-full h-auto mx-auto select-none ${
+        compactMobile ? "max-w-[265px] md:max-w-[330px]" : "max-w-[330px]"
+      }`}
       aria-hidden="true"
     >
       <ellipse cx="180" cy="214" rx="128" ry="12" fill="#0A2114" fillOpacity="0.45" />
@@ -191,6 +201,7 @@ function AuthHeroIllustration({ variant }: { variant: "staff" | "member" }) {
  */
 export function AuthSplitShell({
   variant,
+  mobileHero = "hidden",
   heroTitle,
   heroSubtitle,
   brandName,
@@ -202,30 +213,48 @@ export function AuthSplitShell({
   footer,
   portalLoginAttr = false,
 }: AuthSplitShellProps) {
+  const showMobileHero = mobileHero === "top";
+
   return (
     <div
       data-portal-login={portalLoginAttr ? "true" : undefined}
-      className="relative min-h-screen w-full bg-[var(--bg)] text-[var(--ink)] flex items-center justify-center px-4 py-6 sm:px-6 lg:px-8 overflow-x-hidden"
+      className={`relative min-h-screen w-full text-[var(--ink)] flex overflow-x-hidden ${
+        showMobileHero
+          ? "bg-white md:bg-[var(--bg)] items-stretch md:items-center justify-center p-0 md:px-6 lg:px-8 md:py-6"
+          : "bg-[var(--bg)] items-center justify-center px-4 py-6 sm:px-6 lg:px-8"
+      }`}
     >
       {/* Aksen latar lembut */}
       <div
         aria-hidden="true"
-        className="pointer-events-none fixed inset-0 overflow-hidden"
+        className={`pointer-events-none fixed inset-0 overflow-hidden ${
+          showMobileHero ? "hidden md:block" : ""
+        }`}
       >
         <div className="absolute -top-32 -right-24 w-96 h-96 rounded-full bg-[var(--brand)]/[0.07] blur-3xl" />
         <div className="absolute -bottom-32 -left-24 w-96 h-96 rounded-full bg-[var(--olive)]/[0.08] blur-3xl" />
       </div>
 
-      <div className="relative w-full max-w-[940px]">
+      <div
+        className={`relative w-full ${
+          showMobileHero ? "md:max-w-[940px]" : "max-w-[940px]"
+        }`}
+      >
         <div
-          className="bg-[var(--card)] border border-[var(--line)] rounded-[28px] p-3 sm:p-4 grid grid-cols-1 md:grid-cols-[1.02fr_1fr] gap-4 md:gap-6 items-stretch"
-          style={{
-            boxShadow:
-              "0 20px 50px -18px rgba(16, 51, 31, 0.14), 0 4px 14px -4px rgba(16, 51, 31, 0.06)",
-          }}
+          className={
+            showMobileHero
+              ? "bg-white md:bg-[var(--card)] md:border md:border-[var(--line)] md:rounded-[28px] md:p-4 flex flex-col md:grid md:grid-cols-[1.02fr_1fr] md:gap-6 items-stretch min-h-screen md:min-h-0 md:shadow-[0_20px_50px_-18px_rgba(16,51,31,0.14),0_4px_14px_-4px_rgba(16,51,31,0.06)]"
+              : "bg-[var(--card)] border border-[var(--line)] rounded-[28px] p-3 sm:p-4 grid grid-cols-1 md:grid-cols-[1.02fr_1fr] gap-4 md:gap-6 items-stretch shadow-[0_20px_50px_-18px_rgba(16,51,31,0.14),0_4px_14px_-4px_rgba(16,51,31,0.06)]"
+          }
         >
-          {/* Panel Hero Kiri (Desktop & Tablet) */}
-          <div className="hidden md:flex flex-col justify-between rounded-[22px] bg-gradient-to-br from-[#10331F] via-[#174A2E] to-[#1E6B35] text-white p-8 lg:p-9 relative overflow-hidden">
+          {/* Panel Hero Kiri (Desktop/Tablet, dan Atas pada mobile jika mobileHero="top") */}
+          <div
+            className={`${
+              showMobileHero
+                ? "flex rounded-b-[28px] md:rounded-[22px] px-6 pt-[max(2.25rem,calc(env(safe-area-inset-top,0px)+1.5rem))] pb-6 md:p-8 lg:p-9"
+                : "hidden md:flex rounded-[22px] p-8 lg:p-9"
+            } flex-col justify-between bg-gradient-to-br from-[#10331F] via-[#174A2E] to-[#1E6B35] text-white relative overflow-hidden`}
+          >
             <div
               aria-hidden="true"
               className="pointer-events-none absolute -right-14 -top-14 w-56 h-56 rounded-full bg-white/[0.06]"
@@ -236,24 +265,51 @@ export function AuthSplitShell({
             />
 
             <div className="relative z-10">
-              <h2 className="text-[26px] lg:text-[29px] font-semibold tracking-[-0.025em] leading-[1.18] text-white text-balance">
+              <h2
+                className={`${
+                  showMobileHero
+                    ? "text-[26px] md:text-[26px] lg:text-[29px]"
+                    : "text-[26px] lg:text-[29px]"
+                } font-semibold tracking-[-0.025em] leading-[1.18] text-white text-balance`}
+              >
                 {heroTitle}
               </h2>
-              <p className="text-[13.5px] leading-[1.55] text-[#CFE3D5] mt-3 max-w-[330px] text-pretty">
+              <p
+                className={`${
+                  showMobileHero ? "text-[13px] md:text-[13.5px]" : "text-[13.5px]"
+                } leading-[1.55] text-[#CFE3D5] mt-2.5 md:mt-3 max-w-[330px] text-pretty`}
+              >
                 {heroSubtitle}
               </p>
             </div>
 
-            <div className="relative z-10 pt-6">
-              <AuthHeroIllustration variant={variant} />
+            <div className="relative z-10 pt-4 md:pt-6">
+              <AuthHeroIllustration
+                variant={variant}
+                compactMobile={showMobileHero}
+              />
             </div>
           </div>
 
-          {/* Panel Form Kanan */}
-          <div className="flex flex-col justify-center px-3 py-5 sm:px-6 md:px-6 lg:px-8 md:py-7 min-w-0">
+          {/* Panel Form Kanan / Bawah */}
+          <div
+            className={`flex flex-col justify-center min-w-0 ${
+              showMobileHero
+                ? "px-6 pt-6 pb-8 md:px-6 lg:px-8 md:py-7"
+                : "px-3 py-5 sm:px-6 md:px-6 lg:px-8 md:py-7"
+            }`}
+          >
             {/* Logo Brand + Judul Form */}
-            <div className="flex flex-col items-center text-center mb-6">
-              <div className="mb-3 flex items-center justify-center">
+            <div
+              className={`flex flex-col items-center text-center ${
+                showMobileHero ? "mb-5 md:mb-6" : "mb-6"
+              }`}
+            >
+              <div
+                className={`${
+                  showMobileHero ? "mb-2 md:mb-3" : "mb-3"
+                } flex items-center justify-center`}
+              >
                 {logoUrl ? (
                   <Image
                     src={logoUrl}
@@ -261,7 +317,11 @@ export function AuthSplitShell({
                     width={88}
                     height={88}
                     priority
-                    className="w-20 h-20 sm:w-[88px] sm:h-[88px] object-contain"
+                    className={`${
+                      showMobileHero
+                        ? "w-[74px] h-[74px] md:w-[88px] md:h-[88px]"
+                        : "w-20 h-20 sm:w-[88px] sm:h-[88px]"
+                    } object-contain`}
                   />
                 ) : (
                   <div
@@ -273,11 +333,17 @@ export function AuthSplitShell({
                 )}
               </div>
 
-              <h1 className="text-[23px] sm:text-[25px] font-semibold tracking-[-0.025em] text-[var(--ink)] leading-[1.2] text-balance">
+              <h1
+                className={`${
+                  showMobileHero
+                    ? "text-[21px] sm:text-[23px] md:text-[25px]"
+                    : "text-[23px] sm:text-[25px]"
+                } font-semibold tracking-[-0.025em] text-[var(--ink)] leading-[1.2] text-balance`}
+              >
                 {formTitle}
               </h1>
               {formSubtitle && (
-                <p className="text-[13px] text-[var(--mut)] mt-1.5 leading-snug max-w-[320px] text-pretty">
+                <p className="text-[12.5px] md:text-[13px] text-[var(--mut)] mt-2 md:mt-1.5 leading-[1.45] max-w-[320px] text-pretty">
                   {formSubtitle}
                 </p>
               )}
@@ -285,7 +351,11 @@ export function AuthSplitShell({
 
             {children}
 
-            {footer && <div className="mt-5">{footer}</div>}
+            {footer && (
+              <div className={showMobileHero ? "mt-4 md:mt-5" : "mt-5"}>
+                {footer}
+              </div>
+            )}
           </div>
         </div>
       </div>
