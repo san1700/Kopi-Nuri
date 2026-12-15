@@ -257,27 +257,27 @@ function AppShellInner({
                     className={`relative flex items-center gap-3 px-3.5 py-2.5 text-[13.5px] leading-5 transition-colors ${
                       active
                         ? "rounded-full md:rounded-r-none md:rounded-l-full bg-[var(--bg)] text-[var(--ink)] font-semibold md:pr-4"
-                        : "md:mr-3.5 rounded-full bg-white/[0.06] text-[#CFE3D5] font-medium hover:bg-white/[0.12] hover:text-white"
+                        : "md:mr-3.5 rounded-full text-[#CFE3D5] font-medium hover:bg-white/[0.08] hover:text-white"
                     }`}
                   >
                     {active && (
                       <>
-                        <span
+                        <svg
                           aria-hidden="true"
-                          className="pointer-events-none hidden md:block absolute right-0 -top-5 w-5 h-5"
-                          style={{
-                            background:
-                              "radial-gradient(circle at 0 0, transparent 20px, var(--bg) 20.5px)",
-                          }}
-                        />
-                        <span
+                          viewBox="0 0 24 24"
+                          className="pointer-events-none hidden md:block absolute right-0 -top-6 w-6 h-6 text-[var(--bg)]"
+                          fill="currentColor"
+                        >
+                          <path d="M 24 0 L 24 24 L 0 24 A 24 24 0 0 0 24 0 Z" />
+                        </svg>
+                        <svg
                           aria-hidden="true"
-                          className="pointer-events-none hidden md:block absolute right-0 -bottom-5 w-5 h-5"
-                          style={{
-                            background:
-                              "radial-gradient(circle at 0 100%, transparent 20px, var(--bg) 20.5px)",
-                          }}
-                        />
+                          viewBox="0 0 24 24"
+                          className="pointer-events-none hidden md:block absolute right-0 -bottom-6 w-6 h-6 text-[var(--bg)]"
+                          fill="currentColor"
+                        >
+                          <path d="M 0 0 L 24 0 L 24 24 A 24 24 0 0 0 0 0 Z" />
+                        </svg>
                       </>
                     )}
                     <span className={`shrink-0 ${active ? "text-[var(--brand)]" : ""}`}>
