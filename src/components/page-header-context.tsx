@@ -82,7 +82,7 @@ export function PageHeaderBridge({
           <h1
             className={
               titleClassName ??
-              "text-[20px] md:text-[22px] font-semibold tracking-[-0.02em] text-[var(--ink)] leading-[1.25] text-balance"
+              "text-[25px] md:text-[31px] font-bold tracking-[-0.025em] text-[var(--ink)] leading-[1.2] text-balance"
             }
           >
             {title}

@@ -378,13 +378,13 @@ function AppShellInner({
                 <h1
                   className={
                     pageHeader.header.titleClassName ??
-                    "text-[22px] md:text-[24px] font-semibold tracking-[-0.02em] text-[var(--ink)] leading-[1.25] truncate"
+                    "text-[25px] md:text-[31px] font-bold tracking-[-0.025em] text-[var(--ink)] leading-[1.2] truncate"
                   }
                 >
                   {pageHeader.header.title}
                 </h1>
                 {pageHeader.header.subtitle && (
-                  <p className="text-[12.5px] md:text-[13px] font-normal leading-[1.35] text-[var(--mut)] truncate mt-0.5">
+                  <p className="text-[12.5px] md:text-[13px] font-normal leading-[1.4] text-[var(--mut)] truncate mt-0.5">
                     {pageHeader.header.subtitle}
                   </p>
                 )}

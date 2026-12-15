@@ -427,7 +427,7 @@ export function LedgerHistoryView({
             style={{ boxShadow: "var(--sh)" }}
           >
             <div className="flex items-center justify-between">
-              <h3 className="text-[17px] font-bold text-[var(--ink)]">
+              <h3 className="text-[16.5px] font-bold tracking-[-0.02em] text-[var(--ink)]">
                 Batalkan Penukaran Reward
               </h3>
               <button

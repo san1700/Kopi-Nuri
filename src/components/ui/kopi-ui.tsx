@@ -72,7 +72,7 @@ export function StatCard({
         </div>
         <div className="flex items-center justify-between gap-2.5 mt-2.5 mb-1.5 min-w-0">
           <div
-            className={`text-[24px] min-[1380px]:text-[28px] font-bold tracking-[-0.025em] leading-[1.2] tabular-nums min-w-0 truncate ${
+            className={`text-[29px] font-bold tracking-[-0.025em] leading-[1.15] tabular-nums min-w-0 truncate ${
               valueClassName || "text-[var(--ink)]"
             }`}
           >
@@ -83,7 +83,7 @@ export function StatCard({
       </div>
       {sub && (
         <div
-          className={`text-[12px] font-normal leading-[1.4] ${
+          className={`text-[11.5px] font-normal leading-[1.4] ${
             subClassName || "text-[var(--mut)]"
           }`}
         >
@@ -134,8 +134,8 @@ export function EmptyState({
       <div className="w-[52px] h-[52px] rounded-[16px] bg-[var(--mint)] text-[var(--brand)] grid place-items-center mx-auto mb-3">
         {icon}
       </div>
-      <b className="block text-[15px] text-[var(--ink)] mb-1 font-semibold tracking-[-0.015em]">{title}</b>
-      {description && <div className="text-[13.5px] leading-[1.45] text-[var(--mut)]">{description}</div>}
+      <b className="block text-[16px] text-[var(--ink)] mb-1 font-bold tracking-[-0.015em]">{title}</b>
+      {description && <div className="text-[13px] font-normal leading-[1.45] text-[var(--mut)]">{description}</div>}
       {action && <div className="mt-4">{action}</div>}
     </div>
   );
@@ -199,7 +199,7 @@ export function FormField({
   return (
     <label className={`grid gap-1.5 font-medium text-[13px] text-[var(--ink)] ${className}`}>
       <span>{label}</span>
-      {hint && <small className="text-[var(--mut)] font-normal text-[12px] leading-[1.35] -mt-1">{hint}</small>}
+      {hint && <small className="text-[var(--mut)] font-normal text-[11.5px] leading-[1.35] -mt-1">{hint}</small>}
       {children}
     </label>
   );
@@ -226,7 +226,7 @@ export function SegmentedControl<T extends string>({
             key={opt.value}
             type="button"
             onClick={() => onChange(opt.value)}
-            className={`px-4 py-[7px] rounded-[9px] text-[13px] font-medium transition-colors cursor-pointer ${
+            className={`px-4 py-[7px] rounded-[9px] text-[13px] font-semibold transition-colors cursor-pointer ${
               active
                 ? "bg-[var(--btn)] text-white"
                 : "text-[var(--mut)] hover:text-[var(--ink)]"

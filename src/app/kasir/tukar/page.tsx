@@ -364,12 +364,12 @@ export default function KasirTukarRewardPage() {
         {member && (
           <div className="mt-4 pt-4 border-t border-[var(--line)] flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-full bg-[var(--olive)] text-[#10331F] grid place-items-center font-extrabold">
+              <div className="w-10 h-10 rounded-full bg-[var(--olive)] text-[#10331F] grid place-items-center font-bold">
                 {member.name.charAt(0).toUpperCase()}
               </div>
               <div>
-                <b className="text-[var(--ink)]">{member.name}</b>
-                <div className="text-[12.5px] text-[var(--mut)] font-mono">
+                <b className="text-[14px] font-semibold text-[var(--ink)]">{member.name}</b>
+                <div className="text-[11.5px] font-normal text-[var(--mut)] font-mono">
                   {member.code} · {member.levelInfo.level}
                 </div>
               </div>
@@ -384,8 +384,8 @@ export default function KasirTukarRewardPage() {
                 </div>
               )}
               <div className="text-right">
-                <span className="text-[12px] text-[var(--mut)] block">Saldo tersedia</span>
-                <span className="text-[24px] font-extrabold text-[var(--brand)] tabular-nums">
+                <span className="text-[12px] font-medium text-[var(--mut)] block">Saldo tersedia</span>
+                <span className="text-[29px] font-bold tracking-[-0.025em] leading-[1.15] text-[var(--brand)] tabular-nums">
                   {member.balance.toLocaleString("id-ID")} poin
                 </span>
               </div>
@@ -404,7 +404,7 @@ export default function KasirTukarRewardPage() {
 
       {/* Header Pilihan Reward */}
       <div className="flex items-center justify-between gap-2 mt-5 mb-3.5">
-        <h2 className="text-[16px] font-bold text-[var(--ink)] flex items-center gap-2">
+        <h2 className="text-[16.5px] font-bold tracking-[-0.02em] text-[var(--ink)] flex items-center gap-2">
           Pilihan reward
           <StatusPill variant="success">{displayRewards.length} produk</StatusPill>
         </h2>
@@ -456,7 +456,7 @@ export default function KasirTukarRewardPage() {
             return (
               <section key={sec.key}>
                 <div className="flex items-center gap-2 mb-3">
-                  <h3 className="text-[14.5px] font-extrabold text-[var(--ink)]">{sec.title}</h3>
+                  <h3 className="text-[16px] font-bold tracking-[-0.015em] text-[var(--ink)]">{sec.title}</h3>
                   <span className="text-[12px] text-[var(--mut)] font-semibold">({list.length})</span>
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
@@ -497,13 +497,13 @@ export default function KasirTukarRewardPage() {
                             </div>
                           </div>
 
-                          <h4 className="font-bold text-[var(--ink)] mt-3">{reward.name}</h4>
+                          <h4 className="font-semibold text-[14px] text-[var(--ink)] mt-3">{reward.name}</h4>
                           {reward.description && (
-                            <p className="text-[12.5px] text-[var(--mut)] mt-1 line-clamp-2">
+                            <p className="text-[12.5px] font-normal text-[var(--mut)] mt-1 line-clamp-2">
                               {reward.description}
                             </p>
                           )}
-                          <b className="block text-[20px] font-extrabold text-[var(--brand)] mt-2 tabular-nums">
+                          <b className="block text-[21px] font-bold tracking-[-0.02em] text-[var(--brand)] mt-2 tabular-nums">
                             {reward.pointsCost.toLocaleString("id-ID")} poin
                           </b>
                         </div>
@@ -574,7 +574,7 @@ export default function KasirTukarRewardPage() {
           >
             <div className="flex items-start justify-between gap-2">
               <div>
-                <h3 className="text-[18px] font-extrabold text-[var(--ink)]">
+                <h3 className="text-[16.5px] font-bold tracking-[-0.02em] text-[var(--ink)]">
                   Pilih Isi {bundleModalReward.name}
                 </h3>
                 <p className="text-[13px] text-[var(--mut)] mt-0.5">
@@ -711,7 +711,7 @@ export default function KasirTukarRewardPage() {
             className="bg-[var(--card)] border border-[var(--line)] rounded-[20px] max-w-md w-full p-6 space-y-4"
             style={{ boxShadow: "var(--sh)" }}
           >
-            <h3 className="text-[18px] font-bold text-[var(--ink)]">Konfirmasi penukaran</h3>
+            <h3 className="text-[16.5px] font-bold tracking-[-0.02em] text-[var(--ink)]">Konfirmasi penukaran</h3>
             <div className="text-[14px] text-[var(--mut)] space-y-2">
               <p>
                 Tukarkan{" "}

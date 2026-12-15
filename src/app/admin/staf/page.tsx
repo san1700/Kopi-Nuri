@@ -150,7 +150,7 @@ export default function AdminStafPage() {
           className="bg-[var(--card)] border border-[var(--line)] rounded-[20px] px-5 py-[18px] space-y-3.5"
           style={{ boxShadow: "var(--sh)" }}
         >
-          <h2 className="text-[16px] font-bold text-[var(--ink)] flex items-center gap-2">
+          <h2 className="text-[16.5px] font-bold tracking-[-0.02em] text-[var(--ink)] flex items-center gap-2">
             <UserCog size={18} className="text-[var(--brand)]" />
             Tambah akun kasir outlet
           </h2>
@@ -203,7 +203,7 @@ export default function AdminStafPage() {
           className="bg-[var(--card)] border border-[var(--line)] rounded-[20px] px-5 py-[18px]"
           style={{ boxShadow: "var(--sh)" }}
         >
-          <h2 className="text-[16px] font-bold text-[var(--ink)] mb-3.5">
+          <h2 className="text-[16.5px] font-bold tracking-[-0.02em] text-[var(--ink)] mb-3.5">
             Daftar kasir outlet ({users.length})
           </h2>
 
@@ -259,7 +259,7 @@ export default function AdminStafPage() {
             style={{ boxShadow: "var(--sh)" }}
           >
             <div className="flex items-center justify-between">
-              <h3 className="text-[16px] font-bold text-[var(--ink)]">Reset password kasir</h3>
+              <h3 className="text-[16.5px] font-bold tracking-[-0.02em] text-[var(--ink)]">Reset password kasir</h3>
               <button
                 type="button"
                 onClick={() => setResetTarget(null)}

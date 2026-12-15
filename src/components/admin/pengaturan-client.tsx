@@ -267,7 +267,7 @@ export function PengaturanClient({
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
           {/* Kolom 1: Aturan Poin */}
           <div className="space-y-3.5">
-            <h2 className="text-[16px] font-bold text-[var(--ink)] pb-2 border-b border-[var(--line)]">
+            <h2 className="text-[16.5px] font-bold tracking-[-0.02em] text-[var(--ink)] pb-2 border-b border-[var(--line)]">
               Aturan poin &amp; penukaran
             </h2>
             <FormField label="Unit belanja (Rp)" hint="earn_rupiah_unit">
@@ -320,7 +320,7 @@ export function PengaturanClient({
 
           {/* Kolom 2: Level Member */}
           <div className="space-y-3.5">
-            <h2 className="text-[16px] font-bold text-[var(--ink)] pb-2 border-b border-[var(--line)]">
+            <h2 className="text-[16.5px] font-bold tracking-[-0.02em] text-[var(--ink)] pb-2 border-b border-[var(--line)]">
               Ambang level member
             </h2>
             <FormField label="Minimum silver" hint="level_silver_min">
@@ -354,7 +354,7 @@ export function PengaturanClient({
 
           {/* Kolom 3: Parameter Hari WhatsApp Comeback */}
           <div className="space-y-3.5">
-            <h2 className="text-[16px] font-bold text-[var(--ink)] pb-2 border-b border-[var(--line)]">
+            <h2 className="text-[16.5px] font-bold tracking-[-0.02em] text-[var(--ink)] pb-2 border-b border-[var(--line)]">
               Parameter WhatsApp ajakan kembali
             </h2>
             <FormField label="Batas hari tidak aktif" hint="wa_inactive_days (minimal 1 hari, default 3)">
@@ -386,7 +386,7 @@ export function PengaturanClient({
         <div className="mt-6 pt-5 border-t border-[var(--line)] space-y-4">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div>
-              <h2 className="text-[16px] font-bold text-[var(--ink)] flex items-center gap-2">
+              <h2 className="text-[16.5px] font-bold tracking-[-0.02em] text-[var(--ink)] flex items-center gap-2">
                 <MessageCircle size={18} className="text-[var(--brand)]" />
                 Saklar pengiriman pesan WhatsApp otomatis
               </h2>
@@ -582,7 +582,7 @@ export function PengaturanClient({
           className="bg-[var(--card)] border border-[var(--line)] rounded-[20px] px-5 py-[18px] space-y-3.5"
           style={{ boxShadow: "var(--sh)" }}
         >
-          <h2 className="text-[16px] font-bold text-[var(--ink)]">
+          <h2 className="text-[16.5px] font-bold tracking-[-0.02em] text-[var(--ink)]">
             Tambah akun staf (SM / Kasir)
           </h2>
 
@@ -661,7 +661,7 @@ export function PengaturanClient({
           className="bg-[var(--card)] border border-[var(--line)] rounded-[20px] px-5 py-[18px]"
           style={{ boxShadow: "var(--sh)" }}
         >
-          <h2 className="text-[16px] font-bold text-[var(--ink)] mb-3.5">
+          <h2 className="text-[16.5px] font-bold tracking-[-0.02em] text-[var(--ink)] mb-3.5">
             Daftar akun staf ({initialUsers.length})
           </h2>
 
@@ -734,7 +734,7 @@ export function PengaturanClient({
             <div className="flex items-center gap-2">
               <ShieldCheck size={18} className="text-[var(--brand)]" />
               <div>
-                <h2 className="text-[16px] font-bold text-[var(--ink)]">
+                <h2 className="text-[16.5px] font-bold tracking-[-0.02em] text-[var(--ink)]">
                   Keamanan Akun GM
                 </h2>
                 <p className="text-[12.5px] text-[var(--mut)]">
@@ -821,7 +821,7 @@ export function PengaturanClient({
             style={{ boxShadow: "var(--sh)" }}
           >
             <div className="flex items-center justify-between">
-              <h3 className="text-[16px] font-bold text-[var(--ink)]">
+              <h3 className="text-[16.5px] font-bold tracking-[-0.02em] text-[var(--ink)]">
                 Reset password kasir
               </h3>
               <button

@@ -262,7 +262,7 @@ export function WhatsappClient({ data, currentStatus }: DashboardProps) {
           style={{ boxShadow: "var(--sh)" }}
         >
           <div className="flex items-center justify-between gap-2">
-            <h2 className="text-[16px] font-bold text-[var(--ink)]">
+            <h2 className="text-[16.5px] font-bold tracking-[-0.02em] text-[var(--ink)]">
               Konfigurasi provider ({data.selectedBrand.name})
             </h2>
             <StatusPill variant={data.config.hasCredentials ? "success" : "warn"}>
@@ -345,7 +345,7 @@ export function WhatsappClient({ data, currentStatus }: DashboardProps) {
           className="bg-[var(--card)] border border-[var(--line)] rounded-[20px] px-5 py-[18px]"
           style={{ boxShadow: "var(--sh)" }}
         >
-          <h2 className="text-[16px] font-bold text-[var(--ink)] mb-3.5">
+          <h2 className="text-[16.5px] font-bold tracking-[-0.02em] text-[var(--ink)] mb-3.5">
             Kirim uji ke satu nomor
           </h2>
 
@@ -417,7 +417,7 @@ export function WhatsappClient({ data, currentStatus }: DashboardProps) {
         style={{ boxShadow: "var(--sh)" }}
       >
         <div className="flex flex-wrap items-center justify-between gap-2.5 mb-3.5">
-          <h2 className="text-[16px] font-bold text-[var(--ink)]">
+          <h2 className="text-[16.5px] font-bold tracking-[-0.02em] text-[var(--ink)]">
             Log pengiriman ({data.pagination.totalCount})
           </h2>
 

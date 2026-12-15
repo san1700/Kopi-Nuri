@@ -198,7 +198,7 @@ export default function KasirPage() {
           style={{ boxShadow: "var(--sh)" }}
         >
           <div className="flex items-center justify-between gap-2 mb-3.5">
-            <h2 className="text-[16px] font-bold text-[var(--ink)]">
+            <h2 className="text-[16.5px] font-bold tracking-[-0.02em] text-[var(--ink)]">
               Scan QR member
             </h2>
             <StatusPill variant="neutral">Scanner 2D siap</StatusPill>
@@ -259,12 +259,12 @@ export default function KasirPage() {
             <form onSubmit={handleTransactionSubmit} className="space-y-4">
               {/* Info Member */}
               <div className="flex items-center gap-3 pb-3 border-b border-[var(--line)]">
-                <div className="w-10 h-10 rounded-full bg-[var(--olive)] text-[#10331F] grid place-items-center font-extrabold shrink-0">
+                <div className="w-10 h-10 rounded-full bg-[var(--olive)] text-[#10331F] grid place-items-center font-bold shrink-0">
                   {member.name.charAt(0).toUpperCase()}
                 </div>
                 <div className="flex-1 min-w-0">
-                  <b className="block text-[var(--ink)] truncate">{member.name}</b>
-                  <div className="flex items-center gap-1.5 text-[12px] text-[var(--mut)] mt-0.5">
+                  <b className="block text-[14px] font-semibold text-[var(--ink)] truncate">{member.name}</b>
+                  <div className="flex items-center gap-1.5 text-[11.5px] font-normal text-[var(--mut)] mt-0.5">
                     <span className="font-mono">{member.code}</span>
                     <span>·</span>
                     <span>{formatPhoneDisplay(member.phone)}</span>
@@ -274,10 +274,10 @@ export default function KasirPage() {
                   </div>
                 </div>
                 <div className="text-right shrink-0">
-                  <span className="text-[28px] font-extrabold text-[var(--brand)] leading-none">
+                  <span className="text-[29px] font-bold tracking-[-0.025em] text-[var(--brand)] leading-none tabular-nums">
                     {member.balance.toLocaleString("id-ID")}
                   </span>
-                  <small className="block text-[12px] text-[var(--mut)]">poin</small>
+                  <small className="block text-[11.5px] font-normal text-[var(--mut)]">poin</small>
                 </div>
               </div>
 
@@ -300,8 +300,8 @@ export default function KasirPage() {
 
               {/* Pratinjau Poin */}
               <div>
-                <p className="text-[12.5px] text-[var(--mut)]">Poin yang didapat</p>
-                <div className="text-[28px] font-extrabold text-[var(--brand)] tracking-[-0.5px]">
+                <p className="text-[12.5px] font-medium text-[var(--mut)]">Poin yang didapat</p>
+                <div className="text-[29px] font-bold text-[var(--brand)] tracking-[-0.025em] leading-[1.15] tabular-nums">
                   +{estimatedPoints.toLocaleString("id-ID")} poin
                 </div>
               </div>

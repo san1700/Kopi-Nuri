@@ -306,16 +306,16 @@ export default function AdminRewardPage() {
                   )}
                 </div>
 
-                <h3 className="font-bold text-[15px] text-[var(--ink)] mt-3 leading-snug">
+                <h3 className="font-bold text-[16px] tracking-[-0.015em] text-[var(--ink)] mt-3 leading-snug">
                   {r.name}
                 </h3>
                 {r.description && (
-                  <p className="text-[12.5px] text-[var(--mut)] mt-1 line-clamp-2">
+                  <p className="text-[12.5px] font-normal text-[var(--mut)] mt-1 line-clamp-2">
                     {r.description}
                   </p>
                 )}
 
-                <b className="block text-[20px] font-extrabold text-[var(--brand)] mt-2.5">
+                <b className="block text-[21px] font-bold tracking-[-0.02em] text-[var(--brand)] mt-2.5 tabular-nums">
                   {r.pointsCost.toLocaleString("id-ID")} poin
                 </b>
 

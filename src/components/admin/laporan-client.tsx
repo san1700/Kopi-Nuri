@@ -283,15 +283,15 @@ export function LaporanClient({ data }: LaporanProps) {
               className="bg-[var(--card)] border border-[var(--line)] rounded-[20px] px-5 py-[18px]"
               style={{ boxShadow: "var(--sh)" }}
             >
-              <div className="flex items-center justify-between text-[var(--mut)] font-medium">
+              <div className="flex items-center justify-between text-[var(--mut)] text-[13px] font-medium">
                 <span>Shift {s.toLowerCase()}</span>
-                <span className="text-[12.5px]">{item.count} transaksi</span>
+                <span className="text-[11.5px] font-normal">{item.count} transaksi</span>
               </div>
-              <div className="text-[28px] font-extrabold tracking-[-0.6px] mt-2 mb-1 text-[var(--ink)]">
+              <div className="text-[29px] font-bold tracking-[-0.025em] leading-[1.15] mt-2 mb-1 text-[var(--ink)] tabular-nums">
                 {formatRupiah(item.omzet)}
               </div>
-              <div className="text-[12.5px] text-[var(--mut)]">
-                Poin diberikan: <b className="text-[var(--ink)]">{item.points} poin</b>
+              <div className="text-[11.5px] font-normal text-[var(--mut)]">
+                Poin diberikan: <span className="font-semibold text-[var(--ink)]">{item.points} poin</span>
               </div>
             </div>
           );
@@ -461,11 +461,11 @@ export function LaporanClient({ data }: LaporanProps) {
                       key={s}
                       className="rounded-[14px] bg-[var(--in)] border border-[var(--line)] px-4 py-3"
                     >
-                      <div className="flex items-center justify-between text-[12.5px] text-[var(--mut)]">
-                        <span className="font-semibold">Penukaran Shift {s.toLowerCase()}</span>
-                        <b>{rs.count} voucher</b>
+                      <div className="flex items-center justify-between text-[12px] font-medium text-[var(--mut)]">
+                        <span>Penukaran Shift {s.toLowerCase()}</span>
+                        <span className="font-semibold text-[var(--ink)]">{rs.count} voucher</span>
                       </div>
-                      <div className="text-[18px] font-extrabold text-[var(--ink)] mt-1 tabular-nums">
+                      <div className="text-[21px] font-bold tracking-[-0.02em] text-[var(--ink)] mt-1 tabular-nums">
                         {rs.pointsSpent.toLocaleString("id-ID")} poin
                       </div>
                     </div>
@@ -476,7 +476,7 @@ export function LaporanClient({ data }: LaporanProps) {
 
             {/* Tabel Agregasi Per Item yang Dipilih & Per Shift */}
             <div>
-              <h3 className="text-[14px] font-bold text-[var(--ink)] mb-2">
+              <h3 className="text-[16.5px] font-bold tracking-[-0.02em] text-[var(--ink)] mb-2">
                 Jumlah Penukaran per Item Dipilih &amp; per Shift (Aktif)
               </h3>
               <DataTable
@@ -509,7 +509,7 @@ export function LaporanClient({ data }: LaporanProps) {
 
             {/* Tabel Detail Penukaran */}
             <div>
-              <h3 className="text-[14px] font-bold text-[var(--ink)] mb-2">
+              <h3 className="text-[16.5px] font-bold tracking-[-0.02em] text-[var(--ink)] mb-2">
                 Daftar Penukaran &amp; Isi Paket
               </h3>
               <DataTable

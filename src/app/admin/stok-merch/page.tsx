@@ -157,11 +157,11 @@ export default function AdminStokMerchPage() {
                     {it.isActive ? "Aktif di Katalog" : "Nonaktif"}
                   </StatusPill>
                 </div>
-                <h3 className="font-bold text-[15px] text-[var(--ink)] mt-3">{it.name}</h3>
+                <h3 className="font-bold text-[16px] tracking-[-0.015em] text-[var(--ink)] mt-3">{it.name}</h3>
                 {it.description && (
-                  <p className="text-[12.5px] text-[var(--mut)] mt-1">{it.description}</p>
+                  <p className="text-[12.5px] font-normal text-[var(--mut)] mt-1">{it.description}</p>
                 )}
-                <b className="block text-[18px] font-extrabold text-[var(--brand)] mt-2">
+                <b className="block text-[21px] font-bold tracking-[-0.02em] text-[var(--brand)] mt-2 tabular-nums">
                   {it.pointsCost.toLocaleString("id-ID")} poin
                 </b>
               </div>
@@ -199,7 +199,7 @@ export default function AdminStokMerchPage() {
                     <span className="block text-[11.5px] font-semibold text-[var(--mut)]">
                       Stok outlet ini
                     </span>
-                    <span className="font-mono text-[20px] font-extrabold text-[var(--ink)] tabular-nums">
+                    <span className="font-mono text-[21px] font-bold text-[var(--ink)] tabular-nums">
                       {it.outletStock} pcs
                     </span>
                   </div>
