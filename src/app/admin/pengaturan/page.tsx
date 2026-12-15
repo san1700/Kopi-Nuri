@@ -17,6 +17,9 @@ export default async function AdminPengaturanPage({
 
   const sp = await searchParams;
   const data = await getSettingsAndCashiers(sp.brandId);
+  const currentGm = data.users.find((u) => u.id === session.user.id);
+  const currentUsername = currentGm?.username ?? session.user.name ?? "gm";
+
   return (
     <PengaturanClient
       brands={data.brands}
@@ -24,6 +27,7 @@ export default async function AdminPengaturanPage({
       selectedBrandId={data.selectedBrandId}
       initialSettings={data.settings}
       initialUsers={data.users}
+      currentUsername={currentUsername}
     />
   );
 }
