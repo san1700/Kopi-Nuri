@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { usePathname } from "next/navigation";
@@ -153,6 +153,54 @@ function AppShellInner({
   }
 
   const navGroups = getNavGroups(role);
+  const navRef = useRef<HTMLElement | null>(null);
+  const itemRefs = useRef<Record<string, HTMLAnchorElement | null>>({});
+  const [indicator, setIndicator] = useState<{ top: number; height: number } | null>(null);
+  const [pendingHref, setPendingHref] = useState<string | null>(null);
+
+  const matchedHref =
+    navGroups
+      .flatMap((g) => g.items)
+      .find(
+        (item) =>
+          pathname === item.href ||
+          (item.href !== "/admin" &&
+            item.href !== "/kasir" &&
+            pathname.startsWith(item.href))
+      )?.href ?? null;
+
+  const activeHref = pendingHref ?? matchedHref;
+
+  useEffect(() => {
+    const raf = requestAnimationFrame(() => {
+      setPendingHref(null);
+    });
+    return () => cancelAnimationFrame(raf);
+  }, [pathname]);
+
+  useEffect(() => {
+    const syncIndicator = () => {
+      const navEl = navRef.current;
+      const activeEl = activeHref ? itemRefs.current[activeHref] : null;
+      if (!navEl || !activeEl) {
+        setIndicator(null);
+        return;
+      }
+      const navRect = navEl.getBoundingClientRect();
+      const itemRect = activeEl.getBoundingClientRect();
+      setIndicator({
+        top: itemRect.top - navRect.top + navEl.scrollTop,
+        height: itemRect.height,
+      });
+    };
+
+    const raf = requestAnimationFrame(syncIndicator);
+    window.addEventListener("resize", syncIndicator);
+    return () => {
+      cancelAnimationFrame(raf);
+      window.removeEventListener("resize", syncIndicator);
+    };
+  }, [activeHref]);
   const userName =
     session?.user?.name ||
     (role === "GM" ? "General Manager" : role === "SM" ? "Store Manager" : "Kasir");
@@ -236,51 +284,69 @@ function AppShellInner({
           </button>
         </div>
 
-        <nav className="flex-1 space-y-1 pb-5">
+        <nav ref={navRef} className="relative flex-1 space-y-1 pb-5">
+          {indicator && (
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute left-0 right-0 z-0 rounded-full md:rounded-r-none md:rounded-l-full bg-[var(--bg)]"
+              style={{
+                transform: `translateY(${indicator.top}px)`,
+                height: `${indicator.height}px`,
+                transition:
+                  "transform 280ms cubic-bezier(0.22, 1, 0.36, 1), height 220ms cubic-bezier(0.22, 1, 0.36, 1)",
+              }}
+            >
+              <svg
+                aria-hidden="true"
+                viewBox="0 0 24 24"
+                className="pointer-events-none hidden md:block absolute right-0 -top-6 w-6 h-6 text-[var(--bg)]"
+                fill="currentColor"
+              >
+                <path d="M 24 0 L 24 24 L 0 24 A 24 24 0 0 0 24 0 Z" />
+              </svg>
+              <svg
+                aria-hidden="true"
+                viewBox="0 0 24 24"
+                className="pointer-events-none hidden md:block absolute right-0 -bottom-6 w-6 h-6 text-[var(--bg)]"
+                fill="currentColor"
+              >
+                <path d="M 0 0 L 24 0 L 24 24 A 24 24 0 0 0 0 0 Z" />
+              </svg>
+            </div>
+          )}
+
           {navGroups.map((group) => (
-            <div key={group.group} className="space-y-1">
+            <div key={group.group} className="relative z-10 space-y-1">
               <div className="text-[12px] font-semibold text-[#8FB09A] px-3 pt-3 pb-1 md:pr-3.5">
                 {group.group}
               </div>
               {group.items.map((item) => {
-                const active =
-                  pathname === item.href ||
-                  (item.href !== "/admin" &&
-                    item.href !== "/kasir" &&
-                    pathname.startsWith(item.href));
+                const active = activeHref === item.href;
 
                 return (
                   <Link
                     key={item.href}
                     href={item.href}
-                    onClick={() => setSidebarOpen(false)}
-                    className={`relative flex items-center gap-3 px-3.5 py-2.5 text-[13.5px] leading-5 transition-colors ${
+                    ref={(el) => {
+                      itemRefs.current[item.href] = el;
+                    }}
+                    onClick={() => {
+                      setPendingHref(item.href);
+                      setSidebarOpen(false);
+                    }}
+                    className={`relative flex items-center gap-3 px-3.5 py-2.5 text-[13.5px] leading-5 transition-colors duration-200 ${
                       active
-                        ? "rounded-full md:rounded-r-none md:rounded-l-full bg-[var(--bg)] text-[var(--ink)] font-semibold md:pr-4"
+                        ? `${
+                            indicator ? "" : "bg-[var(--bg)] "
+                          }rounded-full md:rounded-r-none md:rounded-l-full text-[var(--ink)] font-semibold md:pr-4`
                         : "md:mr-3.5 rounded-full text-[#CFE3D5] font-medium hover:bg-white/[0.08] hover:text-white"
                     }`}
                   >
-                    {active && (
-                      <>
-                        <svg
-                          aria-hidden="true"
-                          viewBox="0 0 24 24"
-                          className="pointer-events-none hidden md:block absolute right-0 -top-6 w-6 h-6 text-[var(--bg)]"
-                          fill="currentColor"
-                        >
-                          <path d="M 24 0 L 24 24 L 0 24 A 24 24 0 0 0 24 0 Z" />
-                        </svg>
-                        <svg
-                          aria-hidden="true"
-                          viewBox="0 0 24 24"
-                          className="pointer-events-none hidden md:block absolute right-0 -bottom-6 w-6 h-6 text-[var(--bg)]"
-                          fill="currentColor"
-                        >
-                          <path d="M 0 0 L 24 0 L 24 24 A 24 24 0 0 0 0 0 Z" />
-                        </svg>
-                      </>
-                    )}
-                    <span className={`shrink-0 ${active ? "text-[var(--brand)]" : ""}`}>
+                    <span
+                      className={`shrink-0 transition-colors duration-200 ${
+                        active ? "text-[var(--brand)]" : ""
+                      }`}
+                    >
                       {item.icon}
                     </span>
                     <span className="truncate">{item.label}</span>
