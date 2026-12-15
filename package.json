@@ -7,6 +7,8 @@
     "build": "next build --webpack",
     "start": "next start",
     "lint": "eslint",
+    "typecheck": "npx next typegen && tsc --noEmit",
+    "test:core": "ts-node -r tsconfig-paths/register --compiler-options '{\"module\":\"CommonJS\"}' scripts/test-member-middleware.ts && ts-node -r tsconfig-paths/register --compiler-options '{\"module\":\"CommonJS\"}' scripts/test-member-google-auth.ts && ts-node -r tsconfig-paths/register --compiler-options '{\"module\":\"CommonJS\"}' scripts/test-member-onboarding.ts && ts-node -r tsconfig-paths/register --compiler-options '{\"module\":\"CommonJS\"}' scripts/test-member-profile-and-sm.ts && ts-node -r tsconfig-paths/register --compiler-options '{\"module\":\"CommonJS\"}' scripts/test-instant-redemption.ts && ts-node -r tsconfig-paths/register --compiler-options '{\"module\":\"CommonJS\"}' scripts/test-cashier-cancel.ts && ts-node -r tsconfig-paths/register --compiler-options '{\"module\":\"CommonJS\"}' scripts/test-gm-security.ts",
     "postinstall": "prisma generate",
     "db:generate": "prisma generate",
     "db:migrate": "prisma migrate dev",
