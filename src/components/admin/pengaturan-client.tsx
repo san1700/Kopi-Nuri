@@ -2,11 +2,13 @@
 
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
+import { signOut } from "next-auth/react";
 import {
   updateSettings,
   createCashier,
   toggleCashierStatus,
   resetCashierPassword,
+  updateMyGmCredentials,
 } from "@/app/actions/pengaturan";
 import { toast } from "sonner";
 import {
@@ -18,6 +20,7 @@ import {
   X,
   AlertTriangle,
   MessageCircle,
+  ShieldCheck,
 } from "lucide-react";
 import {
   PageHeader,
@@ -76,12 +79,14 @@ export function PengaturanClient({
   selectedBrandId,
   initialSettings,
   initialUsers,
+  currentUsername,
 }: {
   brands: BrandOption[];
   outlets: OutletOption[];
   selectedBrandId: string;
   initialSettings: SettingsState;
   initialUsers: UserRow[];
+  currentUsername: string;
 }) {
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
@@ -100,6 +105,11 @@ export function PengaturanClient({
 
   const [resetTarget, setResetTarget] = useState<UserRow | null>(null);
   const [resetPass, setResetPass] = useState("");
+
+  const [gmCurrentPassword, setGmCurrentPassword] = useState("");
+  const [gmNewUsername, setGmNewUsername] = useState("");
+  const [gmNewPassword, setGmNewPassword] = useState("");
+  const [gmConfirmPassword, setGmConfirmPassword] = useState("");
 
   function updateField(key: keyof SettingsState, value: string) {
     setSettings((prev) => ({ ...prev, [key]: value }));
@@ -187,6 +197,34 @@ export function PengaturanClient({
         toast.success(`Password ${resetTarget.name} berhasil direset`);
         setResetTarget(null);
         setResetPass("");
+      } catch (err: unknown) {
+        toast.error(err instanceof Error ? err.message : "Terjadi kesalahan server");
+      }
+    });
+  }
+
+  function handleUpdateGmCredentials(e: React.FormEvent) {
+    e.preventDefault();
+    startTransition(async () => {
+      try {
+        const fd = new FormData();
+        fd.set("currentPassword", gmCurrentPassword);
+        if (gmNewUsername.trim()) {
+          fd.set("newUsername", gmNewUsername.trim());
+        }
+        if (gmNewPassword) {
+          fd.set("newPassword", gmNewPassword);
+          fd.set("confirmPassword", gmConfirmPassword);
+        }
+
+        const res = await updateMyGmCredentials(fd);
+        if (!res.success) {
+          toast.error(res.error || "Gagal memperbarui kredensial GM");
+          return;
+        }
+
+        toast.success("Kredensial GM berhasil diperbarui. Silakan login kembali.");
+        await signOut({ callbackUrl: "/login" });
       } catch (err: unknown) {
         toast.error(err instanceof Error ? err.message : "Terjadi kesalahan server");
       }
@@ -683,6 +721,96 @@ export function PengaturanClient({
             ))}
           </DataTable>
         </div>
+      </section>
+
+      {/* Keamanan Akun GM */}
+      <section className="mt-4">
+        <form
+          onSubmit={handleUpdateGmCredentials}
+          className="bg-[var(--card)] border border-[var(--line)] rounded-[20px] px-5 py-[18px] space-y-4"
+          style={{ boxShadow: "var(--sh)" }}
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <ShieldCheck size={18} className="text-[var(--brand)]" />
+              <div>
+                <h2 className="text-[16px] font-bold text-[var(--ink)]">
+                  Keamanan Akun GM
+                </h2>
+                <p className="text-[12.5px] text-[var(--mut)]">
+                  Ubah username atau sandi akun GM Anda sendiri. Setelah berhasil, sesi akan logout otomatis.
+                </p>
+              </div>
+            </div>
+            <span className="inline-flex items-center gap-1.5 font-mono text-[12.5px] font-semibold px-3 py-1.5 rounded-[10px] bg-[var(--in)] border border-[var(--line)] text-[var(--ink)]">
+              Username saat ini: {currentUsername}
+            </span>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <FormField label="Sandi Saat Ini" hint="Wajib diisi untuk verifikasi keamanan">
+              <input
+                type="password"
+                required
+                value={gmCurrentPassword}
+                onChange={(e) => setGmCurrentPassword(e.target.value)}
+                placeholder="Masukkan sandi saat ini"
+                autoComplete="current-password"
+                className="border border-[var(--line)] bg-[var(--in)] text-[var(--ink)] rounded-[12px] px-3.5 py-2.5 text-[14px]"
+              />
+            </FormField>
+
+            <FormField
+              label="Username Baru (Opsional)"
+              hint="Kosongkan jika tidak ingin mengubah username. Min. 3 karakter (a-z, 0-9, ., _, -)"
+            >
+              <input
+                type="text"
+                value={gmNewUsername}
+                onChange={(e) => setGmNewUsername(e.target.value)}
+                placeholder={currentUsername}
+                autoComplete="username"
+                className="border border-[var(--line)] bg-[var(--in)] text-[var(--ink)] rounded-[12px] px-3.5 py-2.5 text-[14px]"
+              />
+            </FormField>
+
+            <FormField
+              label="Sandi Baru (Opsional, min. 8 karakter)"
+              hint="Kosongkan jika tidak ingin mengubah sandi. Tidak boleh memakai sandi default"
+            >
+              <input
+                type="password"
+                value={gmNewPassword}
+                onChange={(e) => setGmNewPassword(e.target.value)}
+                placeholder="Minimal 8 karakter"
+                autoComplete="new-password"
+                className="border border-[var(--line)] bg-[var(--in)] text-[var(--ink)] rounded-[12px] px-3.5 py-2.5 text-[14px]"
+              />
+            </FormField>
+
+            <FormField label="Konfirmasi Sandi Baru" hint="Harus sama dengan sandi baru">
+              <input
+                type="password"
+                value={gmConfirmPassword}
+                onChange={(e) => setGmConfirmPassword(e.target.value)}
+                placeholder="Ulangi sandi baru"
+                autoComplete="new-password"
+                className="border border-[var(--line)] bg-[var(--in)] text-[var(--ink)] rounded-[12px] px-3.5 py-2.5 text-[14px]"
+              />
+            </FormField>
+          </div>
+
+          <div className="flex justify-end pt-3 border-t border-[var(--line)]">
+            <button
+              type="submit"
+              disabled={isPending}
+              className="inline-flex items-center gap-2 bg-[var(--btn)] text-white rounded-[12px] px-5 py-2.5 text-[14px] font-semibold cursor-pointer disabled:opacity-50"
+            >
+              {isPending ? <Loader2 size={16} className="animate-spin" /> : <ShieldCheck size={16} />}
+              Simpan Kredensial GM
+            </button>
+          </div>
+        </form>
       </section>
 
       {/* Modal Reset Password */}

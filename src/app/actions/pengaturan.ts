@@ -8,6 +8,7 @@ import {
 } from "@/lib/auth-guard";
 import { getAllSettings, SETTING_KEYS } from "@/lib/settings";
 import { recordAuditLog } from "@/lib/audit";
+import { updateGmCredentials } from "@/lib/gm-security";
 import { hash } from "bcryptjs";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
@@ -497,4 +498,37 @@ export async function getAuditLogs(params?: {
     totalPages: Math.max(1, Math.ceil(totalCount / limit)),
     currentPage: page,
   };
+}
+
+/**
+ * Perbarui username dan/atau sandi akun GM yang sedang login (KHUSUS GM)
+ */
+export async function updateMyGmCredentials(formData: FormData) {
+  try {
+    const actor = await requireGM();
+
+    const currentPassword = String(formData.get("currentPassword") ?? "");
+    const newUsername = (formData.get("newUsername") as string | null) ?? undefined;
+    const newPassword = (formData.get("newPassword") as string | null) ?? undefined;
+    const confirmPassword =
+      (formData.get("confirmPassword") as string | null) ?? undefined;
+
+    await updateGmCredentials({
+      actorId: actor.id,
+      currentPassword,
+      newUsername,
+      newPassword,
+      confirmPassword,
+    });
+
+    revalidatePath("/admin/pengaturan");
+    revalidatePath("/admin/audit");
+    return { success: true };
+  } catch (err) {
+    return {
+      success: false,
+      error:
+        err instanceof Error ? err.message : "Gagal memperbarui kredensial GM",
+    };
+  }
 }
