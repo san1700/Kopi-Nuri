@@ -18,8 +18,6 @@ import {
   Settings,
   Menu,
   X,
-  Moon,
-  Sun,
   LogOut,
   PackageCheck,
   UserCog,
@@ -132,25 +130,6 @@ function AppShellInner({
   const { data: session } = useSession();
   const pageHeader = usePageHeader();
   const [sidebarOpen, setSidebarOpen] = useState(false);
-  const [dark, setDark] = useState(false);
-
-  useEffect(() => {
-    const sync = () => setDark(document.documentElement.classList.contains("dark"));
-    sync();
-    const observer = new MutationObserver(sync);
-    observer.observe(document.documentElement, {
-      attributes: true,
-      attributeFilter: ["class"],
-    });
-    return () => observer.disconnect();
-  }, []);
-
-  function toggleTheme() {
-    const next = !dark;
-    setDark(next);
-    localStorage.setItem("theme", next ? "dark" : "light");
-    document.documentElement.classList.toggle("dark", next);
-  }
 
   const navGroups = getNavGroups(role);
   const navRef = useRef<HTMLElement | null>(null);
@@ -413,16 +392,6 @@ function AppShellInner({
               ref={pageHeader?.setActionsEl}
               className="flex flex-wrap items-center gap-2 empty:hidden"
             />
-            <button
-              type="button"
-              onClick={toggleTheme}
-              className="inline-flex items-center gap-2 border border-[var(--line)] bg-[var(--card)] text-[var(--ink)] rounded-full px-3.5 py-2 text-[13px] font-semibold cursor-pointer hover:border-[var(--brand)]/40 transition-colors"
-              style={{ boxShadow: "var(--sh)" }}
-              aria-label="Ubah tema terang atau gelap"
-            >
-              {dark ? <Sun size={15} /> : <Moon size={15} />}
-              <span>Tema</span>
-            </button>
           </div>
         </header>
 

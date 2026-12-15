@@ -1,30 +1,10 @@
 "use client";
 
 import { signOut, useSession } from "next-auth/react";
-import { LogOut, Moon, Sun } from "lucide-react";
-import { useEffect, useState } from "react";
+import { LogOut } from "lucide-react";
 
 export function Header() {
   const { data: session } = useSession();
-  const [dark, setDark] = useState(false);
-
-  useEffect(() => {
-    const observer = new MutationObserver(() => {
-      setDark(document.documentElement.classList.contains("dark"));
-    });
-    observer.observe(document.documentElement, {
-      attributes: true,
-      attributeFilter: ["class"],
-    });
-    return () => observer.disconnect();
-  }, []);
-
-  function toggleDark() {
-    const next = !dark;
-    setDark(next);
-    localStorage.setItem("theme", next ? "dark" : "light");
-    document.documentElement.classList.toggle("dark", next);
-  }
 
   const roleBadge =
     session?.user?.role === "GM"
@@ -40,15 +20,6 @@ export function Header() {
       </div>
 
       <div className="flex items-center gap-4">
-        {/* Dark mode toggle */}
-        <button
-          onClick={toggleDark}
-          className="p-2 rounded-lg text-gray-500 hover:bg-gray-100 dark:text-gray-400 dark:hover:bg-gray-800 transition-colors"
-          aria-label="Toggle dark mode"
-        >
-          {dark ? <Sun size={18} /> : <Moon size={18} />}
-        </button>
-
         {/* User info */}
         <div className="flex items-center gap-3">
           <div className="text-right">

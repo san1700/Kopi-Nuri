@@ -5,7 +5,7 @@
 @custom-variant dark (&:is(.dark *));
 
 /*
- * Kopi Nuri — Sistem Poin Member Design Tokens (Light & Dark)
+ * Kopi Nuri — Sistem Poin Member Design Tokens (Light Mode)
  */
 :root {
   --bg: #F3F5F1;
@@ -50,32 +50,8 @@
   --radius: 0.75rem;
 }
 
-.dark {
-  --bg: #181D1A;
-  --card: #212824;
-  --in: #141916;
-  --side: #133923;
-  --side2: #1A4B2F;
-  --ink: #EEF3EF;
-  --mut: #9AA89F;
-  --line: #2F3933;
-  --mint: rgba(75, 184, 114, 0.13);
-  --brand: #4BB872;
-  --btn: #257D43;
-  --chart: #42AD69;
-  --olive: #AEB742;
-  --coral: #F2586F;
-  --warn: #D4D268;
-  --warnbg: rgba(212, 210, 104, 0.12);
-  --bad: #FF8599;
-  --badbg: rgba(255, 133, 153, 0.11);
-  --sh: 0 1px 2px rgba(0, 0, 0, 0.28), 0 10px 26px -14px rgba(0, 0, 0, 0.55);
-  color-scheme: dark;
-}
-
 /* Portal Member (/member/* termasuk /member/login) selalu memakai UI Light Mode yang bersih di desktop maupun HP */
-:root:has(.member-shell),
-:root.dark:has(.member-shell) {
+:root:has(.member-shell) {
   --bg: #F3F5F1;
   --card: #FFFFFF;
   --in: #EFF3EE;
@@ -99,8 +75,7 @@
 }
 
 /* Samakan palet halaman portal login (/member/login) di mode terang maupun gelap perangkat */
-:root:has([data-portal-login="true"]),
-:root.dark:has([data-portal-login="true"]) {
+:root:has([data-portal-login="true"]) {
   --bg: #EEF3EE;
   --card: #FFFFFF;
   --in: #EEF3EE;
@@ -144,6 +119,7 @@
   * {
     @apply border-border;
   }
+
   html,
   body {
     height: 100%;
@@ -154,6 +130,7 @@
     color: var(--ink);
     -webkit-font-smoothing: antialiased;
   }
+
   h1,
   h2,
   h3,
@@ -162,13 +139,16 @@
     letter-spacing: -0.02em;
     text-wrap: balance;
   }
+
   p {
     text-wrap: pretty;
   }
+
   ::selection {
     background: var(--mint);
     color: var(--ink);
   }
+
   :focus-visible {
     outline: 3px solid var(--coral);
     outline-offset: 2px;
@@ -180,10 +160,12 @@
   body * {
     visibility: hidden;
   }
+
   #printable-loyalty-card,
   #printable-loyalty-card * {
     visibility: visible;
   }
+
   #printable-loyalty-card {
     position: fixed;
     left: 50%;
