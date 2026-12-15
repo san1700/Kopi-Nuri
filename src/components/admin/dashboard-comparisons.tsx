@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useMemo, useState } from "react";
-import { Store } from "lucide-react";
+import { Building2, Store } from "lucide-react";
 import { formatRupiah } from "@/lib/format";
 import { EmptyState, StatusPill } from "@/components/ui/kopi-ui";
 
@@ -100,7 +100,7 @@ export function BrandComparisonCard({ items }: { items: BrandComparisonItem[] })
     >
       <div className="flex flex-wrap items-center justify-between gap-2.5 mb-3">
         <h2 className="text-[16.5px] font-bold tracking-[-0.02em] text-[var(--ink)] flex items-center gap-2">
-          <Store size={17} className="text-[var(--brand)] shrink-0" />
+          <Building2 size={17} strokeWidth={1.75} className="text-[var(--brand)] shrink-0" />
           <span>Perbandingan antar brand</span>
         </h2>
         <FilterToggle
@@ -222,7 +222,7 @@ export function OutletComparisonCard({ items }: { items: OutletComparisonItem[] 
     >
       <div className="flex flex-wrap items-center justify-between gap-2.5 mb-3.5">
         <h2 className="text-[16.5px] font-bold tracking-[-0.02em] text-[var(--ink)] flex items-center gap-2">
-          <Store size={17} className="text-[var(--brand)] shrink-0" />
+          <Store size={17} strokeWidth={1.75} className="text-[var(--brand)] shrink-0" />
           <span>
             Perbandingan antar outlet ({sortedItems.length}
             {onlyActive && sortedItems.length !== items.length ? `/${items.length}` : ""})

@@ -317,8 +317,9 @@ export default function BerandaPage() {
           </div>
           <div className="text-right shrink-0">
             <span className="text-[11px] text-[var(--mut)] block">Selamat datang</span>
-            <span className="text-[13.5px] font-extrabold text-[var(--ink)]">
-              Halo, {firstName} 👋
+            <span className="text-[13.5px] font-extrabold text-[var(--ink)] inline-flex items-center gap-1 justify-end">
+              Halo, {firstName}
+              <Sparkles className="w-3.5 h-3.5 text-[var(--olive)] shrink-0" strokeWidth={1.75} />
             </span>
           </div>
         </header>

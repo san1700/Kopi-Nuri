@@ -11,9 +11,10 @@ import {
   LayoutDashboard,
   Users,
   History,
-  ScanLine,
+  ScanQrCode,
   Gift,
-  FileText,
+  Award,
+  BarChart3,
   MessageCircle,
   Settings,
   Menu,
@@ -49,9 +50,9 @@ function getNavGroups(role: StaffRole): NavGroup[] {
       {
         group: "Kelola Brand & Outlet",
         items: [
-          { label: "Katalog reward", href: "/admin/reward", icon: <Gift size={19} /> },
+          { label: "Katalog reward", href: "/admin/reward", icon: <Award size={19} /> },
           { label: "Stok merch", href: "/admin/stok-merch", icon: <PackageCheck size={19} /> },
-          { label: "Laporan", href: "/admin/laporan", icon: <FileText size={19} /> },
+          { label: "Laporan", href: "/admin/laporan", icon: <BarChart3 size={19} /> },
           { label: "WhatsApp", href: "/admin/whatsapp", icon: <MessageCircle size={19} /> },
           { label: "Pengaturan", href: "/admin/pengaturan", icon: <Settings size={19} /> },
           { label: "Log audit", href: "/admin/audit", icon: <ShieldCheck size={19} /> },
@@ -73,7 +74,7 @@ function getNavGroups(role: StaffRole): NavGroup[] {
       {
         group: "Transaksi",
         items: [
-          { label: "Kasir transaksi", href: "/kasir", icon: <ScanLine size={19} /> },
+          { label: "Kasir transaksi", href: "/kasir", icon: <ScanQrCode size={19} /> },
           { label: "Tukar reward", href: "/kasir/tukar", icon: <Gift size={19} /> },
         ],
       },
@@ -82,7 +83,7 @@ function getNavGroups(role: StaffRole): NavGroup[] {
         items: [
           { label: "Stok merch", href: "/admin/stok-merch", icon: <PackageCheck size={19} /> },
           { label: "Akun kasir", href: "/admin/staf", icon: <UserCog size={19} /> },
-          { label: "Laporan", href: "/admin/laporan", icon: <FileText size={19} /> },
+          { label: "Laporan", href: "/admin/laporan", icon: <BarChart3 size={19} /> },
         ],
       },
     ];
@@ -98,7 +99,7 @@ function getNavGroups(role: StaffRole): NavGroup[] {
     {
       group: "Transaksi",
       items: [
-        { label: "Kasir transaksi", href: "/kasir", icon: <ScanLine size={19} /> },
+        { label: "Kasir transaksi", href: "/kasir", icon: <ScanQrCode size={19} /> },
         { label: "Tukar reward", href: "/kasir/tukar", icon: <Gift size={19} /> },
       ],
     },
@@ -323,7 +324,9 @@ function AppShellInner({
                   >
                     <span
                       className={`shrink-0 transition-colors duration-200 ${
-                        active ? "text-[var(--brand)]" : ""
+                        active
+                          ? "text-[var(--brand)] [&_svg]:stroke-[2.1]"
+                          : "[&_svg]:stroke-[1.75]"
                       }`}
                     >
                       {item.icon}

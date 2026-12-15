@@ -2,11 +2,11 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Home, List, Gift, User } from "lucide-react";
+import { Home, History, Gift, User } from "lucide-react";
 
 const NAV_ITEMS = [
   { href: "/member/beranda", label: "Beranda", icon: Home },
-  { href: "/member/riwayat", label: "Riwayat", icon: List },
+  { href: "/member/riwayat", label: "Riwayat", icon: History },
   { href: "/member/reward", label: "Reward", icon: Gift },
   { href: "/member/profil", label: "Profil", icon: User },
 ];
@@ -39,8 +39,9 @@ export function BottomNav() {
               }`}
             >
               <Icon
+                strokeWidth={active ? 2.1 : 1.75}
                 className={`shrink-0 transition-transform duration-300 ${
-                  active ? "w-[18px] h-[18px] stroke-[2.2]" : "w-5 h-5 stroke-[1.85]"
+                  active ? "w-[18px] h-[18px]" : "w-5 h-5"
                 }`}
               />
               {active && (

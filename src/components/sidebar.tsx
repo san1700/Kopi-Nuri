@@ -6,14 +6,15 @@ import Image from "next/image";
 import {
   LayoutDashboard,
   Users,
-  ScanLine,
+  ScanQrCode,
   Gift,
+  Award,
   History,
   Settings,
   ChevronLeft,
   ChevronRight,
   MessageCircle,
-  FileSpreadsheet,
+  BarChart3,
 } from "lucide-react";
 import { useState } from "react";
 
@@ -26,16 +27,16 @@ type NavItem = {
 const gmNav: NavItem[] = [
   { label: "Dashboard", href: "/admin", icon: <LayoutDashboard size={20} /> },
   { label: "Member", href: "/admin/member", icon: <Users size={20} /> },
-  { label: "Katalog Reward", href: "/admin/reward", icon: <Gift size={20} /> },
+  { label: "Katalog Reward", href: "/admin/reward", icon: <Award size={20} strokeWidth={1.75} /> },
   {
     label: "Riwayat Poin",
     href: "/admin/riwayat",
-    icon: <History size={20} />,
+    icon: <History size={20} strokeWidth={1.75} />,
   },
   {
     label: "Laporan",
     href: "/admin/laporan",
-    icon: <FileSpreadsheet size={20} />,
+    icon: <BarChart3 size={20} strokeWidth={1.75} />,
   },
   {
     label: "WhatsApp",
@@ -52,22 +53,22 @@ const gmNav: NavItem[] = [
 const smNav: NavItem[] = [
   { label: "Dashboard", href: "/admin", icon: <LayoutDashboard size={20} /> },
   { label: "Member", href: "/admin/member", icon: <Users size={20} /> },
-  { label: "Kasir Transaksi", href: "/kasir", icon: <ScanLine size={20} /> },
-  { label: "Tukar Reward", href: "/kasir/tukar", icon: <Gift size={20} /> },
+  { label: "Kasir Transaksi", href: "/kasir", icon: <ScanQrCode size={20} strokeWidth={1.75} /> },
+  { label: "Tukar Reward", href: "/kasir/tukar", icon: <Gift size={20} strokeWidth={1.75} /> },
   {
     label: "Riwayat Poin",
     href: "/admin/riwayat",
-    icon: <History size={20} />,
+    icon: <History size={20} strokeWidth={1.75} />,
   },
   {
     label: "Laporan",
     href: "/admin/laporan",
-    icon: <FileSpreadsheet size={20} />,
+    icon: <BarChart3 size={20} strokeWidth={1.75} />,
   },
 ];
 
 const cashierNav: NavItem[] = [
-  { label: "Kasir Transaksi", href: "/kasir", icon: <ScanLine size={20} /> },
+  { label: "Kasir Transaksi", href: "/kasir", icon: <ScanQrCode size={20} strokeWidth={1.75} /> },
   { label: "Tukar Reward", href: "/kasir/tukar", icon: <Gift size={20} /> },
   {
     label: "Riwayat Poin",

@@ -12,6 +12,7 @@ import {
 import {
   Users,
   ShoppingBag,
+  Wallet,
   Coins,
   Gift,
   History,
@@ -153,13 +154,13 @@ function LevelPill({ level }: { level: string }) {
 function getActivityIcon(type: "EARN" | "REDEEM" | "BONUS" | "ADJUST") {
   switch (type) {
     case "BONUS":
-      return <Plus size={16} />;
+      return <Plus size={16} strokeWidth={1.85} />;
     case "REDEEM":
-      return <Gift size={16} />;
+      return <Gift size={16} strokeWidth={1.75} />;
     case "EARN":
-      return <ShoppingBag size={16} />;
+      return <ShoppingBag size={16} strokeWidth={1.75} />;
     default:
-      return <History size={16} />;
+      return <History size={16} strokeWidth={1.75} />;
   }
 }
 
@@ -364,7 +365,7 @@ export function DashboardClient({ data }: { data: DashboardData }) {
         <StatCard
           label="Total member"
           value={kpis.totalMembers.toLocaleString("id-ID")}
-          icon={<Users size={17} />}
+          icon={<Users size={17} strokeWidth={1.75} />}
           cardClassName="bg-gradient-to-br from-[#10331F] via-[#154528] to-[#1F5C2E] border-[#1E6B35]/40 text-white"
           labelClassName="text-[#D4EBDC] text-[13px] font-medium"
           iconBoxClassName="bg-white/10 border-white/15 text-[#E3F3E8]"
@@ -401,7 +402,7 @@ export function DashboardClient({ data }: { data: DashboardData }) {
         <StatCard
           label="Omzet hari ini"
           value={formatRupiah(kpis.todayOmzet)}
-          icon={<ShoppingBag size={17} />}
+          icon={<Wallet size={17} strokeWidth={1.75} />}
           labelClassName="text-[13px] font-medium text-[var(--mut)]"
           valueClassName="text-[29px] min-[1380px]:text-[29px] font-bold leading-[1.15] text-[var(--ink)]"
           sub={
@@ -432,7 +433,7 @@ export function DashboardClient({ data }: { data: DashboardData }) {
         <StatCard
           label="Poin beredar"
           value={`${kpis.pointsCirculating.toLocaleString("id-ID")} poin`}
-          icon={<Coins size={17} />}
+          icon={<Coins size={17} strokeWidth={1.75} />}
           labelClassName="text-[13px] font-medium text-[var(--mut)]"
           valueClassName="text-[29px] min-[1380px]:text-[29px] font-bold leading-[1.15] text-[var(--ink)]"
           sideVisual={
@@ -448,7 +449,7 @@ export function DashboardClient({ data }: { data: DashboardData }) {
         <StatCard
           label="Poin ditukar"
           value={`${kpis.pointsRedeemed.toLocaleString("id-ID")} poin`}
-          icon={<Gift size={17} />}
+          icon={<Gift size={17} strokeWidth={1.75} />}
           labelClassName="text-[13px] font-medium text-[var(--mut)]"
           valueClassName="text-[29px] min-[1380px]:text-[29px] font-bold leading-[1.15] text-[var(--ink)]"
           sideVisual={
@@ -505,7 +506,7 @@ export function DashboardClient({ data }: { data: DashboardData }) {
           <div>
             <div className="flex items-center justify-between gap-2 mb-3">
               <h2 className="text-[16.5px] font-bold tracking-[-0.02em] text-[var(--ink)] flex items-center gap-2">
-                <MessageCircle size={18} className="text-[var(--brand)] shrink-0" />
+                <MessageCircle size={18} strokeWidth={1.75} className="text-[var(--brand)] shrink-0" />
                 <span>WhatsApp ajakan kembali</span>
               </h2>
               <Link
