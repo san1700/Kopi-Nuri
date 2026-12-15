@@ -365,11 +365,11 @@ export function DashboardClient({ data }: { data: DashboardData }) {
           label="Total member"
           value={kpis.totalMembers.toLocaleString("id-ID")}
           icon={<Users size={17} />}
-          cardClassName="bg-[#1A3221] border-[#274931] text-white"
-          labelClassName="text-[#CFE3D5] text-[13px] font-medium"
-          iconBoxClassName="bg-white/10 border-white/15 text-[#DCEBD5]"
+          cardClassName="bg-gradient-to-br from-[#10331F] via-[#154528] to-[#1F5C2E] border-[#1E6B35]/40 text-white"
+          labelClassName="text-[#D4EBDC] text-[13px] font-medium"
+          iconBoxClassName="bg-white/10 border-white/15 text-[#E3F3E8]"
           valueClassName="text-[29px] min-[1380px]:text-[29px] font-bold leading-[1.15] text-white"
-          subClassName="text-[#C7DEC9]"
+          subClassName="text-[#C3E2CD]"
           sideVisual={
             <MiniSparkline
               data={memberTrend}
@@ -383,15 +383,15 @@ export function DashboardClient({ data }: { data: DashboardData }) {
               <span
                 className={`inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold tabular-nums ${
                   memberDelta.tone === "up"
-                    ? "bg-white/15 text-[#E4F5D3]"
+                    ? "bg-white/15 text-[#E8F6DF]"
                     : memberDelta.tone === "down"
                     ? "bg-[#F2495A]/20 text-[#FFD0D6]"
-                    : "bg-white/12 border border-white/15 text-[#DCEBD5]"
+                    : "bg-white/12 border border-white/15 text-[#E3F3E8]"
                 }`}
               >
                 {memberDelta.label}
               </span>
-              <div className="text-[11.5px] font-normal text-[#C7DEC9] tabular-nums">
+              <div className="text-[11.5px] font-normal text-[#C3E2CD] tabular-nums">
                 +{kpis.newMembersThisWeek} minggu ini · {kpis.activeMembers} aktif
               </div>
             </div>
