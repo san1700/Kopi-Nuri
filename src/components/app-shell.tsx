@@ -375,7 +375,12 @@ function AppShellInner({
             </button>
             {pageHeader?.header && (
               <div className="min-w-0">
-                <h1 className="text-[22px] md:text-[24px] font-semibold tracking-[-0.02em] text-[var(--ink)] leading-[1.25] truncate">
+                <h1
+                  className={
+                    pageHeader.header.titleClassName ??
+                    "text-[22px] md:text-[24px] font-semibold tracking-[-0.02em] text-[var(--ink)] leading-[1.25] truncate"
+                  }
+                >
                   {pageHeader.header.title}
                 </h1>
                 {pageHeader.header.subtitle && (

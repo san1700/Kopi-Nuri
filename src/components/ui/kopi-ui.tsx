@@ -5,12 +5,21 @@ export function PageHeader({
   title,
   subtitle,
   actions,
+  titleClassName,
 }: {
   title: string;
   subtitle?: string;
   actions?: React.ReactNode;
+  titleClassName?: string;
 }) {
-  return <PageHeaderBridge title={title} subtitle={subtitle} actions={actions} />;
+  return (
+    <PageHeaderBridge
+      title={title}
+      subtitle={subtitle}
+      actions={actions}
+      titleClassName={titleClassName}
+    />
+  );
 }
 
 export function StatCard({
@@ -20,6 +29,10 @@ export function StatCard({
   sub,
   sideVisual,
   valueClassName = "",
+  cardClassName = "",
+  labelClassName = "",
+  iconBoxClassName = "",
+  subClassName = "",
 }: {
   label: string;
   value: React.ReactNode;
@@ -27,31 +40,56 @@ export function StatCard({
   sub?: React.ReactNode;
   sideVisual?: React.ReactNode;
   valueClassName?: string;
+  cardClassName?: string;
+  labelClassName?: string;
+  iconBoxClassName?: string;
+  subClassName?: string;
 }) {
   return (
     <div
-      className="bg-[var(--card)] border border-[var(--line)] rounded-[20px] px-5 py-[18px] flex flex-col justify-between min-w-0"
+      className={`rounded-[20px] px-5 py-[18px] flex flex-col justify-between min-w-0 border ${
+        cardClassName || "bg-[var(--card)] border-[var(--line)]"
+      }`}
       style={{ boxShadow: "var(--sh)" }}
     >
       <div>
-        <div className="flex items-center justify-between gap-2 text-[var(--mut)] font-medium text-[13px] leading-5">
+        <div
+          className={`flex items-center justify-between gap-2 font-medium text-[13px] leading-5 ${
+            labelClassName || "text-[var(--mut)]"
+          }`}
+        >
           <span className="truncate">{label}</span>
           {icon && (
-            <span className="w-8 h-8 rounded-[10px] bg-[var(--in)] border border-[var(--line)] text-[var(--brand)] grid place-items-center shrink-0">
+            <span
+              className={`w-8 h-8 rounded-[10px] border grid place-items-center shrink-0 ${
+                iconBoxClassName ||
+                "bg-[var(--in)] border-[var(--line)] text-[var(--brand)]"
+              }`}
+            >
               {icon}
             </span>
           )}
         </div>
         <div className="flex items-center justify-between gap-2.5 mt-2.5 mb-1.5 min-w-0">
           <div
-            className={`text-[24px] min-[1380px]:text-[28px] font-bold tracking-[-0.025em] leading-[1.2] tabular-nums text-[var(--ink)] min-w-0 truncate ${valueClassName}`}
+            className={`text-[24px] min-[1380px]:text-[28px] font-bold tracking-[-0.025em] leading-[1.2] tabular-nums min-w-0 truncate ${
+              valueClassName || "text-[var(--ink)]"
+            }`}
           >
             {value}
           </div>
           {sideVisual && <div className="shrink-0">{sideVisual}</div>}
         </div>
       </div>
-      {sub && <div className="text-[12px] font-normal leading-[1.4] text-[var(--mut)]">{sub}</div>}
+      {sub && (
+        <div
+          className={`text-[12px] font-normal leading-[1.4] ${
+            subClassName || "text-[var(--mut)]"
+          }`}
+        >
+          {sub}
+        </div>
+      )}
     </div>
   );
 }

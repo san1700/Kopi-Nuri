@@ -99,7 +99,7 @@ export function BrandComparisonCard({ items }: { items: BrandComparisonItem[] })
       style={{ boxShadow: "var(--sh)" }}
     >
       <div className="flex flex-wrap items-center justify-between gap-2.5 mb-3">
-        <h2 className="text-[15.5px] font-semibold tracking-[-0.02em] text-[var(--ink)] flex items-center gap-2">
+        <h2 className="text-[16.5px] font-bold tracking-[-0.02em] text-[var(--ink)] flex items-center gap-2">
           <Store size={17} className="text-[var(--brand)] shrink-0" />
           <span>Perbandingan antar brand</span>
         </h2>
@@ -221,7 +221,7 @@ export function OutletComparisonCard({ items }: { items: OutletComparisonItem[] 
       style={{ boxShadow: "var(--sh)" }}
     >
       <div className="flex flex-wrap items-center justify-between gap-2.5 mb-3.5">
-        <h2 className="text-[15.5px] font-semibold tracking-[-0.02em] text-[var(--ink)] flex items-center gap-2">
+        <h2 className="text-[16.5px] font-bold tracking-[-0.02em] text-[var(--ink)] flex items-center gap-2">
           <Store size={17} className="text-[var(--brand)] shrink-0" />
           <span>
             Perbandingan antar outlet ({sortedItems.length}

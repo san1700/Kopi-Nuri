@@ -26,12 +26,14 @@ export function MiniSparkline({
   data,
   ariaLabel,
   strokeColor = "var(--brand)",
+  flatStrokeColor,
   width = 60,
   height = 28,
 }: {
   data: number[];
   ariaLabel: string;
   strokeColor?: string;
+  flatStrokeColor?: string;
   width?: number;
   height?: number;
 }) {
@@ -83,8 +85,8 @@ export function MiniSparkline({
       <path
         d={linePath}
         fill="none"
-        stroke={hasVariation ? strokeColor : "var(--mut)"}
-        strokeOpacity={hasVariation ? 1 : 0.45}
+        stroke={hasVariation ? strokeColor : (flatStrokeColor ?? "var(--mut)")}
+        strokeOpacity={hasVariation ? 1 : flatStrokeColor ? 0.85 : 0.45}
         strokeWidth={2}
         strokeLinecap="round"
         strokeLinejoin="round"

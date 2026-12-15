@@ -7,13 +7,19 @@ interface PageHeaderState {
   id: string;
   title: string;
   subtitle?: string;
+  titleClassName?: string;
 }
 
 interface PageHeaderContextValue {
   header: PageHeaderState | null;
   actionsEl: HTMLDivElement | null;
   setActionsEl: (el: HTMLDivElement | null) => void;
-  setHeader: (id: string, title: string, subtitle?: string) => void;
+  setHeader: (
+    id: string,
+    title: string,
+    subtitle?: string,
+    titleClassName?: string
+  ) => void;
   clearHeader: (id: string) => void;
 }
 
@@ -23,9 +29,12 @@ export function PageHeaderProvider({ children }: { children: React.ReactNode }) 
   const [header, setHeaderState] = useState<PageHeaderState | null>(null);
   const [actionsEl, setActionsEl] = useState<HTMLDivElement | null>(null);
 
-  const setHeader = useCallback((id: string, title: string, subtitle?: string) => {
-    setHeaderState({ id, title, subtitle });
-  }, []);
+  const setHeader = useCallback(
+    (id: string, title: string, subtitle?: string, titleClassName?: string) => {
+      setHeaderState({ id, title, subtitle, titleClassName });
+    },
+    []
+  );
 
   const clearHeader = useCallback((id: string) => {
     setHeaderState((prev) => (prev?.id === id ? null : prev));
@@ -48,10 +57,12 @@ export function PageHeaderBridge({
   title,
   subtitle,
   actions,
+  titleClassName,
 }: {
   title: string;
   subtitle?: string;
   actions?: React.ReactNode;
+  titleClassName?: string;
 }) {
   const ctx = usePageHeader();
   const id = useId();
@@ -60,15 +71,20 @@ export function PageHeaderBridge({
 
   useEffect(() => {
     if (!setHeader || !clearHeader) return;
-    setHeader(id, title, subtitle);
+    setHeader(id, title, subtitle, titleClassName);
     return () => clearHeader(id);
-  }, [id, title, subtitle, setHeader, clearHeader]);
+  }, [id, title, subtitle, titleClassName, setHeader, clearHeader]);
 
   if (!ctx) {
     return (
       <div className="flex flex-wrap items-center gap-3 mb-5">
         <div className="min-w-0">
-          <h1 className="text-[20px] md:text-[22px] font-semibold tracking-[-0.02em] text-[var(--ink)] leading-[1.25] text-balance">
+          <h1
+            className={
+              titleClassName ??
+              "text-[20px] md:text-[22px] font-semibold tracking-[-0.02em] text-[var(--ink)] leading-[1.25] text-balance"
+            }
+          >
             {title}
           </h1>
           {subtitle && (

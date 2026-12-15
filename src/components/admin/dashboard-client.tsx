@@ -15,6 +15,7 @@ import {
   Coins,
   Gift,
   History,
+  Plus,
   Trophy,
   MessageCircle,
   Layers,
@@ -149,6 +150,19 @@ function LevelPill({ level }: { level: string }) {
   return <StatusPill variant={variant}>{level}</StatusPill>;
 }
 
+function getActivityIcon(type: "EARN" | "REDEEM" | "BONUS" | "ADJUST") {
+  switch (type) {
+    case "BONUS":
+      return <Plus size={16} />;
+    case "REDEEM":
+      return <Gift size={16} />;
+    case "EARN":
+      return <ShoppingBag size={16} />;
+    default:
+      return <History size={16} />;
+  }
+}
+
 export function DashboardClient({ data }: { data: DashboardData }) {
   const router = useRouter();
   const {
@@ -250,8 +264,6 @@ export function DashboardClient({ data }: { data: DashboardData }) {
   ];
   const waTotal7Days = waSummary.SENT + waSummary.SKIPPED + waSummary.FAILED;
 
-  const maxTopMemberBalance = Math.max(...topMembers.map((m) => m.balance), 0);
-
   const brandNameMap = new Map(brands.map((b) => [b.id, b.name]));
   const outletCountByBrand = new Map<string, number>();
   for (const o of outlets) {
@@ -310,6 +322,7 @@ export function DashboardClient({ data }: { data: DashboardData }) {
     <div>
       <PageHeader
         title={isGM ? "Dashboard General Manager" : "Dashboard Outlet"}
+        titleClassName="text-[25px] md:text-[31px] font-bold tracking-[-0.025em] text-[var(--ink)] leading-[1.2] truncate"
         actions={
           <div className="flex flex-wrap items-center gap-2">
             {isGM && (
@@ -338,7 +351,7 @@ export function DashboardClient({ data }: { data: DashboardData }) {
                   ? `/admin/laporan?brandId=${scope.brandId}&branchId=${scope.branchId}`
                   : "/admin/laporan"
               }
-              className="inline-flex items-center gap-2 bg-[var(--btn)] text-white rounded-[12px] px-3.5 py-2 text-[13.5px] font-semibold hover:opacity-95 transition-opacity"
+              className="inline-flex items-center gap-2 bg-[var(--btn)] text-white rounded-[12px] px-3.5 py-2 text-[13px] font-semibold hover:opacity-95 transition-opacity"
             >
               Buka laporan &amp; export
             </Link>
@@ -352,27 +365,33 @@ export function DashboardClient({ data }: { data: DashboardData }) {
           label="Total member"
           value={kpis.totalMembers.toLocaleString("id-ID")}
           icon={<Users size={17} />}
+          cardClassName="bg-[#1A3221] border-[#274931] text-white"
+          labelClassName="text-[#CFE3D5] text-[13px] font-medium"
+          iconBoxClassName="bg-white/10 border-white/15 text-[#DCEBD5]"
+          valueClassName="text-[29px] min-[1380px]:text-[29px] font-bold leading-[1.15] text-white"
+          subClassName="text-[#C7DEC9]"
           sideVisual={
             <MiniSparkline
               data={memberTrend}
               ariaLabel="Tren pertumbuhan member 7 hari terakhir"
-              strokeColor="var(--brand)"
+              strokeColor="#9FA631"
+              flatStrokeColor="#9FA631"
             />
           }
           sub={
-            <div className="space-y-1">
+            <div className="space-y-1.5">
               <span
                 className={`inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold tabular-nums ${
                   memberDelta.tone === "up"
-                    ? "bg-[var(--mint)] text-[var(--brand)]"
+                    ? "bg-white/15 text-[#E4F5D3]"
                     : memberDelta.tone === "down"
-                    ? "bg-[var(--badbg)] text-[var(--bad)]"
-                    : "bg-[var(--in)] border border-[var(--line)] text-[var(--mut)]"
+                    ? "bg-[#F2495A]/20 text-[#FFD0D6]"
+                    : "bg-white/12 border border-white/15 text-[#DCEBD5]"
                 }`}
               >
                 {memberDelta.label}
               </span>
-              <div className="text-[11.5px] text-[var(--mut)] tabular-nums">
+              <div className="text-[11.5px] font-normal text-[#C7DEC9] tabular-nums">
                 +{kpis.newMembersThisWeek} minggu ini · {kpis.activeMembers} aktif
               </div>
             </div>
@@ -383,6 +402,8 @@ export function DashboardClient({ data }: { data: DashboardData }) {
           label="Omzet hari ini"
           value={formatRupiah(kpis.todayOmzet)}
           icon={<ShoppingBag size={17} />}
+          labelClassName="text-[13px] font-medium text-[var(--mut)]"
+          valueClassName="text-[29px] min-[1380px]:text-[29px] font-bold leading-[1.15] text-[var(--ink)]"
           sub={
             <div className="mt-1 space-y-2">
               <HorizontalStackedBar
@@ -393,12 +414,12 @@ export function DashboardClient({ data }: { data: DashboardData }) {
               <div className="grid grid-cols-3 gap-1.5 text-[11px] leading-tight">
                 {shiftSegments.map((s) => (
                   <div key={s.key} className="min-w-0">
-                    <div className="flex items-center gap-1 text-[var(--mut)]">
+                    <div className="flex items-center gap-1 font-medium text-[var(--mut)]">
                       <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${s.dotClass}`} />
                       <span className="truncate">{s.label}</span>
                       <span className="tabular-nums">({s.count})</span>
                     </div>
-                    <div className="font-semibold tabular-nums text-[var(--ink)] truncate mt-0.5">
+                    <div className="text-[12px] font-semibold tabular-nums text-[var(--ink)] truncate mt-0.5">
                       {formatCompactRupiah(s.value)}
                     </div>
                   </div>
@@ -412,6 +433,8 @@ export function DashboardClient({ data }: { data: DashboardData }) {
           label="Poin beredar"
           value={`${kpis.pointsCirculating.toLocaleString("id-ID")} poin`}
           icon={<Coins size={17} />}
+          labelClassName="text-[13px] font-medium text-[var(--mut)]"
+          valueClassName="text-[29px] min-[1380px]:text-[29px] font-bold leading-[1.15] text-[var(--ink)]"
           sideVisual={
             <MiniSparkline
               data={pointsTrend}
@@ -419,13 +442,15 @@ export function DashboardClient({ data }: { data: DashboardData }) {
               strokeColor="var(--chart)"
             />
           }
-          sub="Akumulasi saldo seluruh member"
+          sub={<span className="text-[11.5px] font-normal text-[var(--mut)]">Akumulasi saldo seluruh member</span>}
         />
 
         <StatCard
           label="Poin ditukar"
           value={`${kpis.pointsRedeemed.toLocaleString("id-ID")} poin`}
           icon={<Gift size={17} />}
+          labelClassName="text-[13px] font-medium text-[var(--mut)]"
+          valueClassName="text-[29px] min-[1380px]:text-[29px] font-bold leading-[1.15] text-[var(--ink)]"
           sideVisual={
             <MiniDonutGauge
               percentage={redemptionRatePct}
@@ -433,7 +458,7 @@ export function DashboardClient({ data }: { data: DashboardData }) {
             />
           }
           sub={
-            <span>
+            <span className="text-[11.5px] font-normal text-[var(--mut)]">
               Redemption rate{" "}
               <span className="font-semibold text-[var(--ink)] tabular-nums">
                 {redemptionRatePct.toFixed(1)}%
@@ -452,14 +477,14 @@ export function DashboardClient({ data }: { data: DashboardData }) {
         >
           <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
             <div>
-              <h2 className="text-[15.5px] font-semibold tracking-[-0.02em] text-[var(--ink)]">
+              <h2 className="text-[16.5px] font-bold tracking-[-0.02em] text-[var(--ink)]">
                 Omzet 7 hari terakhir
               </h2>
-              <span className="text-[12.5px] text-[var(--mut)]">
+              <span className="text-[12.5px] font-normal text-[var(--mut)]">
                 Total belanja member per hari (WIB)
               </span>
             </div>
-            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[var(--in)] border border-[var(--line)] text-[11.5px] font-medium text-[var(--ink)] tabular-nums">
+            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[var(--in)] border border-[var(--line)] text-[12px] font-medium text-[var(--ink)] tabular-nums">
               <span className="w-2.5 border-t-2 border-dashed border-[var(--olive)] inline-block" />
               Rata-rata: {formatCompactRupiah(avgOmzet7Days)}
             </span>
@@ -479,94 +504,98 @@ export function DashboardClient({ data }: { data: DashboardData }) {
         >
           <div>
             <div className="flex items-center justify-between gap-2 mb-3">
-              <h2 className="text-[15.5px] font-semibold tracking-[-0.02em] text-[var(--ink)] flex items-center gap-2">
+              <h2 className="text-[16.5px] font-bold tracking-[-0.02em] text-[var(--ink)] flex items-center gap-2">
                 <MessageCircle size={18} className="text-[var(--brand)] shrink-0" />
                 <span>WhatsApp ajakan kembali</span>
               </h2>
               <Link
                 href="/admin/whatsapp"
-                className="text-[13px] font-medium text-[var(--brand)] hover:underline shrink-0"
+                className="text-[13px] font-semibold text-[var(--brand)] hover:underline shrink-0"
               >
                 Detail
               </Link>
             </div>
 
-            {/* Metrik Bulan Ini & Perkiraan Biaya */}
-            <div className="mb-3 p-3.5 rounded-[16px] bg-[var(--in)] border border-[var(--line)] space-y-1.5">
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-[12.5px] font-medium text-[var(--mut)]">
+            {/* Panel Hijau Muda 2 Kolom: Terkirim & Biaya Bulan Ini */}
+            <div className="mb-2.5 p-3.5 rounded-[16px] bg-[#E8F3EB] border border-[#CFE3D4] grid grid-cols-2 gap-3">
+              <div className="min-w-0">
+                <div className="text-[12px] font-medium text-[var(--mut)] leading-snug">
                   Terkirim bulan ini
-                </span>
-                <span className="text-[14.5px] font-semibold text-[var(--ink)] tabular-nums">
-                  {waThisMonth?.sent ?? 0} pesan
-                </span>
-              </div>
-              <div className="flex items-center justify-between gap-2 pt-1 border-t border-[var(--line)]">
-                <span className="text-[12.5px] font-medium text-[var(--mut)]">
-                  Biaya bulan ini
-                </span>
-                <span className="text-[14px] font-semibold text-[var(--brand)] tabular-nums text-right">
-                  {formatRupiah(waThisMonth?.estimatedCost ?? 0)}
-                  <span className="text-[11px] font-normal text-[var(--mut)] ml-1">
-                    (perkiraan)
-                  </span>
-                </span>
-              </div>
-              {(waThisMonth?.skipped ?? 0) > 0 && (
-                <div className="text-[11.5px] text-[var(--warn)] pt-0.5 tabular-nums">
-                  Simulasi dry-run: {waThisMonth?.skipped} pesan (perkiraan{" "}
-                  {formatRupiah(waThisMonth?.dryRunEstimatedCost ?? 0)})
                 </div>
-              )}
+                <div className="text-[21px] font-bold tracking-[-0.02em] leading-tight text-[var(--ink)] tabular-nums mt-1">
+                  {waThisMonth?.sent ?? 0} pesan
+                </div>
+              </div>
+              <div className="min-w-0">
+                <div className="text-[12px] font-medium text-[var(--mut)] leading-snug">
+                  Biaya bulan ini
+                </div>
+                <div className="text-[21px] font-bold tracking-[-0.02em] leading-tight text-[var(--ink)] tabular-nums mt-1">
+                  {formatRupiah(waThisMonth?.estimatedCost ?? 0)}
+                </div>
+                <div className="text-[11px] font-normal text-[var(--mut)] mt-0.5">
+                  Perkiraan
+                </div>
+              </div>
             </div>
 
-            {/* 100% Stacked Bar Status WA 7 Hari */}
+            {/* Catatan Simulasi Dry-Run */}
+            {(waThisMonth?.skipped ?? 0) > 0 && (
+              <div className="text-[11.5px] font-normal text-[var(--warn)] mb-2.5 tabular-nums">
+                Simulasi dry-run: {waThisMonth?.skipped} pesan (perkiraan{" "}
+                {formatRupiah(waThisMonth?.dryRunEstimatedCost ?? 0)})
+              </div>
+            )}
+
+            {/* Proporsi Status (7 Hari) */}
             <div className="mb-2.5 space-y-1.5">
-              <div className="flex items-center justify-between text-[11.5px] text-[var(--mut)]">
-                <span>Proporsi status (7 hari)</span>
-                <span className="tabular-nums font-medium">
+              <div className="flex items-center justify-between text-[12px]">
+                <span className="font-medium text-[var(--ink)]">
+                  Proporsi status (7 hari)
+                </span>
+                <span className="text-[11.5px] tabular-nums font-normal text-[var(--mut)]">
                   {waTotal7Days > 0 ? `${waTotal7Days} log` : "Belum ada pengiriman"}
                 </span>
               </div>
               <HorizontalStackedBar
                 segments={waSegments}
-                heightClass="h-2.5"
+                heightClass="h-2"
                 ariaLabel="Proporsi pengiriman WhatsApp 7 hari terakhir: Terkirim, Dilewati, dan Gagal"
               />
             </div>
 
-            <div className="space-y-2">
-              <div className="flex items-center justify-between px-3.5 py-2 rounded-[12px] bg-[var(--in)] border border-[var(--line)] text-[13px]">
+            <div className="divide-y divide-[var(--line)]">
+              <div className="flex items-center justify-between py-2 text-[13px]">
                 <span className="inline-flex items-center gap-2 font-medium text-[var(--ink)]">
-                  <span className="w-2 h-2 rounded-full bg-[#166534] dark:bg-[#56C279] shrink-0" />
+                  <span className="w-2 h-2 rounded-full bg-[#166534] shrink-0" />
                   Terkirim (7 hari)
                 </span>
-                <span className="text-[15px] font-semibold tabular-nums text-right min-w-[40px] text-[var(--brand)]">
+                <span className="text-[13px] font-semibold tabular-nums text-right min-w-[32px] text-[var(--brand)]">
                   {waSummary.SENT}
                 </span>
               </div>
-              <div className="flex items-center justify-between px-3.5 py-2 rounded-[12px] bg-[var(--in)] border border-[var(--line)] text-[13px]">
+              <div className="flex items-center justify-between py-2 text-[13px]">
                 <span className="inline-flex items-center gap-2 font-medium text-[var(--ink)]">
-                  <span className="w-2 h-2 rounded-full bg-[#D97706] dark:bg-[#F59E0B] shrink-0" />
+                  <span className="w-2 h-2 rounded-full bg-[#D97706] shrink-0" />
                   Dilewati (dry-run)
                 </span>
-                <span className="text-[15px] font-semibold tabular-nums text-right min-w-[40px] text-[var(--warn)]">
+                <span className="text-[13px] font-semibold tabular-nums text-right min-w-[32px] text-[#B45309]">
                   {waSummary.SKIPPED}
                 </span>
               </div>
-              <div className="flex items-center justify-between px-3.5 py-2 rounded-[12px] bg-[var(--in)] border border-[var(--line)] text-[13px]">
+              <div className="flex items-center justify-between py-2 text-[13px]">
                 <span className="inline-flex items-center gap-2 font-medium text-[var(--ink)]">
-                  <span className="w-2 h-2 rounded-full bg-[#DC2626] dark:bg-[#FF8599] shrink-0" />
+                  <span className="w-2 h-2 rounded-full bg-[#DC2626] shrink-0" />
                   Gagal kirim
                 </span>
-                <span className="text-[15px] font-semibold tabular-nums text-right min-w-[40px] text-[var(--bad)]">
+                <span className="text-[13px] font-semibold tabular-nums text-right min-w-[32px] text-[var(--bad)]">
                   {waSummary.FAILED}
                 </span>
               </div>
             </div>
           </div>
 
-          <p className="text-[11.5px] text-[var(--mut)] mt-3">
+          <p className="text-[11px] font-normal text-[var(--mut)] mt-3">
             Perkiraan tarif resmi Meta marketing: Rp586/pesan.
           </p>
         </div>
@@ -579,13 +608,13 @@ export function DashboardClient({ data }: { data: DashboardData }) {
           className="bg-[var(--card)] border border-[var(--line)] rounded-[20px] px-5 py-[18px] min-w-0"
           style={{ boxShadow: "var(--sh)" }}
         >
-          <div className="flex items-center justify-between gap-2 mb-3.5">
-            <h2 className="text-[15.5px] font-semibold tracking-[-0.02em] text-[var(--ink)]">
+          <div className="flex items-center justify-between gap-2 mb-3">
+            <h2 className="text-[16.5px] font-bold tracking-[-0.02em] text-[var(--ink)]">
               Top 5 member
             </h2>
             <Link
               href="/admin/member"
-              className="text-[13px] font-medium text-[var(--brand)] hover:underline"
+              className="text-[13px] font-semibold text-[var(--brand)] hover:underline"
             >
               Semua member
             </Link>
@@ -598,56 +627,42 @@ export function DashboardClient({ data }: { data: DashboardData }) {
               description="Daftarkan member dan catat transaksi pertama di kasir."
             />
           ) : (
-            <div className="divide-y divide-[var(--line)]">
-              {topMembers.map((m, idx) => {
-                const barPct =
-                  maxTopMemberBalance > 0
-                    ? Math.max(0, (m.balance / maxTopMemberBalance) * 100)
-                    : 0;
-                return (
-                  <div key={m.id} className="py-2.5 first:pt-0 last:pb-0">
-                    <div className="flex items-center gap-3">
-                      <div
-                        className={`w-9 h-9 rounded-full grid place-items-center font-semibold shrink-0 ${
-                          idx === 0
-                            ? "bg-[var(--olive)] text-[#10331F]"
-                            : "bg-[var(--mint)] text-[var(--brand)]"
-                        }`}
-                      >
-                        {m.name.charAt(0).toUpperCase()}
-                      </div>
-                      <div className="flex-1 min-w-0">
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="font-medium text-[var(--ink)] truncate">
-                            {m.name}
-                          </span>
-                          <div className="flex items-center gap-2 shrink-0">
-                            <LevelPill level={m.level} />
-                            <span className="font-semibold text-[var(--ink)] whitespace-nowrap tabular-nums text-right min-w-[76px]">
-                              {m.balance.toLocaleString("id-ID")} poin
-                            </span>
-                          </div>
+            <div className="overflow-x-auto">
+              <table className="w-full text-left border-collapse">
+                <thead>
+                  <tr className="border-b border-[var(--line)] text-[11.5px] font-medium text-[var(--mut)]">
+                    <th className="py-2 pr-2.5 w-8 font-medium">#</th>
+                    <th className="py-2 pr-3 font-medium">Member</th>
+                    <th className="py-2 pr-3 font-medium">Tier</th>
+                    <th className="py-2 text-right font-medium">Poin</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[var(--line)]">
+                  {topMembers.map((m, idx) => (
+                    <tr key={m.id}>
+                      <td className="py-2.5 pr-2.5 align-middle">
+                        <span className="w-6 h-6 rounded-[7px] bg-[var(--in)] border border-[var(--line)] text-[11.5px] font-semibold text-[var(--mut)] grid place-items-center tabular-nums">
+                          {idx + 1}
+                        </span>
+                      </td>
+                      <td className="py-2.5 pr-3 align-middle min-w-0">
+                        <div className="text-[13px] font-semibold text-[var(--ink)] truncate max-w-[180px] sm:max-w-[220px]">
+                          {m.name}
                         </div>
-                        <div className="mt-1.5 flex items-center gap-2.5">
-                          <small className="text-[var(--mut)] text-[11.5px] shrink-0 tabular-nums">
-                            #{idx + 1} · {m.code}
-                          </small>
-                          <div className="flex-1 h-1.5 rounded-full bg-[var(--in)] border border-[var(--line)] overflow-hidden">
-                            <div
-                              className={`h-full rounded-full transition-all duration-300 ${
-                                idx === 0
-                                  ? "bg-[#143D29] dark:bg-[#56C279]"
-                                  : "bg-[var(--chart)]/80"
-                              }`}
-                              style={{ width: `${barPct}%` }}
-                            />
-                          </div>
+                        <div className="text-[11px] font-normal text-[var(--mut)] tabular-nums">
+                          {m.code}
                         </div>
-                      </div>
-                    </div>
-                  </div>
-                );
-              })}
+                      </td>
+                      <td className="py-2.5 pr-3 align-middle whitespace-nowrap">
+                        <LevelPill level={m.level} />
+                      </td>
+                      <td className="py-2.5 align-middle text-right text-[13px] font-semibold text-[var(--ink)] whitespace-nowrap tabular-nums">
+                        {m.balance.toLocaleString("id-ID")} poin
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
             </div>
           )}
         </div>
@@ -657,13 +672,13 @@ export function DashboardClient({ data }: { data: DashboardData }) {
           className="bg-[var(--card)] border border-[var(--line)] rounded-[20px] px-5 py-[18px] min-w-0"
           style={{ boxShadow: "var(--sh)" }}
         >
-          <div className="flex items-center justify-between gap-2 mb-3.5">
-            <h2 className="text-[15.5px] font-semibold tracking-[-0.02em] text-[var(--ink)]">
+          <div className="flex items-center justify-between gap-2 mb-3">
+            <h2 className="text-[16.5px] font-bold tracking-[-0.02em] text-[var(--ink)]">
               5 aktivitas terbaru
             </h2>
             <Link
               href="/admin/riwayat"
-              className="text-[13px] font-medium text-[var(--brand)] hover:underline"
+              className="text-[13px] font-semibold text-[var(--brand)] hover:underline"
             >
               Lihat semua
             </Link>
@@ -680,16 +695,16 @@ export function DashboardClient({ data }: { data: DashboardData }) {
               {recentActivities.map((act) => (
                 <div
                   key={act.id}
-                  className="grid grid-cols-[36px_1fr_auto] items-center gap-3 py-2.5 first:pt-0 last:pb-0"
+                  className="grid grid-cols-[34px_1fr_auto] items-center gap-3 py-2.5 first:pt-0 last:pb-0"
                 >
-                  <div className="w-9 h-9 rounded-[11px] bg-[var(--mint)] text-[var(--brand)] grid place-items-center shrink-0">
-                    <History size={18} />
+                  <div className="w-[34px] h-[34px] rounded-[10px] bg-[var(--mint)] text-[var(--brand)] grid place-items-center shrink-0">
+                    {getActivityIcon(act.type)}
                   </div>
                   <div className="min-w-0">
-                    <div className="font-medium text-[var(--ink)] truncate">
+                    <div className="text-[13px] font-medium text-[var(--ink)] truncate">
                       {act.member.name} — {act.note || act.type}
                     </div>
-                    <small className="block text-[var(--mut)] text-[12px] tabular-nums">
+                    <small className="block text-[var(--mut)] text-[11px] font-normal tabular-nums mt-0.5">
                       {new Date(act.createdAt).toLocaleString("id-ID", {
                         timeZone: "Asia/Jakarta",
                         day: "2-digit",
@@ -700,7 +715,7 @@ export function DashboardClient({ data }: { data: DashboardData }) {
                     </small>
                   </div>
                   <span
-                    className={`font-semibold whitespace-nowrap tabular-nums text-right min-w-[92px] ${
+                    className={`text-[13px] font-semibold whitespace-nowrap tabular-nums text-right min-w-[84px] ${
                       act.points >= 0
                         ? "text-[var(--brand)]"
                         : "text-[var(--bad)]"
