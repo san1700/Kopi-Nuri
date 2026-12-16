@@ -18,7 +18,6 @@ import {
   Info,
   Loader2,
   X,
-  AlertTriangle,
   MessageCircle,
   ShieldCheck,
 } from "lucide-react";
@@ -382,7 +381,7 @@ export function PengaturanClient({
           </div>
         </div>
 
-        {/* Seksi Saklar Pesan WhatsApp & Peringatan Biaya Meta */}
+        {/* Seksi Saklar Pesan WhatsApp */}
         <div className="mt-6 pt-5 border-t border-[var(--line)] space-y-4">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div>
@@ -394,20 +393,6 @@ export function PengaturanClient({
                 Kendalikan jenis pesan WhatsApp apa saja yang diizinkan dikirim otomatis oleh sistem.
               </p>
             </div>
-          </div>
-
-          {/* Kotak Peringatan Biaya Resmi Meta */}
-          <div className="p-3.5 rounded-[16px] bg-[var(--warnbg)] border border-[var(--warn)]/30 text-[var(--warn)] text-[12.5px] space-y-1">
-            <div className="flex items-center gap-1.5 font-bold text-[13px]">
-              <AlertTriangle size={16} />
-              <span>Peringatan Biaya Resmi Meta WhatsApp Cloud API</span>
-            </div>
-            <p className="opacity-90 leading-relaxed">
-              Setiap pesan WhatsApp keluar yang dikirim oleh sistem dikenakan biaya resmi per pesan dari Meta
-              (Kategori Marketing: ±Rp 586/pesan, Kategori Utility/Otentikasi: ±Rp 357/pesan, belum termasuk PPN).
-              Demi efisiensi biaya klien Bento Group, <b>hanya pesan &quot;Ajakan Kembali&quot; yang aktif secara default</b>.
-              Pesan lain dimatikan secara default untuk mencegah lonjakan tagihan.
-            </p>
           </div>
 
           {/* Grid 4 Saklar */}
@@ -579,19 +564,19 @@ export function PengaturanClient({
       <section className="grid grid-cols-1 lg:grid-cols-[1fr_1.6fr] gap-4 mt-4">
         <form
           onSubmit={handleCreateCashier}
-          className="bg-[var(--card)] border border-[var(--line)] rounded-[20px] px-5 py-[18px] space-y-3.5"
+          className="bg-[var(--card)] border border-[var(--line)] rounded-[20px] px-5 py-[18px] space-y-3.5 min-w-0"
           style={{ boxShadow: "var(--sh)" }}
         >
           <h2 className="text-[16.5px] font-bold tracking-[-0.02em] text-[var(--ink)]">
             Tambah akun staf (SM / Kasir)
           </h2>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 min-w-0">
             <FormField label="Role">
               <select
                 value={newRole}
                 onChange={(e) => setNewRole(e.target.value as "CASHIER" | "SM")}
-                className="border border-[var(--line)] bg-[var(--in)] text-[var(--ink)] rounded-[12px] px-3.5 py-2.5 text-[14px]"
+                className="w-full min-w-0 border border-[var(--line)] bg-[var(--in)] text-[var(--ink)] rounded-[12px] px-3.5 py-2.5 text-[14px]"
               >
                 <option value="CASHIER">Kasir</option>
                 <option value="SM">Store Manager (SM)</option>
@@ -602,7 +587,7 @@ export function PengaturanClient({
               <select
                 value={newBranchId}
                 onChange={(e) => setNewBranchId(e.target.value)}
-                className="border border-[var(--line)] bg-[var(--in)] text-[var(--ink)] rounded-[12px] px-3.5 py-2.5 text-[14px]"
+                className="w-full min-w-0 border border-[var(--line)] bg-[var(--in)] text-[var(--ink)] rounded-[12px] px-3.5 py-2.5 text-[14px]"
               >
                 {outlets.map((o) => (
                   <option key={o.id} value={o.id}>
@@ -620,7 +605,7 @@ export function PengaturanClient({
               value={newName}
               onChange={(e) => setNewName(e.target.value)}
               placeholder="Kasir Shift Siang"
-              className="border border-[var(--line)] bg-[var(--in)] text-[var(--ink)] rounded-[12px] px-3.5 py-2.5 text-[14px]"
+              className="w-full min-w-0 border border-[var(--line)] bg-[var(--in)] text-[var(--ink)] rounded-[12px] px-3.5 py-2.5 text-[14px]"
             />
           </FormField>
 
@@ -631,7 +616,7 @@ export function PengaturanClient({
               value={newUsername}
               onChange={(e) => setNewUsername(e.target.value)}
               placeholder="kasir2"
-              className="border border-[var(--line)] bg-[var(--in)] text-[var(--ink)] rounded-[12px] px-3.5 py-2.5 text-[14px]"
+              className="w-full min-w-0 border border-[var(--line)] bg-[var(--in)] text-[var(--ink)] rounded-[12px] px-3.5 py-2.5 text-[14px]"
             />
           </FormField>
 
@@ -643,7 +628,7 @@ export function PengaturanClient({
               value={newPassword}
               onChange={(e) => setNewPassword(e.target.value)}
               placeholder="••••••"
-              className="border border-[var(--line)] bg-[var(--in)] text-[var(--ink)] rounded-[12px] px-3.5 py-2.5 text-[14px]"
+              className="w-full min-w-0 border border-[var(--line)] bg-[var(--in)] text-[var(--ink)] rounded-[12px] px-3.5 py-2.5 text-[14px]"
             />
           </FormField>
 
@@ -653,7 +638,7 @@ export function PengaturanClient({
             className="w-full inline-flex items-center justify-center gap-2 bg-[var(--btn)] text-white rounded-[12px] py-3 text-[14px] font-semibold cursor-pointer disabled:opacity-50"
           >
             {isPending ? <Loader2 size={16} className="animate-spin" /> : <UserPlus size={16} />}
-            Buat akun kasir
+            Buat akun staf
           </button>
         </form>
 
