@@ -197,7 +197,7 @@ export function FormField({
   className?: string;
 }) {
   return (
-    <label className={`grid gap-1.5 font-medium text-[13px] text-[var(--ink)] ${className}`}>
+    <label className={`grid gap-1.5 font-medium text-[13px] text-[var(--ink)] min-w-0 ${className}`}>
       <span>{label}</span>
       {hint && <small className="text-[var(--mut)] font-normal text-[11.5px] leading-[1.35] -mt-1">{hint}</small>}
       {children}
