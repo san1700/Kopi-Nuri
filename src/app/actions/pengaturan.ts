@@ -11,8 +11,8 @@ import { recordAuditLog } from "@/lib/audit";
 import { updateGmCredentials } from "@/lib/gm-security";
 import {
   deleteUnusedStaff,
-  hasUserActivity,
-  USER_ACTIVITY_COUNT_SELECT,
+  hasStaffActivity,
+  STAFF_ACTIVITY_COUNT_SELECT,
 } from "@/lib/staff-management";
 import { hash } from "bcryptjs";
 import { revalidatePath } from "next/cache";
@@ -68,6 +68,10 @@ const ResetPasswordSchema = z.object({
   newPassword: z.string().min(6, "Password baru minimal 6 karakter"),
 });
 
+const DeleteStaffSchema = z.object({
+  userId: z.string().trim().min(1, "ID staf wajib diisi"),
+});
+
 /**
  * Ambil pengaturan aturan bisnis per Brand & seluruh staf SM/Kasir (KHUSUS GM)
  */
@@ -104,7 +108,7 @@ export async function getSettingsAndCashiers(requestedBrandId?: string) {
         createdAt: true,
         branch: { select: { id: true, name: true, isActive: true } },
         brand: { select: { id: true, name: true } },
-        _count: { select: USER_ACTIVITY_COUNT_SELECT },
+        _count: { select: STAFF_ACTIVITY_COUNT_SELECT },
       },
     }),
     prisma.branch.findMany({
@@ -115,7 +119,7 @@ export async function getSettingsAndCashiers(requestedBrandId?: string) {
 
   const users = rawUsers.map(({ _count, ...user }) => ({
     ...user,
-    hasActivity: hasUserActivity(_count),
+    hasActivity: hasStaffActivity(_count),
   }));
 
   return {
@@ -550,9 +554,17 @@ export async function updateMyGmCredentials(formData: FormData) {
 export async function deleteUnusedStaffAction(userId: string) {
   try {
     const actor = await requireGM();
+    const parsed = DeleteStaffSchema.safeParse({ userId });
+    if (!parsed.success) {
+      return {
+        success: false as const,
+        error: parsed.error.issues[0].message,
+      };
+    }
+
     const result = await deleteUnusedStaff({
       actorId: actor.id,
-      targetUserId: userId,
+      targetStaffId: parsed.data.userId,
     });
 
     revalidatePath("/admin/pengaturan");

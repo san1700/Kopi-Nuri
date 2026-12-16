@@ -102,12 +102,12 @@ async function runTests() {
     });
     createdUserIds.push(cashierUser.id);
 
-    // 1. Rejects non-GM actors (SM, CASHIER) and inactive GM
+    // 1. Menolak pelaku non-GM (SM, CASHIER) dan GM nonaktif
     await assert.rejects(
       () =>
         deleteUnusedStaff({
           actorId: smUser.id,
-          targetUserId: cashierUser.id,
+          targetStaffId: cashierUser.id,
         }),
       /GM/i,
       "Harus menolak pelaku role SM"
@@ -117,7 +117,7 @@ async function runTests() {
       () =>
         deleteUnusedStaff({
           actorId: cashierUser.id,
-          targetUserId: smUser.id,
+          targetStaffId: smUser.id,
         }),
       /GM|aktif/i,
       "Harus menolak pelaku role CASHIER"
@@ -127,30 +127,30 @@ async function runTests() {
       () =>
         deleteUnusedStaff({
           actorId: inactiveGmUser.id,
-          targetUserId: cashierUser.id,
+          targetStaffId: cashierUser.id,
         }),
       /aktif/i,
       "Harus menolak pelaku GM yang nonaktif"
     );
 
-    // Rejects self-deletion
+    // Menolak penghapusan akun sendiri
     await assert.rejects(
       () =>
         deleteUnusedStaff({
           actorId: gmUser.id,
-          targetUserId: gmUser.id,
+          targetStaffId: gmUser.id,
         }),
       /akun sendiri/i,
       "Harus menolak penghapusan akun sendiri"
     );
     console.log("✔ 1. Penolakan pelaku non-GM, GM nonaktif, dan hapus akun sendiri lolos");
 
-    // 2. Rejects non-existent target, GM target, and active SM/CASHIER
+    // 2. Menolak target tidak ditemukan, target GM, dan staf SM/CASHIER yang masih aktif
     await assert.rejects(
       () =>
         deleteUnusedStaff({
           actorId: gmUser.id,
-          targetUserId: `non_existent_${suffix}`,
+          targetStaffId: `non_existent_${suffix}`,
         }),
       /tidak ditemukan/i,
       "Harus menolak target yang tidak ditemukan"
@@ -160,7 +160,7 @@ async function runTests() {
       () =>
         deleteUnusedStaff({
           actorId: gmUser.id,
-          targetUserId: inactiveGmUser.id,
+          targetStaffId: inactiveGmUser.id,
         }),
       /GM/i,
       "Harus menolak penghapusan akun GM"
@@ -170,7 +170,7 @@ async function runTests() {
       () =>
         deleteUnusedStaff({
           actorId: gmUser.id,
-          targetUserId: smUser.id,
+          targetStaffId: smUser.id,
         }),
       /nonaktif/i,
       "Harus menolak penghapusan akun SM yang masih aktif"
@@ -193,14 +193,14 @@ async function runTests() {
       () =>
         deleteUnusedStaff({
           actorId: gmUser.id,
-          targetUserId: activeCashierUser.id,
+          targetStaffId: activeCashierUser.id,
         }),
       /nonaktif/i,
       "Harus menolak penghapusan akun CASHIER yang masih aktif"
     );
     console.log("✔ 2. Penolakan target tidak ada, target GM, dan staf aktif lolos");
 
-    // 3. Rejects inactive staff with ANY activity across all 6 User relations
+    // 3. Menolak staf nonaktif yang memiliki riwayat aktivitas pada salah satu dari 6 relasi User
     const testMember = await prisma.member.create({
       data: {
         brandId: branch.brandId,
@@ -237,7 +237,26 @@ async function runTests() {
       return u;
     }
 
-    // 3a. transactions (cashierId)
+    async function assertRejectedBecauseHasActivity(
+      staffId: string,
+      relationLabel: string
+    ) {
+      await assert.rejects(
+        () =>
+          deleteUnusedStaff({
+            actorId: gmUser.id,
+            targetStaffId: staffId,
+          }),
+        /riwayat/i,
+        `Harus menolak staf dengan riwayat ${relationLabel}`
+      );
+      assert.ok(
+        await prisma.user.findUnique({ where: { id: staffId } }),
+        `User dengan ${relationLabel} harus tetap ada di database`
+      );
+    }
+
+    // 3a. Transaksi sebagai kasir (transactions / cashierId)
     const staffWithTx = await createInactiveStaff("CASHIER", "tx");
     await prisma.transaction.create({
       data: {
@@ -250,17 +269,9 @@ async function runTests() {
         pointsEarned: 10,
       },
     });
-    await assert.rejects(
-      () => deleteUnusedStaff({ actorId: gmUser.id, targetUserId: staffWithTx.id }),
-      /riwayat/i,
-      "Harus menolak staf dengan riwayat transactions"
-    );
-    assert.ok(
-      await prisma.user.findUnique({ where: { id: staffWithTx.id } }),
-      "User dengan transactions harus tetap ada di database"
-    );
+    await assertRejectedBecauseHasActivity(staffWithTx.id, "transactions");
 
-    // 3b. voidedTransactions (voidedById)
+    // 3b. Pembatalan transaksi (voidedTransactions / voidedById)
     const staffWithVoid = await createInactiveStaff("SM", "void");
     await prisma.transaction.create({
       data: {
@@ -277,17 +288,9 @@ async function runTests() {
         voidReason: "Test void",
       },
     });
-    await assert.rejects(
-      () => deleteUnusedStaff({ actorId: gmUser.id, targetUserId: staffWithVoid.id }),
-      /riwayat/i,
-      "Harus menolak staf dengan riwayat voidedTransactions"
-    );
-    assert.ok(
-      await prisma.user.findUnique({ where: { id: staffWithVoid.id } }),
-      "User dengan voidedTransactions harus tetap ada di database"
-    );
+    await assertRejectedBecauseHasActivity(staffWithVoid.id, "voidedTransactions");
 
-    // 3c. ledgerEntries (createdById)
+    // 3c. Catatan buku poin (ledgerEntries / createdById)
     const staffWithLedger = await createInactiveStaff("SM", "ledger");
     await prisma.pointLedger.create({
       data: {
@@ -300,17 +303,9 @@ async function runTests() {
         createdById: staffWithLedger.id,
       },
     });
-    await assert.rejects(
-      () => deleteUnusedStaff({ actorId: gmUser.id, targetUserId: staffWithLedger.id }),
-      /riwayat/i,
-      "Harus menolak staf dengan riwayat ledgerEntries"
-    );
-    assert.ok(
-      await prisma.user.findUnique({ where: { id: staffWithLedger.id } }),
-      "User dengan ledgerEntries harus tetap ada di database"
-    );
+    await assertRejectedBecauseHasActivity(staffWithLedger.id, "ledgerEntries");
 
-    // 3d. validatedVouchers (usedById)
+    // 3d. Validasi voucher (validatedVouchers / usedById)
     const staffWithValidated = await createInactiveStaff("CASHIER", "val");
     await prisma.redemption.create({
       data: {
@@ -325,17 +320,9 @@ async function runTests() {
         usedAt: new Date(),
       },
     });
-    await assert.rejects(
-      () => deleteUnusedStaff({ actorId: gmUser.id, targetUserId: staffWithValidated.id }),
-      /riwayat/i,
-      "Harus menolak staf dengan riwayat validatedVouchers"
-    );
-    assert.ok(
-      await prisma.user.findUnique({ where: { id: staffWithValidated.id } }),
-      "User dengan validatedVouchers harus tetap ada di database"
-    );
+    await assertRejectedBecauseHasActivity(staffWithValidated.id, "validatedVouchers");
 
-    // 3e. cancelledVouchers (cancelledById)
+    // 3e. Pembatalan voucher (cancelledVouchers / cancelledById)
     const staffWithCancelled = await createInactiveStaff("SM", "cancel");
     await prisma.redemption.create({
       data: {
@@ -351,17 +338,9 @@ async function runTests() {
         cancelReason: "Test batal",
       },
     });
-    await assert.rejects(
-      () => deleteUnusedStaff({ actorId: gmUser.id, targetUserId: staffWithCancelled.id }),
-      /riwayat/i,
-      "Harus menolak staf dengan riwayat cancelledVouchers"
-    );
-    assert.ok(
-      await prisma.user.findUnique({ where: { id: staffWithCancelled.id } }),
-      "User dengan cancelledVouchers harus tetap ada di database"
-    );
+    await assertRejectedBecauseHasActivity(staffWithCancelled.id, "cancelledVouchers");
 
-    // 3f. auditLogs (actorId)
+    // 3f. Log audit sebagai pelaku (auditLogs / actorId)
     const staffWithAudit = await createInactiveStaff("SM", "audit");
     await prisma.auditLog.create({
       data: {
@@ -374,18 +353,10 @@ async function runTests() {
         reason: "Test audit activity",
       },
     });
-    await assert.rejects(
-      () => deleteUnusedStaff({ actorId: gmUser.id, targetUserId: staffWithAudit.id }),
-      /riwayat/i,
-      "Harus menolak staf dengan riwayat auditLogs"
-    );
-    assert.ok(
-      await prisma.user.findUnique({ where: { id: staffWithAudit.id } }),
-      "User dengan auditLogs harus tetap ada di database"
-    );
+    await assertRejectedBecauseHasActivity(staffWithAudit.id, "auditLogs");
     console.log("✔ 3. Penolakan staf nonaktif yang memiliki riwayat (6 relasi) lolos");
 
-    // 4. Successfully deletes inactive CASHIER & SM with 0 activity (even with prior AuditLog targeting them)
+    // 4. Berhasil menghapus permanen CASHIER & SM nonaktif tanpa aktivitas (meski ada AuditLog yang menargetkannya)
     await prisma.auditLog.create({
       data: {
         brandId: branch.brandId,
@@ -400,7 +371,7 @@ async function runTests() {
 
     const delCashier = await deleteUnusedStaff({
       actorId: gmUser.id,
-      targetUserId: cashierUser.id,
+      targetStaffId: cashierUser.id,
     });
     assert.equal(delCashier.success, true);
     assert.equal(delCashier.deleted.id, cashierUser.id);
@@ -433,7 +404,7 @@ async function runTests() {
     const unusedSm = await createInactiveStaff("SM", "unused_sm");
     const delSm = await deleteUnusedStaff({
       actorId: gmUser.id,
-      targetUserId: unusedSm.id,
+      targetStaffId: unusedSm.id,
     });
     assert.equal(delSm.success, true);
     assert.equal(delSm.deleted.id, unusedSm.id);
@@ -461,6 +432,42 @@ async function runTests() {
     assert.equal(smMeta.name, unusedSm.name);
 
     console.log("✔ 4. Hapus permanen CASHIER & SM nonaktif tanpa riwayat + AuditLog STAFF_DELETE lolos");
+
+    // 5. Menolak penghapusan ganda / bersamaan dengan error domain yang bersih (bukan Prisma P2025)
+    await assert.rejects(
+      () =>
+        deleteUnusedStaff({
+          actorId: gmUser.id,
+          targetStaffId: unusedSm.id,
+        }),
+      (err: unknown) => {
+        assert.ok(err instanceof Error);
+        assert.doesNotMatch(err.message, /P2025/i);
+        assert.match(err.message, /tidak ditemukan|berubah status|telah dihapus/i);
+        return true;
+      },
+      "Penghapusan ulang pada staf yang sudah dihapus harus menghasilkan error domain"
+    );
+
+    const concurrentCashier = await createInactiveStaff("CASHIER", "concurrent");
+    const concurrentResults = await Promise.allSettled([
+      deleteUnusedStaff({ actorId: gmUser.id, targetStaffId: concurrentCashier.id }),
+      deleteUnusedStaff({ actorId: gmUser.id, targetStaffId: concurrentCashier.id }),
+    ]);
+
+    const fulfilled = concurrentResults.filter((r) => r.status === "fulfilled");
+    const rejected = concurrentResults.filter(
+      (r): r is PromiseRejectedResult => r.status === "rejected"
+    );
+    assert.equal(fulfilled.length, 1, "Hanya satu permintaan concurrent delete yang boleh berhasil");
+    assert.equal(rejected.length, 1, "Permintaan concurrent delete kedua harus ditolak");
+    assert.ok(rejected[0].reason instanceof Error);
+    assert.doesNotMatch(rejected[0].reason.message, /P2025/i);
+    assert.match(
+      rejected[0].reason.message,
+      /berubah status|telah dihapus|tidak ditemukan/i
+    );
+    console.log("✔ 5. Penolakan penghapusan ganda & bersamaan dengan error domain lolos");
     console.log("\nSEMUA UJI HAPUS AKUN STAF NONAKTIF LOLOS!");
   } finally {
     await cleanup();

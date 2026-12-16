@@ -1,7 +1,8 @@
+import { z } from "zod";
 import prisma from "@/lib/prisma";
 import { recordAuditLog } from "@/lib/audit";
 
-export const USER_ACTIVITY_COUNT_SELECT = {
+export const STAFF_ACTIVITY_COUNT_SELECT = {
   transactions: true,
   ledgerEntries: true,
   validatedVouchers: true,
@@ -10,7 +11,7 @@ export const USER_ACTIVITY_COUNT_SELECT = {
   auditLogs: true,
 } as const;
 
-export interface UserActivityCounts {
+export interface StaffActivityCounts {
   transactions: number;
   ledgerEntries: number;
   validatedVouchers: number;
@@ -19,39 +20,38 @@ export interface UserActivityCounts {
   auditLogs: number;
 }
 
-export function countUserActivity(counts: UserActivityCounts): number {
+export function hasStaffActivity(counts: StaffActivityCounts): boolean {
   return (
     counts.transactions +
-    counts.ledgerEntries +
-    counts.validatedVouchers +
-    counts.cancelledVouchers +
-    counts.voidedTransactions +
-    counts.auditLogs
+      counts.ledgerEntries +
+      counts.validatedVouchers +
+      counts.cancelledVouchers +
+      counts.voidedTransactions +
+      counts.auditLogs >
+    0
   );
 }
 
-export function hasUserActivity(counts: UserActivityCounts): boolean {
-  return countUserActivity(counts) > 0;
-}
+const DeleteUnusedStaffSchema = z.object({
+  actorId: z.string().trim().min(1, "ID pelaku wajib diisi"),
+  targetStaffId: z.string().trim().min(1, "ID staf target wajib diisi"),
+});
 
 export interface DeleteUnusedStaffParams {
   actorId: string;
-  targetUserId: string;
+  targetStaffId: string;
 }
 
 /**
  * Hapus permanen akun Staff (SM atau CASHIER) yang nonaktif dan belum memiliki riwayat aktivitas.
  */
 export async function deleteUnusedStaff(params: DeleteUnusedStaffParams) {
-  const actorId = params.actorId?.trim();
-  const targetUserId = params.targetUserId?.trim();
+  const parsed = DeleteUnusedStaffSchema.safeParse(params);
+  if (!parsed.success) {
+    throw new Error(parsed.error.issues[0].message);
+  }
 
-  if (!actorId) {
-    throw new Error("ID pelaku wajib diisi");
-  }
-  if (!targetUserId) {
-    throw new Error("ID staf target wajib diisi");
-  }
+  const { actorId, targetStaffId } = parsed.data;
 
   return prisma.$transaction(
     async (tx) => {
@@ -61,7 +61,7 @@ export async function deleteUnusedStaff(params: DeleteUnusedStaffParams) {
           select: { id: true, role: true, isActive: true },
         }),
         tx.user.findUnique({
-          where: { id: targetUserId },
+          where: { id: targetStaffId },
           select: {
             id: true,
             name: true,
@@ -70,7 +70,7 @@ export async function deleteUnusedStaff(params: DeleteUnusedStaffParams) {
             isActive: true,
             brandId: true,
             branchId: true,
-            _count: { select: USER_ACTIVITY_COUNT_SELECT },
+            _count: { select: STAFF_ACTIVITY_COUNT_SELECT },
           },
         }),
       ]);
@@ -83,7 +83,7 @@ export async function deleteUnusedStaff(params: DeleteUnusedStaffParams) {
         throw new Error("Akses ditolak: hanya GM yang dapat menghapus akun staf");
       }
 
-      if (targetUserId === actor.id) {
+      if (targetStaffId === actor.id) {
         throw new Error("Tidak dapat menghapus akun sendiri");
       }
 
@@ -99,15 +99,22 @@ export async function deleteUnusedStaff(params: DeleteUnusedStaffParams) {
         throw new Error("Akun staf harus berstatus nonaktif sebelum dihapus");
       }
 
-      if (hasUserActivity(target._count)) {
+      if (hasStaffActivity(target._count)) {
         throw new Error(
           "Akun staf sudah memiliki riwayat transaksi atau audit sehingga tidak dapat dihapus permanen"
         );
       }
 
-      await tx.user.delete({
-        where: { id: target.id },
+      const deleted = await tx.user.deleteMany({
+        where: {
+          id: target.id,
+          isActive: false,
+          role: { in: ["SM", "CASHIER"] },
+        },
       });
+      if (deleted.count !== 1) {
+        throw new Error("Akun staf sudah berubah status atau telah dihapus");
+      }
 
       await recordAuditLog(
         {
