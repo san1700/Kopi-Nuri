@@ -9,6 +9,7 @@ import {
   toggleCashierStatus,
   resetCashierPassword,
   updateMyGmCredentials,
+  deleteUnusedStaffAction,
 } from "@/app/actions/pengaturan";
 import { toast } from "sonner";
 import {
@@ -20,6 +21,7 @@ import {
   X,
   MessageCircle,
   ShieldCheck,
+  Trash2,
 } from "lucide-react";
 import {
   PageHeader,
@@ -39,6 +41,7 @@ interface UserRow {
   createdAt: string | Date;
   branch: { id: string; name: string; isActive: boolean } | null;
   brand: { id: string; name: string } | null;
+  hasActivity: boolean;
 }
 
 interface BrandOption {
@@ -104,6 +107,7 @@ export function PengaturanClient({
 
   const [resetTarget, setResetTarget] = useState<UserRow | null>(null);
   const [resetPass, setResetPass] = useState("");
+  const [deleteTarget, setDeleteTarget] = useState<UserRow | null>(null);
 
   const [gmCurrentPassword, setGmCurrentPassword] = useState("");
   const [gmNewUsername, setGmNewUsername] = useState("");
@@ -196,6 +200,25 @@ export function PengaturanClient({
         toast.success(`Password ${resetTarget.name} berhasil direset`);
         setResetTarget(null);
         setResetPass("");
+      } catch (err: unknown) {
+        toast.error(err instanceof Error ? err.message : "Terjadi kesalahan server");
+      }
+    });
+  }
+
+  function handleDeleteStaff() {
+    if (!deleteTarget) return;
+    const target = deleteTarget;
+    startTransition(async () => {
+      try {
+        const res = await deleteUnusedStaffAction(target.id);
+        if (!res.success) {
+          toast.error(res.error || "Gagal menghapus akun staf");
+          return;
+        }
+        toast.success(`Akun ${target.name} (${target.username}) berhasil dihapus permanen`);
+        setDeleteTarget(null);
+        router.refresh();
       } catch (err: unknown) {
         toast.error(err instanceof Error ? err.message : "Terjadi kesalahan server");
       }
@@ -697,6 +720,24 @@ export function PengaturanClient({
                       >
                         {u.isActive ? "Nonaktifkan" : "Aktifkan"}
                       </button>
+                      {!u.isActive && !u.hasActivity && (
+                        <button
+                          type="button"
+                          onClick={() => setDeleteTarget(u)}
+                          disabled={isPending}
+                          className="inline-flex items-center gap-1 border border-[var(--bad)]/30 bg-[var(--badbg)] text-[var(--bad)] rounded-[10px] px-2.5 py-1.5 text-[12.5px] font-semibold cursor-pointer disabled:opacity-50"
+                        >
+                          <Trash2 size={13} /> Hapus
+                        </button>
+                      )}
+                      {!u.isActive && u.hasActivity && (
+                        <span
+                          title="Akun nonaktif ini memiliki riwayat transaksi atau audit sehingga dipertahankan demi keutuhan data"
+                          className="text-[11.5px] text-[var(--mut)]"
+                        >
+                          Ada riwayat, tidak dapat dihapus
+                        </span>
+                      )}
                     </div>
                   ) : (
                     <span className="text-[12.5px] text-[var(--mut)]">Dikelola via CLI</span>
@@ -848,6 +889,64 @@ export function PengaturanClient({
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {/* Modal Konfirmasi Hapus Akun Staf Permanen */}
+      {deleteTarget && (
+        <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="delete-staff-title"
+            className="bg-[var(--card)] border border-[var(--line)] rounded-[20px] max-w-sm w-full p-6 space-y-4"
+            style={{ boxShadow: "var(--sh)" }}
+          >
+            <div className="flex items-center justify-between">
+              <h3
+                id="delete-staff-title"
+                className="text-[16.5px] font-bold tracking-[-0.02em] text-[var(--ink)]"
+              >
+                Hapus akun staf permanen
+              </h3>
+              <button
+                type="button"
+                onClick={() => setDeleteTarget(null)}
+                disabled={isPending}
+                className="text-[var(--mut)] cursor-pointer disabled:opacity-50"
+              >
+                <X size={18} />
+              </button>
+            </div>
+            <p className="text-[13px] text-[var(--mut)] leading-relaxed">
+              Anda yakin ingin menghapus permanen akun{" "}
+              <b className="text-[var(--ink)]">
+                {deleteTarget.role === "SM" ? "Store Manager (SM)" : "Kasir"}
+              </b>{" "}
+              atas nama <b className="text-[var(--ink)]">{deleteTarget.name}</b> (
+              <span className="font-mono text-[var(--ink)]">{deleteTarget.username}</span>
+              )? Tindakan ini tidak dapat dibatalkan.
+            </p>
+            <div className="flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setDeleteTarget(null)}
+                disabled={isPending}
+                className="px-4 py-2 text-[13.5px] font-semibold text-[var(--mut)] cursor-pointer disabled:opacity-50"
+              >
+                Batal
+              </button>
+              <button
+                type="button"
+                onClick={handleDeleteStaff}
+                disabled={isPending}
+                className="inline-flex items-center gap-1.5 bg-[var(--bad)] text-white rounded-[12px] px-4 py-2 text-[13.5px] font-semibold cursor-pointer disabled:opacity-50"
+              >
+                {isPending ? <Loader2 size={14} className="animate-spin" /> : <Trash2 size={14} />}
+                Hapus permanen
+              </button>
+            </div>
           </div>
         </div>
       )}
