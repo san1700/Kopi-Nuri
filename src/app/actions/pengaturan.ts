@@ -9,6 +9,11 @@ import {
 import { getAllSettings, SETTING_KEYS } from "@/lib/settings";
 import { recordAuditLog } from "@/lib/audit";
 import { updateGmCredentials } from "@/lib/gm-security";
+import {
+  deleteUnusedStaff,
+  hasStaffActivity,
+  STAFF_ACTIVITY_COUNT_SELECT,
+} from "@/lib/staff-management";
 import { hash } from "bcryptjs";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
@@ -63,6 +68,10 @@ const ResetPasswordSchema = z.object({
   newPassword: z.string().min(6, "Password baru minimal 6 karakter"),
 });
 
+const DeleteStaffSchema = z.object({
+  userId: z.string().trim().min(1, "ID staf wajib diisi"),
+});
+
 /**
  * Ambil pengaturan aturan bisnis per Brand & seluruh staf SM/Kasir (KHUSUS GM)
  */
@@ -83,7 +92,7 @@ export async function getSettingsAndCashiers(requestedBrandId?: string) {
     throw new Error("Data brand tidak ditemukan");
   }
 
-  const [settingsMap, users, outlets] = await Promise.all([
+  const [settingsMap, rawUsers, outlets] = await Promise.all([
     getAllSettings(selectedBrand.id),
     prisma.user.findMany({
       where: { role: { in: ["GM", "SM", "CASHIER"] } },
@@ -99,6 +108,7 @@ export async function getSettingsAndCashiers(requestedBrandId?: string) {
         createdAt: true,
         branch: { select: { id: true, name: true, isActive: true } },
         brand: { select: { id: true, name: true } },
+        _count: { select: STAFF_ACTIVITY_COUNT_SELECT },
       },
     }),
     prisma.branch.findMany({
@@ -106,6 +116,11 @@ export async function getSettingsAndCashiers(requestedBrandId?: string) {
       select: { id: true, name: true, brandId: true, isActive: true },
     }),
   ]);
+
+  const users = rawUsers.map(({ _count, ...user }) => ({
+    ...user,
+    hasActivity: hasStaffActivity(_count),
+  }));
 
   return {
     brands,
@@ -529,6 +544,37 @@ export async function updateMyGmCredentials(formData: FormData) {
       success: false,
       error:
         err instanceof Error ? err.message : "Gagal memperbarui kredensial GM",
+    };
+  }
+}
+
+/**
+ * Hapus permanen akun Staff (SM / CASHIER) nonaktif tanpa riwayat aktivitas (KHUSUS GM)
+ */
+export async function deleteUnusedStaffAction(userId: string) {
+  try {
+    const actor = await requireGM();
+    const parsed = DeleteStaffSchema.safeParse({ userId });
+    if (!parsed.success) {
+      return {
+        success: false as const,
+        error: parsed.error.issues[0].message,
+      };
+    }
+
+    const result = await deleteUnusedStaff({
+      actorId: actor.id,
+      targetStaffId: parsed.data.userId,
+    });
+
+    revalidatePath("/admin/pengaturan");
+    revalidatePath("/admin/staf");
+    revalidatePath("/admin/audit");
+    return result;
+  } catch (err) {
+    return {
+      success: false as const,
+      error: err instanceof Error ? err.message : "Gagal menghapus akun staf",
     };
   }
 }

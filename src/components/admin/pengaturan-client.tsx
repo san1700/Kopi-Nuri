@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useRef, useState, useTransition, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { signOut } from "next-auth/react";
 import {
@@ -9,6 +9,7 @@ import {
   toggleCashierStatus,
   resetCashierPassword,
   updateMyGmCredentials,
+  deleteUnusedStaffAction,
 } from "@/app/actions/pengaturan";
 import { toast } from "sonner";
 import {
@@ -18,9 +19,9 @@ import {
   Info,
   Loader2,
   X,
-  AlertTriangle,
   MessageCircle,
   ShieldCheck,
+  Trash2,
 } from "lucide-react";
 import {
   PageHeader,
@@ -40,6 +41,7 @@ interface UserRow {
   createdAt: string | Date;
   branch: { id: string; name: string; isActive: boolean } | null;
   brand: { id: string; name: string } | null;
+  hasActivity: boolean;
 }
 
 interface BrandOption {
@@ -105,6 +107,8 @@ export function PengaturanClient({
 
   const [resetTarget, setResetTarget] = useState<UserRow | null>(null);
   const [resetPass, setResetPass] = useState("");
+  const [deleteTarget, setDeleteTarget] = useState<UserRow | null>(null);
+  const isDeletingStaffRef = useRef(false);
 
   const [gmCurrentPassword, setGmCurrentPassword] = useState("");
   const [gmNewUsername, setGmNewUsername] = useState("");
@@ -199,6 +203,28 @@ export function PengaturanClient({
         setResetPass("");
       } catch (err: unknown) {
         toast.error(err instanceof Error ? err.message : "Terjadi kesalahan server");
+      }
+    });
+  }
+
+  function handleDeleteStaff() {
+    if (!deleteTarget || isDeletingStaffRef.current) return;
+    isDeletingStaffRef.current = true;
+    const target = deleteTarget;
+    startTransition(async () => {
+      try {
+        const res = await deleteUnusedStaffAction(target.id);
+        if (!res.success) {
+          toast.error(res.error || "Gagal menghapus akun staf");
+          return;
+        }
+        toast.success(`Akun ${target.name} (${target.username}) berhasil dihapus permanen`);
+        setDeleteTarget(null);
+        router.refresh();
+      } catch (err: unknown) {
+        toast.error(err instanceof Error ? err.message : "Terjadi kesalahan server");
+      } finally {
+        isDeletingStaffRef.current = false;
       }
     });
   }
@@ -382,7 +408,7 @@ export function PengaturanClient({
           </div>
         </div>
 
-        {/* Seksi Saklar Pesan WhatsApp & Peringatan Biaya Meta */}
+        {/* Seksi Saklar Pesan WhatsApp */}
         <div className="mt-6 pt-5 border-t border-[var(--line)] space-y-4">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div>
@@ -394,20 +420,6 @@ export function PengaturanClient({
                 Kendalikan jenis pesan WhatsApp apa saja yang diizinkan dikirim otomatis oleh sistem.
               </p>
             </div>
-          </div>
-
-          {/* Kotak Peringatan Biaya Resmi Meta */}
-          <div className="p-3.5 rounded-[16px] bg-[var(--warnbg)] border border-[var(--warn)]/30 text-[var(--warn)] text-[12.5px] space-y-1">
-            <div className="flex items-center gap-1.5 font-bold text-[13px]">
-              <AlertTriangle size={16} />
-              <span>Peringatan Biaya Resmi Meta WhatsApp Cloud API</span>
-            </div>
-            <p className="opacity-90 leading-relaxed">
-              Setiap pesan WhatsApp keluar yang dikirim oleh sistem dikenakan biaya resmi per pesan dari Meta
-              (Kategori Marketing: ±Rp 586/pesan, Kategori Utility/Otentikasi: ±Rp 357/pesan, belum termasuk PPN).
-              Demi efisiensi biaya klien Bento Group, <b>hanya pesan &quot;Ajakan Kembali&quot; yang aktif secara default</b>.
-              Pesan lain dimatikan secara default untuk mencegah lonjakan tagihan.
-            </p>
           </div>
 
           {/* Grid 4 Saklar */}
@@ -579,19 +591,19 @@ export function PengaturanClient({
       <section className="grid grid-cols-1 lg:grid-cols-[1fr_1.6fr] gap-4 mt-4">
         <form
           onSubmit={handleCreateCashier}
-          className="bg-[var(--card)] border border-[var(--line)] rounded-[20px] px-5 py-[18px] space-y-3.5"
+          className="bg-[var(--card)] border border-[var(--line)] rounded-[20px] px-5 py-[18px] space-y-3.5 min-w-0"
           style={{ boxShadow: "var(--sh)" }}
         >
           <h2 className="text-[16.5px] font-bold tracking-[-0.02em] text-[var(--ink)]">
             Tambah akun staf (SM / Kasir)
           </h2>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 min-w-0">
             <FormField label="Role">
               <select
                 value={newRole}
                 onChange={(e) => setNewRole(e.target.value as "CASHIER" | "SM")}
-                className="border border-[var(--line)] bg-[var(--in)] text-[var(--ink)] rounded-[12px] px-3.5 py-2.5 text-[14px]"
+                className="w-full min-w-0 border border-[var(--line)] bg-[var(--in)] text-[var(--ink)] rounded-[12px] px-3.5 py-2.5 text-[14px]"
               >
                 <option value="CASHIER">Kasir</option>
                 <option value="SM">Store Manager (SM)</option>
@@ -602,7 +614,7 @@ export function PengaturanClient({
               <select
                 value={newBranchId}
                 onChange={(e) => setNewBranchId(e.target.value)}
-                className="border border-[var(--line)] bg-[var(--in)] text-[var(--ink)] rounded-[12px] px-3.5 py-2.5 text-[14px]"
+                className="w-full min-w-0 border border-[var(--line)] bg-[var(--in)] text-[var(--ink)] rounded-[12px] px-3.5 py-2.5 text-[14px]"
               >
                 {outlets.map((o) => (
                   <option key={o.id} value={o.id}>
@@ -620,7 +632,7 @@ export function PengaturanClient({
               value={newName}
               onChange={(e) => setNewName(e.target.value)}
               placeholder="Kasir Shift Siang"
-              className="border border-[var(--line)] bg-[var(--in)] text-[var(--ink)] rounded-[12px] px-3.5 py-2.5 text-[14px]"
+              className="w-full min-w-0 border border-[var(--line)] bg-[var(--in)] text-[var(--ink)] rounded-[12px] px-3.5 py-2.5 text-[14px]"
             />
           </FormField>
 
@@ -631,7 +643,7 @@ export function PengaturanClient({
               value={newUsername}
               onChange={(e) => setNewUsername(e.target.value)}
               placeholder="kasir2"
-              className="border border-[var(--line)] bg-[var(--in)] text-[var(--ink)] rounded-[12px] px-3.5 py-2.5 text-[14px]"
+              className="w-full min-w-0 border border-[var(--line)] bg-[var(--in)] text-[var(--ink)] rounded-[12px] px-3.5 py-2.5 text-[14px]"
             />
           </FormField>
 
@@ -643,7 +655,7 @@ export function PengaturanClient({
               value={newPassword}
               onChange={(e) => setNewPassword(e.target.value)}
               placeholder="••••••"
-              className="border border-[var(--line)] bg-[var(--in)] text-[var(--ink)] rounded-[12px] px-3.5 py-2.5 text-[14px]"
+              className="w-full min-w-0 border border-[var(--line)] bg-[var(--in)] text-[var(--ink)] rounded-[12px] px-3.5 py-2.5 text-[14px]"
             />
           </FormField>
 
@@ -653,12 +665,12 @@ export function PengaturanClient({
             className="w-full inline-flex items-center justify-center gap-2 bg-[var(--btn)] text-white rounded-[12px] py-3 text-[14px] font-semibold cursor-pointer disabled:opacity-50"
           >
             {isPending ? <Loader2 size={16} className="animate-spin" /> : <UserPlus size={16} />}
-            Buat akun kasir
+            Buat akun staf
           </button>
         </form>
 
         <div
-          className="bg-[var(--card)] border border-[var(--line)] rounded-[20px] px-5 py-[18px]"
+          className="bg-[var(--card)] border border-[var(--line)] rounded-[20px] px-5 py-[18px] min-w-0"
           style={{ boxShadow: "var(--sh)" }}
         >
           <h2 className="text-[16.5px] font-bold tracking-[-0.02em] text-[var(--ink)] mb-3.5">
@@ -712,6 +724,24 @@ export function PengaturanClient({
                       >
                         {u.isActive ? "Nonaktifkan" : "Aktifkan"}
                       </button>
+                      {!u.isActive && !u.hasActivity && (
+                        <button
+                          type="button"
+                          onClick={() => setDeleteTarget(u)}
+                          disabled={isPending}
+                          className="inline-flex items-center gap-1 border border-[var(--bad)]/30 bg-[var(--badbg)] text-[var(--bad)] rounded-[10px] px-2.5 py-1.5 text-[12.5px] font-semibold cursor-pointer disabled:opacity-50"
+                        >
+                          <Trash2 size={13} /> Hapus
+                        </button>
+                      )}
+                      {!u.isActive && u.hasActivity && (
+                        <span
+                          title="Akun nonaktif ini memiliki riwayat transaksi atau audit sehingga dipertahankan demi keutuhan data"
+                          className="text-[11.5px] text-[var(--mut)]"
+                        >
+                          Ada riwayat, tidak dapat dihapus
+                        </span>
+                      )}
                     </div>
                   ) : (
                     <span className="text-[12.5px] text-[var(--mut)]">Dikelola via CLI</span>
@@ -815,57 +845,129 @@ export function PengaturanClient({
 
       {/* Modal Reset Password */}
       {resetTarget && (
-        <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
-          <div
-            className="bg-[var(--card)] border border-[var(--line)] rounded-[20px] max-w-sm w-full p-6 space-y-4"
-            style={{ boxShadow: "var(--sh)" }}
-          >
-            <div className="flex items-center justify-between">
-              <h3 className="text-[16.5px] font-bold tracking-[-0.02em] text-[var(--ink)]">
-                Reset password kasir
-              </h3>
+        <ModalDialog
+          title="Reset password kasir"
+          titleId="reset-password-title"
+          onClose={() => setResetTarget(null)}
+          closeDisabled={isPending}
+        >
+          <p className="text-[13px] text-[var(--mut)]">
+            Reset password untuk <b className="text-[var(--ink)]">{resetTarget.name}</b> (
+            {resetTarget.username}).
+          </p>
+          <form onSubmit={handleResetPassword} className="space-y-3">
+            <input
+              type="password"
+              required
+              minLength={6}
+              value={resetPass}
+              onChange={(e) => setResetPass(e.target.value)}
+              placeholder="Password baru (min 6 karakter)"
+              className="w-full border border-[var(--line)] bg-[var(--in)] text-[var(--ink)] rounded-[12px] px-3.5 py-2.5 text-[14px]"
+            />
+            <div className="flex justify-end gap-2">
               <button
                 type="button"
                 onClick={() => setResetTarget(null)}
-                className="text-[var(--mut)] cursor-pointer"
+                disabled={isPending}
+                className="px-4 py-2 text-[13.5px] font-semibold text-[var(--mut)] cursor-pointer disabled:opacity-50"
               >
-                <X size={18} />
+                Batal
+              </button>
+              <button
+                type="submit"
+                disabled={isPending}
+                className="bg-[var(--btn)] text-white rounded-[12px] px-4 py-2 text-[13.5px] font-semibold cursor-pointer disabled:opacity-50"
+              >
+                Simpan password
               </button>
             </div>
-            <p className="text-[13px] text-[var(--mut)]">
-              Reset password untuk <b className="text-[var(--ink)]">{resetTarget.name}</b> (
-              {resetTarget.username}).
-            </p>
-            <form onSubmit={handleResetPassword} className="space-y-3">
-              <input
-                type="password"
-                required
-                minLength={6}
-                value={resetPass}
-                onChange={(e) => setResetPass(e.target.value)}
-                placeholder="Password baru (min 6 karakter)"
-                className="w-full border border-[var(--line)] bg-[var(--in)] text-[var(--ink)] rounded-[12px] px-3.5 py-2.5 text-[14px]"
-              />
-              <div className="flex justify-end gap-2">
-                <button
-                  type="button"
-                  onClick={() => setResetTarget(null)}
-                  className="px-4 py-2 text-[13.5px] font-semibold text-[var(--mut)] cursor-pointer"
-                >
-                  Batal
-                </button>
-                <button
-                  type="submit"
-                  disabled={isPending}
-                  className="bg-[var(--btn)] text-white rounded-[12px] px-4 py-2 text-[13.5px] font-semibold cursor-pointer disabled:opacity-50"
-                >
-                  Simpan password
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
+          </form>
+        </ModalDialog>
       )}
+
+      {/* Modal Konfirmasi Hapus Akun Staf Permanen */}
+      {deleteTarget && (
+        <ModalDialog
+          title="Hapus akun staf permanen"
+          titleId="delete-staff-title"
+          onClose={() => setDeleteTarget(null)}
+          closeDisabled={isPending}
+        >
+          <p className="text-[13px] text-[var(--mut)] leading-relaxed">
+            Anda yakin ingin menghapus permanen akun{" "}
+            <b className="text-[var(--ink)]">
+              {deleteTarget.role === "SM" ? "Store Manager (SM)" : "Kasir"}
+            </b>{" "}
+            atas nama <b className="text-[var(--ink)]">{deleteTarget.name}</b> (
+            <span className="font-mono text-[var(--ink)]">{deleteTarget.username}</span>
+            )? Tindakan ini tidak dapat dibatalkan.
+          </p>
+          <div className="flex justify-end gap-2">
+            <button
+              type="button"
+              onClick={() => setDeleteTarget(null)}
+              disabled={isPending}
+              className="px-4 py-2 text-[13.5px] font-semibold text-[var(--mut)] cursor-pointer disabled:opacity-50"
+            >
+              Batal
+            </button>
+            <button
+              type="button"
+              onClick={handleDeleteStaff}
+              disabled={isPending}
+              className="inline-flex items-center gap-1.5 bg-[var(--bad)] text-white rounded-[12px] px-4 py-2 text-[13.5px] font-semibold cursor-pointer disabled:opacity-50"
+            >
+              {isPending ? <Loader2 size={14} className="animate-spin" /> : <Trash2 size={14} />}
+              Hapus permanen
+            </button>
+          </div>
+        </ModalDialog>
+      )}
+    </div>
+  );
+}
+
+function ModalDialog({
+  title,
+  titleId,
+  onClose,
+  closeDisabled,
+  children,
+}: {
+  title: string;
+  titleId: string;
+  onClose: () => void;
+  closeDisabled?: boolean;
+  children: ReactNode;
+}) {
+  return (
+    <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={titleId}
+        className="bg-[var(--card)] border border-[var(--line)] rounded-[20px] max-w-sm w-full p-6 space-y-4"
+        style={{ boxShadow: "var(--sh)" }}
+      >
+        <div className="flex items-center justify-between">
+          <h3
+            id={titleId}
+            className="text-[16.5px] font-bold tracking-[-0.02em] text-[var(--ink)]"
+          >
+            {title}
+          </h3>
+          <button
+            type="button"
+            onClick={onClose}
+            disabled={closeDisabled}
+            className="text-[var(--mut)] cursor-pointer disabled:opacity-50"
+          >
+            <X size={18} />
+          </button>
+        </div>
+        {children}
+      </div>
     </div>
   );
 }
