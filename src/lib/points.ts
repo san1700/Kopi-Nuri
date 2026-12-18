@@ -1,7 +1,7 @@
 import prisma from "@/lib/prisma";
 import { getSettingNumber, SETTING_KEYS, type SettingsClient } from "@/lib/settings";
 import { recordAuditLog } from "@/lib/audit";
-import { Shift, Transaction } from "@prisma/client";
+import { Prisma, Shift, Transaction } from "@prisma/client";
 
 export type MemberLevel = "Silver" | "Gold" | "Platinum";
 
@@ -26,6 +26,21 @@ export async function getMemberBalance(memberId: string): Promise<number> {
 }
 
 /**
+ * Filter PointLedger untuk akumulasi total poin yang pernah diperoleh
+ * (EARN dari transaksi non-void + BONUS + ADJUST positif).
+ */
+const TOTAL_EARNED_LEDGER_WHERE: Prisma.PointLedgerWhereInput = {
+  OR: [
+    {
+      type: "EARN",
+      OR: [{ transactionId: null }, { transaction: { isVoided: false } }],
+    },
+    { type: "BONUS" },
+    { type: "ADJUST", points: { gt: 0 } },
+  ],
+};
+
+/**
  * Hitung total poin yang pernah diperoleh (EARN + BONUS + ADJUST positif)
  * Digunakan untuk menentukan level. Level tidak turun setelah tukar poin.
  */
@@ -33,14 +48,7 @@ export async function getMemberTotalEarned(memberId: string): Promise<number> {
   const result = await prisma.pointLedger.aggregate({
     where: {
       memberId,
-      OR: [
-        {
-          type: "EARN",
-          OR: [{ transactionId: null }, { transaction: { isVoided: false } }],
-        },
-        { type: "BONUS" },
-        { type: "ADJUST", points: { gt: 0 } },
-      ],
+      ...TOTAL_EARNED_LEDGER_WHERE,
     },
     _sum: { points: true },
   });
@@ -51,6 +59,86 @@ export async function getMemberTotalEarned(memberId: string): Promise<number> {
  * Alias helper untuk getMemberTotalEarned
  */
 export const getTotalEarned = getMemberTotalEarned;
+
+export interface BrandTopMemberEntry {
+  rank: number;
+  name: string;
+}
+
+/**
+ * Ambil Top N member aktif per brand berdasarkan akumulasi poin perolehan
+ * (totalEarned: EARN valid + BONUS + ADJUST positif).
+ * Hanya mengembalikan { rank, name } tanpa data sensitif (HP, kode, email, atau poin).
+ */
+export async function getTopMembersByBrand(
+  brandId: string,
+  limit = 5
+): Promise<BrandTopMemberEntry[]> {
+  if (!brandId || limit <= 0) return [];
+
+  const earnedGroups = await prisma.pointLedger.groupBy({
+    by: ["memberId"],
+    where: {
+      brandId,
+      member: {
+        brandId,
+        isActive: true,
+      },
+      ...TOTAL_EARNED_LEDGER_WHERE,
+    },
+    _sum: { points: true },
+    orderBy: [{ _sum: { points: "desc" } }, { memberId: "asc" }],
+    take: limit,
+  });
+
+  const rankedMemberIds = earnedGroups.map((g) => g.memberId);
+
+  const memberNames =
+    rankedMemberIds.length > 0
+      ? await prisma.member.findMany({
+          where: { id: { in: rankedMemberIds }, brandId, isActive: true },
+          select: { id: true, name: true },
+        })
+      : [];
+
+  const nameMap = new Map(memberNames.map((m) => [m.id, m.name]));
+  const result: BrandTopMemberEntry[] = [];
+
+  for (const group of earnedGroups) {
+    const name = nameMap.get(group.memberId);
+    if (!name) continue;
+    result.push({
+      rank: result.length + 1,
+      name,
+    });
+    if (result.length >= limit) break;
+  }
+
+  // Lengkapi hingga `limit` dengan member aktif di brand yang sama bila belum memiliki ledger perolehan
+  if (result.length < limit) {
+    const remainingMembers = await prisma.member.findMany({
+      where: {
+        brandId,
+        isActive: true,
+        ...(rankedMemberIds.length > 0
+          ? { id: { notIn: rankedMemberIds } }
+          : {}),
+      },
+      orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+      take: limit - result.length,
+      select: { name: true },
+    });
+
+    for (const member of remainingMembers) {
+      result.push({
+        rank: result.length + 1,
+        name: member.name,
+      });
+    }
+  }
+
+  return result;
+}
 
 /**
  * Tentukan level dari total poin (baca Setting per brand)
