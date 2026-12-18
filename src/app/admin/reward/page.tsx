@@ -12,6 +12,7 @@ import {
   RefreshCw,
   Loader2,
   ShieldAlert,
+  Store,
 } from "lucide-react";
 import { RewardCategory, RewardKind } from "@prisma/client";
 import {
@@ -20,6 +21,11 @@ import {
   toggleRewardActive,
   deleteReward,
 } from "@/app/actions/reward";
+import {
+  RewardTierFilter,
+  countRewardsByPointTier,
+  filterRewardsByPointTier,
+} from "@/lib/reward-tiers";
 import { RewardFormModal } from "@/components/reward-form-modal";
 import { toast } from "sonner";
 import {
@@ -53,7 +59,15 @@ interface RewardItem {
   redemptionCount: number;
 }
 
-type CategoryFilter = "ALL" | "BUNDLE" | "DRINK" | "FOOD" | "SNACK" | "MERCH" | "BUNDLE_OPT";
+function formatCategoryBadge(r: RewardItem): string {
+  if (r.kind === "BUNDLE") return "Paket 1000";
+  if (r.kind === "MERCH") return "Merchandise";
+  if (r.category === "DRINK") return "Minuman";
+  if (r.category === "FOOD") return "Makanan";
+  if (r.category === "SNACK") return "Snack";
+  if (r.category === "MERCH") return "Merchandise";
+  return "Tunggal";
+}
 
 export default function AdminRewardPage() {
   const { data: session, status } = useSession();
@@ -61,9 +75,9 @@ export default function AdminRewardPage() {
   const isGM = session?.user?.role === "GM";
 
   const [brands, setBrands] = useState<BrandCatalogOption[]>([]);
-  const [selectedBrandId, setSelectedBrandId] = useState<string>("");
+  const [selectedBrandId, setSelectedBrandId] = useState<string>("ALL");
   const [rewards, setRewards] = useState<RewardItem[]>([]);
-  const [filter, setFilter] = useState<CategoryFilter>("ALL");
+  const [filter, setFilter] = useState<RewardTierFilter>("ALL");
   const [loading, setLoading] = useState(true);
   const [formModalOpen, setFormModalOpen] = useState(false);
   const [editingReward, setEditingReward] = useState<RewardItem | null>(null);
@@ -82,17 +96,10 @@ export default function AdminRewardPage() {
       .then((list) => {
         if (!mounted) return;
         setBrands(list);
-        const preferred = list.find((b) => b.isActive) ?? list[0];
-        if (preferred) {
-          setSelectedBrandId((prev) => prev || preferred.id);
-        } else {
-          setLoading(false);
-        }
       })
       .catch((err: unknown) => {
         if (mounted) {
           toast.error(err instanceof Error ? err.message : "Gagal memuat daftar brand");
-          setLoading(false);
         }
       });
     return () => {
@@ -156,15 +163,8 @@ export default function AdminRewardPage() {
     }
   }
 
-  const filteredRewards = rewards.filter((r) => {
-    if (filter === "BUNDLE") return r.kind === "BUNDLE";
-    if (filter === "MERCH") return r.kind === "MERCH" || r.category === "MERCH";
-    if (filter === "BUNDLE_OPT") return r.isBundleOption;
-    if (filter === "DRINK" || filter === "FOOD" || filter === "SNACK") {
-      return r.category === filter;
-    }
-    return true;
-  });
+  const tierCounts = countRewardsByPointTier(rewards);
+  const filteredRewards = filterRewardsByPointTier(rewards, filter);
 
   if (status === "authenticated" && !isGM) {
     return (
@@ -182,7 +182,7 @@ export default function AdminRewardPage() {
     <div>
       <PageHeader
         title="Katalog reward & voucher"
-        subtitle="Kelola reward, Paket 1000 Poin & stok"
+        subtitle="Kelola reward lintas brand dengan paket 100, 500 & 1000 poin"
         actions={
           <>
             <select
@@ -191,11 +191,11 @@ export default function AdminRewardPage() {
                 setLoading(true);
                 setSelectedBrandId(e.target.value);
               }}
-              disabled={brands.length === 0}
               aria-label="Pilih Brand"
               className="border border-[var(--line)] bg-[var(--card)] text-[var(--ink)] rounded-[12px] px-3.5 py-2.5 text-[14px] font-semibold cursor-pointer"
               style={{ boxShadow: "var(--sh)" }}
             >
+              <option value="ALL">Semua Brand</option>
               {brands.map((b) => (
                 <option key={b.id} value={b.id}>
                   {b.name}
@@ -205,7 +205,10 @@ export default function AdminRewardPage() {
             </select>
             <button
               type="button"
-              onClick={() => loadData()}
+              onClick={() => {
+                setLoading(true);
+                loadData();
+              }}
               disabled={loading}
               className="inline-flex items-center gap-2 border border-[var(--line)] bg-[var(--card)] text-[var(--ink)] rounded-[12px] px-3.5 py-2.5 text-[14px] font-semibold cursor-pointer disabled:opacity-50"
               style={{ boxShadow: "var(--sh)" }}
@@ -219,7 +222,7 @@ export default function AdminRewardPage() {
                 setEditingReward(null);
                 setFormModalOpen(true);
               }}
-              disabled={!selectedBrandId}
+              disabled={brands.length === 0}
               className="inline-flex items-center gap-2 bg-[var(--btn)] text-white rounded-[12px] px-4 py-2.5 text-[14px] font-semibold cursor-pointer hover:opacity-95 disabled:opacity-50"
             >
               <Plus size={17} />
@@ -234,13 +237,10 @@ export default function AdminRewardPage() {
           value={filter}
           onChange={setFilter}
           options={[
-            { label: `Semua (${rewards.length})`, value: "ALL" },
-            { label: "Paket 1000", value: "BUNDLE" },
-            { label: "Minuman", value: "DRINK" },
-            { label: "Makanan", value: "FOOD" },
-            { label: "Snack", value: "SNACK" },
-            { label: "Merchandise", value: "MERCH" },
-            { label: "Pilihan Paket", value: "BUNDLE_OPT" },
+            { label: `Semua (${tierCounts.ALL})`, value: "ALL" },
+            { label: `100 Poin (${tierCounts["100"]})`, value: "100" },
+            { label: `500 Poin (${tierCounts["500"]})`, value: "500" },
+            { label: `1000 Poin (${tierCounts["1000"]})`, value: "1000" },
           ]}
         />
       </div>
@@ -260,8 +260,8 @@ export default function AdminRewardPage() {
         >
           <EmptyState
             icon={<Gift size={24} />}
-            title="Tidak ada reward pada kategori ini"
-            description="Ubah filter kategori atau tambahkan reward baru."
+            title="Tidak ada reward pada paket poin ini"
+            description="Ubah filter paket poin / brand atau tambahkan reward baru."
           />
         </div>
       ) : (
@@ -276,7 +276,7 @@ export default function AdminRewardPage() {
             >
               <div>
                 <div className="flex items-center justify-between gap-2">
-                  <span className="w-9 h-9 rounded-[11px] bg-[var(--in)] border border-[var(--line)] text-[var(--brand)] grid place-items-center">
+                  <span className="w-9 h-9 rounded-[11px] bg-[var(--in)] border border-[var(--line)] text-[var(--brand)] grid place-items-center shrink-0">
                     <Gift size={18} />
                   </span>
                   <div className="flex items-center gap-1 flex-wrap justify-end">
@@ -286,17 +286,22 @@ export default function AdminRewardPage() {
                   </div>
                 </div>
 
-                <div className="flex flex-wrap gap-1 mt-2.5">
+                {selectedBrandId === "ALL" && r.brand?.name && (
+                  <div className="mt-2.5">
+                    <span className="inline-flex items-center gap-1 text-[11px] font-bold px-2 py-0.5 rounded-md bg-[var(--brand)]/10 text-[var(--brand)] border border-[var(--brand)]/20">
+                      <Store size={11} />
+                      {r.brand.name}
+                    </span>
+                  </div>
+                )}
+
+                <div className="flex flex-wrap gap-1 mt-2">
                   <span className="text-[11px] font-bold px-2 py-0.5 rounded-md bg-[var(--in)] border border-[var(--line)] text-[var(--mut)]">
-                    {r.kind === "BUNDLE"
-                      ? "BUNDLE"
-                      : r.kind === "MERCH"
-                      ? "MERCH"
-                      : r.category ?? "SINGLE"}
+                    {formatCategoryBadge(r)}
                   </span>
                   {r.isBundleOption && (
                     <span className="text-[11px] font-bold px-2 py-0.5 rounded-md bg-[var(--mint)] text-[var(--brand)]">
-                      Pilihan Paket
+                      Opsi Paket 1000
                     </span>
                   )}
                   {!r.isRedeemableAlone && (
@@ -378,6 +383,7 @@ export default function AdminRewardPage() {
       {formModalOpen && (
         <RewardFormModal
           brandId={selectedBrandId}
+          brands={brands}
           initialData={editingReward}
           onClose={() => {
             setFormModalOpen(false);
