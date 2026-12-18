@@ -50,6 +50,11 @@ import {
   BrandComparisonCard,
   OutletComparisonCard,
 } from "@/components/admin/dashboard-comparisons";
+import {
+  GmOutletRankingSummaryCard,
+  SmOutletRankingCard,
+} from "@/components/admin/outlet-ranking-cards";
+import type { OutletMonthlyRanking } from "@/lib/outlet-ranking";
 
 export interface DashboardData {
   role: "GM" | "SM" | "CASHIER";
@@ -160,6 +165,8 @@ export interface DashboardData {
     omzet: number;
     pointsEarned: number;
   }>;
+  smOutletRanking?: OutletMonthlyRanking | null;
+  outletRankings?: OutletMonthlyRanking[];
 }
 
 const PERIOD_OPTIONS: Array<{ label: string; value: DashboardPeriodType }> = [
@@ -204,6 +211,8 @@ export function DashboardClient({ data }: { data: DashboardData }) {
     waThisMonth,
     brandComparisons = [],
     outletComparisons = [],
+    smOutletRanking = null,
+    outletRankings = [],
   } = data;
 
   const isGM = role === "GM";
@@ -677,6 +686,11 @@ export function DashboardClient({ data }: { data: DashboardData }) {
         />
       </section>
 
+      {/* Kartu Peringkat Outlet Bulanan (Khusus SM) */}
+      {!isGM && smOutletRanking && (
+        <SmOutletRankingCard ranking={smOutletRanking} />
+      )}
+
       {/* Grafik Utama (GM: Brand/Outlet Comparison, SM: Tren Outlet) + Ringkasan WA */}
       <section className="grid grid-cols-1 lg:grid-cols-[1.9fr_1fr] gap-4 mt-4">
         <div
@@ -985,12 +999,15 @@ export function DashboardClient({ data }: { data: DashboardData }) {
         </div>
       </section>
 
-      {/* Perbandingan Antar Brand & Outlet (Khusus GM) */}
+      {/* Rekap Peringkat Outlet + Perbandingan Antar Brand & Outlet (Khusus GM) */}
       {isGM && (
-        <section className="grid grid-cols-1 lg:grid-cols-2 gap-4 mt-4">
-          <BrandComparisonCard items={brandComparisons} periodLabel={period.label} />
-          <OutletComparisonCard items={outletComparisons} periodLabel={period.label} />
-        </section>
+        <>
+          <GmOutletRankingSummaryCard items={outletRankings} />
+          <section className="grid grid-cols-1 lg:grid-cols-2 gap-4 mt-4">
+            <BrandComparisonCard items={brandComparisons} periodLabel={period.label} />
+            <OutletComparisonCard items={outletComparisons} periodLabel={period.label} />
+          </section>
+        </>
       )}
     </div>
   );

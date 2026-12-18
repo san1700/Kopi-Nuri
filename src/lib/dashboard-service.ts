@@ -17,6 +17,11 @@ import {
   type PeriodChartBucket,
 } from "@/lib/dashboard-metrics";
 import { Shift } from "@prisma/client";
+import {
+  getOutletMonthlyRanking,
+  getOutletsMonthlyRankings,
+  type OutletMonthlyRanking,
+} from "@/lib/outlet-ranking";
 
 export interface AdminDashboardFilters {
   brandId?: string;
@@ -108,6 +113,7 @@ export async function fetchAdminDashboardData(
     waLogsThisMonth,
     brands,
     outlets,
+    smOutletRanking,
   ] = await Promise.all([
     prisma.member.count({ where: scopeWhere }),
     prisma.member.count({ where: { ...scopeWhere, isActive: true } }),
@@ -211,6 +217,9 @@ export async function fetchAdminDashboardData(
           select: { id: true, slug: true, name: true, brandId: true, isActive: true },
         })
       : Promise.resolve([]),
+    user.role === "SM" && scopedBranchId
+      ? getOutletMonthlyRanking(scopedBranchId, referenceNow)
+      : Promise.resolve<OutletMonthlyRanking | null>(null),
   ]);
 
   const shiftSummary: Record<Shift, { count: number; omzet: number; points: number }> = {
@@ -378,8 +387,25 @@ export async function fetchAdminDashboardData(
     pointsEarned: number;
   }> = [];
 
+  let outletRankings: OutletMonthlyRanking[] = [];
+
   if (user.role === "GM") {
-    const [txByBranch, membersByBranch] = await Promise.all([
+    const brandLookup = new Map(brands.map((b) => [b.id, b]));
+    const scopedOutletsForRanking = outlets
+      .filter(
+        (o) =>
+          (!scopedBrandId || o.brandId === scopedBrandId) &&
+          (!scopedBranchId || o.id === scopedBranchId)
+      )
+      .map((o) => ({
+        id: o.id,
+        name: o.name,
+        brandId: o.brandId,
+        brandName: brandLookup.get(o.brandId)?.name ?? "-",
+        isActive: o.isActive,
+      }));
+
+    const [txByBranch, membersByBranch, computedRankings] = await Promise.all([
       prisma.transaction.groupBy({
         by: ["branchId"],
         where: {
@@ -395,11 +421,16 @@ export async function fetchAdminDashboardData(
         where: scopedBrandId ? { brandId: scopedBrandId } : undefined,
         _count: { _all: true },
       }),
+      getOutletsMonthlyRankings({
+        branches: scopedOutletsForRanking,
+        now: referenceNow,
+      }),
     ]);
+
+    outletRankings = computedRankings;
 
     const txBranchMap = new Map(txByBranch.map((t) => [t.branchId, t]));
     const memBranchMap = new Map(membersByBranch.map((m) => [m.branchId, m._count._all]));
-    const brandLookup = new Map(brands.map((b) => [b.id, b]));
 
     outletComparisons = outlets
       .filter((o) => !scopedBrandId || o.brandId === scopedBrandId)
@@ -498,5 +529,7 @@ export async function fetchAdminDashboardData(
     waThisMonth,
     brandComparisons,
     outletComparisons,
+    smOutletRanking,
+    outletRankings,
   };
 }
