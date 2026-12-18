@@ -21,5 +21,17 @@ Karyawan internal (General Manager, Store Manager, atau Kasir) yang mengakses po
 _Avoid_: User, Member
 
 **Penukaran**:
-Transaksi penukaran poin Member dengan produk Reward yang dilakukan di kasir, langsung berstatus selesai saat dikonfirmasi, dan dapat dibatalkan oleh Kasir atau Store Manager outlet terkait dengan alasan wajib.
-_Avoid_: Voucher, Klaim terpisah
+Penyelesaian klaim hadiah dari Voucher Member setelah dipindai dan disetujui (ACC) oleh Kasir atau Store Manager di outlet, yang dapat dibatalkan dengan alasan wajib dan tercatat di AuditLog.
+_Avoid_: Klaim tanpa kasir
+
+**Voucher**:
+Bukti klaim Reward yang dipilih dan disimpan secara mandiri oleh Member melalui portal Member, mengunci poin saat dibuat dan menunggu pemindaian serta persetujuan Kasir di outlet.
+_Avoid_: Kupon, Tiket
+
+**Level Member**:
+Tingkatan loyalitas individu Member per Brand (`Silver`, `Gold`, `Platinum`) yang dihitung dari akumulasi total poin yang pernah diperoleh.
+_Avoid_: Peringkat Outlet, Tier SM
+
+**Peringkat Outlet**:
+Tingkatan kinerja operasional outlet dan Store Manager per bulan (`Putih`, `Silver`, `Gold`) berdasarkan indikator kunjungan ulang Member harian dan penambahan Member baru bulanan.
+_Avoid_: Level Member, Level Outlet
