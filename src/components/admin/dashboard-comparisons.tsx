@@ -80,7 +80,13 @@ function FilterToggle({
  * Perbandingan antar brand dengan Grouped Horizontal Bar (Omzet & Transaksi)
  * serta toggle untuk menyembunyikan brand non-aktif / Tahap 2 (aktif default).
  */
-export function BrandComparisonCard({ items }: { items: BrandComparisonItem[] }) {
+export function BrandComparisonCard({
+  items,
+  periodLabel,
+}: {
+  items: BrandComparisonItem[];
+  periodLabel?: string;
+}) {
   const [hideInactive, setHideInactive] = useState(true);
 
   const visibleItems = useMemo(() => {
@@ -102,6 +108,11 @@ export function BrandComparisonCard({ items }: { items: BrandComparisonItem[] })
         <h2 className="text-[16.5px] font-bold tracking-[-0.02em] text-[var(--ink)] flex items-center gap-2">
           <Building2 size={17} strokeWidth={1.75} className="text-[var(--brand)] shrink-0" />
           <span>Perbandingan antar brand</span>
+          {periodLabel && (
+            <span className="text-[11.5px] font-medium text-[var(--mut)]">
+              · {periodLabel}
+            </span>
+          )}
         </h2>
         <FilterToggle
           label="Sembunyikan brand non-aktif / Tahap 2"
@@ -197,7 +208,13 @@ export function BrandComparisonCard({ items }: { items: BrandComparisonItem[] })
  * Perbandingan antar outlet: Sorted Horizontal Bar + Matrix Heatmap responsif
  * tanpa min-width tabel yang menyebabkan kolom Omzet terpotong.
  */
-export function OutletComparisonCard({ items }: { items: OutletComparisonItem[] }) {
+export function OutletComparisonCard({
+  items,
+  periodLabel,
+}: {
+  items: OutletComparisonItem[];
+  periodLabel?: string;
+}) {
   const [onlyActive, setOnlyActive] = useState(true);
 
   const sortedItems = useMemo(() => {
@@ -227,6 +244,11 @@ export function OutletComparisonCard({ items }: { items: OutletComparisonItem[] 
             Perbandingan antar outlet ({sortedItems.length}
             {onlyActive && sortedItems.length !== items.length ? `/${items.length}` : ""})
           </span>
+          {periodLabel && (
+            <span className="text-[11.5px] font-medium text-[var(--mut)]">
+              · {periodLabel}
+            </span>
+          )}
         </h2>
         <FilterToggle
           label="Hanya outlet aktif"

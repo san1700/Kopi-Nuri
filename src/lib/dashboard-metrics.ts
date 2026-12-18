@@ -93,3 +93,266 @@ export function computeProportions(values: number[]): number[] {
   if (total <= 0) return safe.map(() => 0);
   return safe.map((v) => Number(((v / total) * 100).toFixed(2)));
 }
+
+export type DashboardPeriodType = "HARIAN" | "MINGGUAN" | "BULANAN" | "CUSTOM";
+export type DashboardChartGranularity = "HOUR" | "DAY" | "MONTH";
+
+export interface DashboardPeriodInput {
+  period?: string | null;
+  from?: string | null;
+  to?: string | null;
+  now?: Date;
+}
+
+export interface ResolvedDashboardPeriod {
+  period: DashboardPeriodType;
+  fromStr: string;
+  toStr: string;
+  startDate: Date;
+  endDate: Date;
+  label: string;
+  dayCount: number;
+  granularity: DashboardChartGranularity;
+}
+
+export interface PeriodChartBucket {
+  bucketKey: string;
+  label: string;
+  fullDateLabel: string;
+  omzet: number;
+  transaksi: number;
+  poin: number;
+}
+
+const WIB_TIME_ZONE = "Asia/Jakarta";
+const WIB_OFFSET_MS = 7 * 60 * 60 * 1000;
+const MS_PER_DAY = 24 * 60 * 60 * 1000;
+
+/**
+ * Format Date ke kunci kalender YYYY-MM-DD pada zona waktu Asia/Jakarta.
+ */
+export function toWibDateKey(date: Date): string {
+  return new Intl.DateTimeFormat("en-CA", {
+    timeZone: WIB_TIME_ZONE,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(date);
+}
+
+function getWibHour(date: Date): number {
+  const parts = new Intl.DateTimeFormat("en-GB", {
+    timeZone: WIB_TIME_ZONE,
+    hour: "2-digit",
+    hour12: false,
+  }).formatToParts(date);
+  const hourPart = parts.find((p) => p.type === "hour")?.value ?? "0";
+  const parsed = Number(hourPart);
+  return parsed === 24 ? 0 : parsed;
+}
+
+function isValidYmd(value: string): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const [y, m, d] = value.split("-").map(Number);
+  const dt = new Date(Date.UTC(y, m - 1, d));
+  return (
+    dt.getUTCFullYear() === y &&
+    dt.getUTCMonth() === m - 1 &&
+    dt.getUTCDate() === d
+  );
+}
+
+export function wibDateStartUtc(ymd: string): Date {
+  const [y, m, d] = ymd.split("-").map(Number);
+  return new Date(Date.UTC(y, m - 1, d, 0, 0, 0, 0) - WIB_OFFSET_MS);
+}
+
+export function wibDateEndUtc(ymd: string): Date {
+  const [y, m, d] = ymd.split("-").map(Number);
+  return new Date(Date.UTC(y, m - 1, d, 23, 59, 59, 999) - WIB_OFFSET_MS);
+}
+
+function shiftWibYmd(ymd: string, deltaDays: number): string {
+  const [y, m, d] = ymd.split("-").map(Number);
+  const dt = new Date(Date.UTC(y, m - 1, d + deltaDays));
+  return dt.toISOString().slice(0, 10);
+}
+
+function formatWibShortDate(ymd: string): string {
+  return new Intl.DateTimeFormat("id-ID", {
+    day: "numeric",
+    month: "short",
+    timeZone: WIB_TIME_ZONE,
+  }).format(wibDateStartUtc(ymd));
+}
+
+function formatWibShortDateWithYear(ymd: string): string {
+  return new Intl.DateTimeFormat("id-ID", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+    timeZone: WIB_TIME_ZONE,
+  }).format(wibDateStartUtc(ymd));
+}
+
+function formatWibFullDate(ymd: string): string {
+  return new Intl.DateTimeFormat("id-ID", {
+    weekday: "short",
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+    timeZone: WIB_TIME_ZONE,
+  }).format(wibDateStartUtc(ymd));
+}
+
+/**
+ * Resolusi filter periode terpadu (HARIAN | MINGGUAN | BULANAN | CUSTOM)
+ * ke rentang Date UTC yang tepat mewakili 00:00:00–23:59:59.999 WIB.
+ */
+export function resolveDashboardPeriod(
+  input?: DashboardPeriodInput
+): ResolvedDashboardPeriod {
+  const now = input?.now ?? new Date();
+  const todayStr = toWibDateKey(now);
+
+  const rawPeriod = input?.period?.trim().toUpperCase();
+  const validFrom = input?.from && isValidYmd(input.from) ? input.from : null;
+  const validTo = input?.to && isValidYmd(input.to) ? input.to : null;
+
+  let period: DashboardPeriodType = "MINGGUAN";
+  if (
+    rawPeriod === "HARIAN" ||
+    rawPeriod === "MINGGUAN" ||
+    rawPeriod === "BULANAN" ||
+    rawPeriod === "CUSTOM"
+  ) {
+    period = rawPeriod;
+  } else if (!rawPeriod && (validFrom || validTo)) {
+    period = "CUSTOM";
+  }
+
+  let fromStr = shiftWibYmd(todayStr, -6);
+  let toStr = todayStr;
+  let label = "7 hari terakhir";
+
+  if (period === "HARIAN") {
+    fromStr = todayStr;
+    toStr = todayStr;
+    label = "Hari ini";
+  } else if (period === "BULANAN") {
+    fromStr = `${todayStr.slice(0, 8)}01`;
+    toStr = todayStr;
+    label = "Bulan ini";
+  } else if (period === "CUSTOM") {
+    fromStr = validFrom ?? validTo ?? shiftWibYmd(todayStr, -6);
+    toStr = validTo ?? validFrom ?? todayStr;
+    if (fromStr > toStr) {
+      [fromStr, toStr] = [toStr, fromStr];
+    }
+    label =
+      fromStr === toStr
+        ? formatWibShortDateWithYear(fromStr)
+        : `${formatWibShortDate(fromStr)} – ${formatWibShortDateWithYear(toStr)}`;
+  }
+
+  const [fy, fm, fd] = fromStr.split("-").map(Number);
+  const [ty, tm, td] = toStr.split("-").map(Number);
+  const dayCount =
+    Math.round(
+      (Date.UTC(ty, tm - 1, td) - Date.UTC(fy, fm - 1, fd)) / MS_PER_DAY
+    ) + 1;
+
+  const granularity: DashboardChartGranularity =
+    dayCount === 1 ? "HOUR" : dayCount <= 62 ? "DAY" : "MONTH";
+
+  return {
+    period,
+    fromStr,
+    toStr,
+    startDate: wibDateStartUtc(fromStr),
+    endDate: wibDateEndUtc(toStr),
+    label,
+    dayCount,
+    granularity,
+  };
+}
+
+export function getChartBucketKey(
+  date: Date,
+  granularity: DashboardChartGranularity
+): string {
+  if (granularity === "HOUR") {
+    return String(getWibHour(date)).padStart(2, "0");
+  }
+  const ymd = toWibDateKey(date);
+  return granularity === "MONTH" ? ymd.slice(0, 7) : ymd;
+}
+
+export function buildPeriodChartSkeleton(
+  resolved: ResolvedDashboardPeriod
+): PeriodChartBucket[] {
+  if (resolved.granularity === "HOUR") {
+    const dayLabel = formatWibFullDate(resolved.fromStr);
+    const buckets: PeriodChartBucket[] = [];
+    for (let h = 0; h < 24; h++) {
+      const hh = String(h).padStart(2, "0");
+      buckets.push({
+        bucketKey: hh,
+        label: `${hh}:00`,
+        fullDateLabel: `${dayLabel}, ${hh}:00 WIB`,
+        omzet: 0,
+        transaksi: 0,
+        poin: 0,
+      });
+    }
+    return buckets;
+  }
+
+  if (resolved.granularity === "DAY") {
+    const buckets: PeriodChartBucket[] = [];
+    for (let i = 0; i < resolved.dayCount; i++) {
+      const ymd = shiftWibYmd(resolved.fromStr, i);
+      buckets.push({
+        bucketKey: ymd,
+        label: formatWibShortDate(ymd),
+        fullDateLabel: formatWibFullDate(ymd),
+        omzet: 0,
+        transaksi: 0,
+        poin: 0,
+      });
+    }
+    return buckets;
+  }
+
+  const buckets: PeriodChartBucket[] = [];
+  const [fy, fm] = resolved.fromStr.split("-").map(Number);
+  const [ty, tm] = resolved.toStr.split("-").map(Number);
+  let y = fy;
+  let m = fm;
+  while (y < ty || (y === ty && m <= tm)) {
+    const ym = `${y}-${String(m).padStart(2, "0")}`;
+    const refDate = wibDateStartUtc(`${ym}-01`);
+    buckets.push({
+      bucketKey: ym,
+      label: new Intl.DateTimeFormat("id-ID", {
+        month: "short",
+        year: "2-digit",
+        timeZone: WIB_TIME_ZONE,
+      }).format(refDate),
+      fullDateLabel: new Intl.DateTimeFormat("id-ID", {
+        month: "long",
+        year: "numeric",
+        timeZone: WIB_TIME_ZONE,
+      }).format(refDate),
+      omzet: 0,
+      transaksi: 0,
+      poin: 0,
+    });
+    m += 1;
+    if (m > 12) {
+      m = 1;
+      y += 1;
+    }
+  }
+  return buckets;
+}
