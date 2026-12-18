@@ -2,9 +2,11 @@
 
 import prisma from "@/lib/prisma";
 import { getSettingNumber, SETTING_KEYS } from "@/lib/settings";
-import { getMemberBalance, getMemberLevelInfo } from "@/lib/points";
-import { generateMemberQrDataUrl } from "@/lib/qr";
-import { updateMemberProfileForMember } from "@/lib/member-service";
+import { getMemberBalance } from "@/lib/points";
+import {
+  getMemberHomeData,
+  updateMemberProfileForMember,
+} from "@/lib/member-service";
 import { LedgerType, RewardCategory } from "@prisma/client";
 import { z } from "zod";
 import {
@@ -59,37 +61,9 @@ export async function getMemberHome() {
   if (!session)
     return { success: false, error: "Tidak terautentikasi", data: null };
 
-  const member = await prisma.member.findUnique({
-    where: { id: session.memberId },
-    select: {
-      id: true,
-      brandId: true,
-      branchId: true,
-      code: true,
-      name: true,
-      phone: true,
-      email: true,
-      segment: true,
-      isActive: true,
-      waOptIn: true,
-      source: true,
-      createdAt: true,
-      brand: {
-        select: {
-          id: true,
-          slug: true,
-          name: true,
-          logoUrl: true,
-          primaryColor: true,
-        },
-      },
-      branch: {
-        select: { id: true, name: true },
-      },
-    },
-  });
+  const data = await getMemberHomeData(session.memberId);
 
-  if (!member || !member.isActive) {
+  if (!data) {
     await clearMemberSession();
     return {
       success: false,
@@ -98,47 +72,9 @@ export async function getMemberHome() {
     };
   }
 
-  const [balance, levelInfo, qrDataUrl] = await Promise.all([
-    getMemberBalance(member.id),
-    getMemberLevelInfo(member.id, member.brandId),
-    generateMemberQrDataUrl(member.code),
-  ]);
-
-  const recentLedger = await prisma.pointLedger.findMany({
-    where: { memberId: member.id },
-    orderBy: { createdAt: "desc" },
-    take: 3,
-    select: {
-      id: true,
-      type: true,
-      points: true,
-      note: true,
-      createdAt: true,
-    },
-  });
-
   return {
     success: true,
-    data: {
-      brand: member.brand,
-      branch: member.branch,
-      member: {
-        id: member.id,
-        memberCode: member.code,
-        name: member.name,
-        phone: member.phone,
-        email: member.email,
-        segment: member.segment,
-        isActive: member.isActive,
-        waOptIn: member.waOptIn,
-        source: member.source,
-        createdAt: member.createdAt,
-      },
-      balance,
-      levelInfo,
-      qrDataUrl,
-      recentLedger,
-    },
+    data,
   };
 }
 
