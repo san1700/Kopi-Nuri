@@ -9,6 +9,7 @@ import {
 import { getAllSettings, SETTING_KEYS } from "@/lib/settings";
 import { recordAuditLog } from "@/lib/audit";
 import { updateGmCredentials } from "@/lib/gm-security";
+import { updateOutletSmPhone } from "@/lib/member-chat";
 import {
   deleteUnusedStaff,
   hasStaffActivity,
@@ -113,7 +114,7 @@ export async function getSettingsAndCashiers(requestedBrandId?: string) {
     }),
     prisma.branch.findMany({
       orderBy: [{ isActive: "desc" }, { name: "asc" }],
-      select: { id: true, name: true, brandId: true, isActive: true },
+      select: { id: true, name: true, brandId: true, isActive: true, smPhone: true },
     }),
   ]);
 
@@ -202,6 +203,49 @@ export async function updateSettings(raw: Record<string, string | number>) {
   revalidatePath("/member");
 
   return { success: true };
+}
+
+const UpdateOutletSmPhoneSchema = z.object({
+  branchId: z.string().trim().min(1, "Outlet wajib dipilih"),
+  smPhone: z.string().max(30, "Nomor WhatsApp terlalu panjang").default(""),
+});
+
+/**
+ * Atur nomor WhatsApp Store Manager (SM) untuk satu Outlet (KHUSUS GM)
+ */
+export async function updateOutletSmPhoneAction(raw: {
+  branchId: string;
+  smPhone: string;
+}) {
+  try {
+    const actor = await requireGM();
+    const parsed = UpdateOutletSmPhoneSchema.safeParse(raw);
+    if (!parsed.success) {
+      return {
+        success: false as const,
+        error: parsed.error.issues[0].message,
+      };
+    }
+
+    const updated = await updateOutletSmPhone({
+      branchId: parsed.data.branchId,
+      smPhone: parsed.data.smPhone,
+      actorId: actor.id,
+    });
+
+    revalidatePath("/admin/pengaturan");
+    revalidatePath("/admin/audit");
+    revalidatePath("/member/chat");
+    return { success: true as const, smPhone: updated.smPhone };
+  } catch (err) {
+    return {
+      success: false as const,
+      error:
+        err instanceof Error
+          ? err.message
+          : "Gagal memperbarui nomor WhatsApp SM outlet",
+    };
+  }
 }
 
 /**
