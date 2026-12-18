@@ -3,9 +3,10 @@
 import { useState } from "react";
 import { X, Gift, Save, Loader2 } from "lucide-react";
 import { toast } from "sonner";
-import { RewardCategory, RewardKind } from "@prisma/client";
+import { MerchType, RewardCategory, RewardKind } from "@prisma/client";
 import { createReward, updateReward, RewardFormData } from "@/app/actions/reward";
 import {
+  MERCH_TYPE_SECTIONS,
   REWARD_POINT_TIERS,
   RewardPointTier,
   isValidRewardPointTier,
@@ -30,6 +31,7 @@ interface RewardFormModalProps {
     stock?: number | null;
     category?: RewardCategory | null;
     kind?: RewardKind;
+    merchType?: MerchType | null;
     isBundleOption?: boolean;
     isRedeemableAlone?: boolean;
     isActive: boolean;
@@ -67,6 +69,12 @@ export function RewardFormModal({
   const [category, setCategory] = useState<RewardCategory | "">(
     initialData?.category ?? "DRINK"
   );
+  const [merchType, setMerchType] = useState<MerchType | "">(
+    initialData?.merchType ??
+      (initialData?.kind === "MERCH" || initialData?.category === "MERCH"
+        ? "KAOS"
+        : "")
+  );
   const [isBundleOption, setIsBundleOption] = useState<boolean>(
     initialData?.isBundleOption ?? false
   );
@@ -88,15 +96,21 @@ export function RewardFormModal({
   const showBrandSelect =
     !isEditing && brands.length > 0 && (!brandId || brandId === "ALL");
 
+  const isMerch = kind === "MERCH" || category === "MERCH";
+
   function handleKindChange(nextKind: RewardKind) {
     setKind(nextKind);
     if (nextKind === "MERCH") {
       setCategory("MERCH");
+      if (!merchType) {
+        setMerchType("KAOS");
+      }
       setHasStockLimit(true);
       setIsBundleOption(false);
       setIsRedeemableAlone(true);
     } else if (nextKind === "BUNDLE") {
       setCategory("");
+      setMerchType("");
       setHasStockLimit(false);
       setIsBundleOption(false);
       setIsRedeemableAlone(true);
@@ -105,6 +119,18 @@ export function RewardFormModal({
       }
     } else if (category === "MERCH" || !category) {
       setCategory("DRINK");
+      setMerchType("");
+    }
+  }
+
+  function handleCategoryChange(nextCategory: RewardCategory | "") {
+    setCategory(nextCategory);
+    if (nextCategory === "MERCH") {
+      if (!merchType) {
+        setMerchType("KAOS");
+      }
+    } else if (kind !== "MERCH") {
+      setMerchType("");
     }
   }
 
@@ -135,6 +161,12 @@ export function RewardFormModal({
       return;
     }
 
+    if (isMerch && !merchType) {
+      setError("Jenis merchandise wajib dipilih (Kaos, Topi, atau Tumbler)");
+      setLoading(false);
+      return;
+    }
+
     try {
       const data: RewardFormData = {
         brandId: selectedBrandId,
@@ -144,6 +176,7 @@ export function RewardFormModal({
         stock,
         kind,
         category: kind === "BUNDLE" ? null : category || null,
+        merchType: isMerch ? (merchType as MerchType) : null,
         isBundleOption: kind === "SINGLE" ? isBundleOption : false,
         isRedeemableAlone: kind === "SINGLE" ? isRedeemableAlone : true,
         isActive,
@@ -258,7 +291,9 @@ export function RewardFormModal({
               <select
                 value={kind === "BUNDLE" ? "" : category}
                 disabled={kind === "BUNDLE"}
-                onChange={(e) => setCategory(e.target.value as RewardCategory | "")}
+                onChange={(e) =>
+                  handleCategoryChange(e.target.value as RewardCategory | "")
+                }
                 className="w-full px-3 py-2.5 rounded-[12px] border border-[var(--line)] bg-[var(--in)] text-[var(--ink)] text-sm disabled:opacity-50"
               >
                 {kind === "BUNDLE" ? (
@@ -274,6 +309,31 @@ export function RewardFormModal({
               </select>
             </div>
           </div>
+
+          {isMerch && (
+            <div>
+              <label
+                htmlFor="reward-merch-type"
+                className="block text-xs font-semibold text-[var(--mut)] uppercase tracking-wider mb-1"
+              >
+                Jenis Merchandise <span className="text-[var(--bad)]">*</span>
+              </label>
+              <select
+                id="reward-merch-type"
+                value={merchType}
+                onChange={(e) => setMerchType(e.target.value as MerchType | "")}
+                required
+                className="w-full px-3 py-2.5 rounded-[12px] border border-[var(--line)] bg-[var(--in)] text-[var(--ink)] text-sm"
+              >
+                <option value="">Pilih jenis merchandise</option>
+                {MERCH_TYPE_SECTIONS.map((sec) => (
+                  <option key={sec.type} value={sec.type}>
+                    {sec.label}
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
 
           <div>
             <label className="block text-xs font-semibold text-[var(--mut)] uppercase tracking-wider mb-1">

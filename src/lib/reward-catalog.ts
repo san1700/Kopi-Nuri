@@ -1,11 +1,13 @@
 import prisma from "@/lib/prisma";
 import { recordAuditLog } from "@/lib/audit";
+import { resolveBranchScope } from "@/lib/staff-scope";
 import type { StaffRole } from "@/types/next-auth";
 import {
   RewardFormData,
   RewardSchema,
   RewardTierFilter,
   filterRewardsByPointTier,
+  groupMerchItemsByType,
 } from "@/lib/reward-tiers";
 
 export * from "@/lib/reward-tiers";
@@ -14,6 +16,33 @@ export interface RewardActorScope {
   role: StaffRole;
   brandId: string | null;
   branchId: string | null;
+}
+
+export interface StaffMerchActor extends RewardActorScope {
+  id: string;
+}
+
+function normalizeRewardFields(validated: RewardFormData) {
+  const isMerch = validated.kind === "MERCH" || validated.category === "MERCH";
+  const category =
+    validated.kind === "BUNDLE"
+      ? null
+      : validated.category ?? (validated.kind === "MERCH" ? "MERCH" : null);
+
+  return {
+    name: validated.name,
+    description: validated.description || null,
+    pointsCost: validated.pointsCost,
+    stock: validated.stock ?? null,
+    category,
+    kind: validated.kind,
+    merchType: isMerch ? (validated.merchType ?? null) : null,
+    isBundleOption:
+      validated.kind === "SINGLE" ? validated.isBundleOption : false,
+    isRedeemableAlone:
+      validated.kind === "SINGLE" ? validated.isRedeemableAlone : true,
+    isActive: validated.isActive,
+  };
 }
 
 export async function listRewardsForStaff(
@@ -134,22 +163,13 @@ export async function createRewardForActor(actorId: string, data: RewardFormData
   }
   if (!brandId) throw new Error("Brand tidak ditemukan");
 
+  const fields = normalizeRewardFields(validated);
+
   return prisma.$transaction(async (tx) => {
     const created = await tx.reward.create({
       data: {
         brandId,
-        name: validated.name,
-        description: validated.description || null,
-        pointsCost: validated.pointsCost,
-        stock: validated.stock ?? null,
-        category:
-          validated.category ?? (validated.kind === "MERCH" ? "MERCH" : null),
-        kind: validated.kind,
-        isBundleOption:
-          validated.kind === "SINGLE" ? validated.isBundleOption : false,
-        isRedeemableAlone:
-          validated.kind === "SINGLE" ? validated.isRedeemableAlone : true,
-        isActive: validated.isActive,
+        ...fields,
       },
     });
 
@@ -164,6 +184,7 @@ export async function createRewardForActor(actorId: string, data: RewardFormData
         metadata: {
           pointsCost: created.pointsCost,
           kind: created.kind,
+          merchType: created.merchType,
           isBundleOption: created.isBundleOption,
         },
       },
@@ -202,23 +223,14 @@ export async function updateRewardForActor(
     }
   }
 
+  const fields = normalizeRewardFields(validated);
+
   return prisma.$transaction(async (tx) => {
     const row = await tx.reward.update({
       where: { id },
       data: {
         ...(validated.brandId ? { brandId: validated.brandId } : {}),
-        name: validated.name,
-        description: validated.description || null,
-        pointsCost: validated.pointsCost,
-        stock: validated.stock ?? null,
-        category:
-          validated.category ?? (validated.kind === "MERCH" ? "MERCH" : null),
-        kind: validated.kind,
-        isBundleOption:
-          validated.kind === "SINGLE" ? validated.isBundleOption : false,
-        isRedeemableAlone:
-          validated.kind === "SINGLE" ? validated.isRedeemableAlone : true,
-        isActive: validated.isActive,
+        ...fields,
       },
     });
 
@@ -233,6 +245,7 @@ export async function updateRewardForActor(
         metadata: {
           pointsCost: row.pointsCost,
           kind: row.kind,
+          merchType: row.merchType,
           isBundleOption: row.isBundleOption,
         },
       },
@@ -241,4 +254,170 @@ export async function updateRewardForActor(
 
     return row;
   });
+}
+
+/**
+ * Ambil stok merchandise outlet beserta pengelompokan 3 jenis (Kaos, Topi, Tumbler)
+ */
+export async function getOutletMerchStocksForStaff(
+  user: RewardActorScope,
+  requestedBranchId?: string
+) {
+  if (user.role !== "GM" && user.role !== "SM") {
+    throw new Error("Akses ditolak: hanya GM atau SM yang diizinkan");
+  }
+
+  let targetBranchId = resolveBranchScope(user, requestedBranchId);
+  if (!targetBranchId) {
+    const pilotBranch = await prisma.branch.findFirst({
+      where: { isActive: true },
+      orderBy: { createdAt: "asc" },
+      select: { id: true },
+    });
+    targetBranchId = pilotBranch?.id;
+  }
+  if (!targetBranchId) throw new Error("Outlet tidak ditemukan");
+
+  const branch = await prisma.branch.findUnique({
+    where: { id: targetBranchId },
+    include: { brand: { select: { id: true, name: true } } },
+  });
+  if (!branch) throw new Error("Outlet tidak ditemukan");
+
+  const [merchRewards, stocks, branches] = await Promise.all([
+    prisma.reward.findMany({
+      where: { brandId: branch.brandId, kind: "MERCH" },
+      orderBy: [{ isActive: "desc" }, { pointsCost: "asc" }, { name: "asc" }],
+      select: {
+        id: true,
+        name: true,
+        description: true,
+        pointsCost: true,
+        stock: true,
+        merchType: true,
+        isActive: true,
+      },
+    }),
+    prisma.branchRewardStock.findMany({
+      where: { branchId: branch.id },
+      select: { rewardId: true, stock: true, updatedAt: true },
+    }),
+    user.role === "GM"
+      ? prisma.branch.findMany({
+          orderBy: [{ isActive: "desc" }, { name: "asc" }],
+          select: { id: true, name: true, brandId: true, isActive: true },
+        })
+      : Promise.resolve([]),
+  ]);
+
+  const stockMap = new Map(stocks.map((s) => [s.rewardId, s]));
+
+  const items = merchRewards.map((r) => {
+    const override = stockMap.get(r.id);
+    return {
+      rewardId: r.id,
+      name: r.name,
+      description: r.description,
+      pointsCost: r.pointsCost,
+      merchType: r.merchType,
+      isActive: r.isActive,
+      outletStock: override ? override.stock : r.stock ?? 0,
+      hasOverride: Boolean(override),
+      updatedAt: override?.updatedAt ?? null,
+    };
+  });
+
+  const { groups, uncategorized } = groupMerchItemsByType(items);
+
+  return {
+    role: user.role,
+    branch: {
+      id: branch.id,
+      name: branch.name,
+      brandId: branch.brandId,
+      brandName: branch.brand.name,
+    },
+    branches,
+    items,
+    groups,
+    uncategorized,
+  };
+}
+
+/**
+ * Perbarui stok merchandise outlet (hanya SM untuk outletnya sendiri; GM bersifat lihat saja)
+ */
+export async function updateOutletMerchStockForActor(
+  user: StaffMerchActor,
+  input: {
+    rewardId: string;
+    branchId?: string;
+    stock: number;
+  }
+) {
+  if (user.role !== "SM") {
+    throw new Error(
+      "Akses ditolak: hanya Store Manager (SM) yang dapat mengubah stok outlet"
+    );
+  }
+
+  const stockNum = Number(input.stock);
+  if (!Number.isInteger(stockNum) || stockNum < 0) {
+    throw new Error("Stok harus berupa bilangan bulat >= 0");
+  }
+
+  const targetBranchId = resolveBranchScope(user, input.branchId);
+  if (!targetBranchId) throw new Error("Outlet tidak ditemukan");
+
+  const [branch, reward] = await Promise.all([
+    prisma.branch.findUnique({
+      where: { id: targetBranchId },
+      select: { id: true, name: true, brandId: true },
+    }),
+    prisma.reward.findUnique({
+      where: { id: input.rewardId },
+      select: { id: true, name: true, brandId: true, kind: true, merchType: true },
+    }),
+  ]);
+
+  if (!branch) throw new Error("Outlet tidak ditemukan");
+  if (!reward || reward.kind !== "MERCH") {
+    throw new Error("Merchandise tidak ditemukan");
+  }
+  if (reward.brandId !== branch.brandId) {
+    throw new Error("Merchandise bukan milik brand outlet tersebut");
+  }
+
+  const saved = await prisma.$transaction(async (tx) => {
+    const row = await tx.branchRewardStock.upsert({
+      where: {
+        branchId_rewardId: { branchId: branch.id, rewardId: reward.id },
+      },
+      update: { stock: stockNum },
+      create: { branchId: branch.id, rewardId: reward.id, stock: stockNum },
+    });
+
+    await recordAuditLog(
+      {
+        brandId: branch.brandId,
+        branchId: branch.id,
+        actorId: user.id,
+        action: "MERCH_STOCK_UPDATE",
+        targetType: "BranchRewardStock",
+        targetId: row.id,
+        reason: `Update stok "${reward.name}" di ${branch.name} menjadi ${stockNum}`,
+        metadata: {
+          rewardId: reward.id,
+          rewardName: reward.name,
+          merchType: reward.merchType,
+          stock: stockNum,
+        },
+      },
+      tx
+    );
+
+    return row;
+  });
+
+  return { success: true, stock: saved.stock };
 }
