@@ -1,13 +1,15 @@
 "use client";
 
+import React, { useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { formatRupiah } from "@/lib/format";
 import {
-  computeAverage7Days,
   computeMemberWeekDelta,
   computeRedemptionRate,
   formatCompactRupiah,
+  type DashboardChartGranularity,
+  type DashboardPeriodType,
 } from "@/lib/dashboard-metrics";
 import {
   Users,
@@ -23,6 +25,7 @@ import {
   Store,
   Building2,
   MapPin,
+  Calendar,
 } from "lucide-react";
 import {
   ScopePopoverDropdown,
@@ -30,6 +33,7 @@ import {
 } from "@/components/admin/scope-popover-dropdown";
 import {
   PageHeader,
+  SegmentedControl,
   StatCard,
   StatusPill,
   EmptyState,
@@ -38,7 +42,9 @@ import {
   MiniSparkline,
   MiniDonutGauge,
   HorizontalStackedBar,
-  OmzetSplineChart,
+  MemberTxSplineChart,
+  BrandOutletComparisonChart,
+  type ComparisonChartDatum,
 } from "@/components/admin/dashboard-charts";
 import {
   BrandComparisonCard,
@@ -52,6 +58,14 @@ export interface DashboardData {
     branchId: string;
     brandName: string | null;
     branchName: string | null;
+  };
+  period: {
+    period: DashboardPeriodType;
+    fromStr: string;
+    toStr: string;
+    label: string;
+    dayCount: number;
+    granularity: DashboardChartGranularity;
   };
   brands: Array<{
     id: string;
@@ -70,12 +84,14 @@ export interface DashboardData {
   kpis: {
     totalMembers: number;
     activeMembers: number;
+    newMembersInPeriod: number;
     newMembersThisWeek: number;
     newMembersPrevWeek?: number;
     memberGrowthPct?: number | null;
     memberTrend7Days?: number[];
-    todayTransactionCount: number;
-    todayOmzet: number;
+    periodTransactionCount: number;
+    periodOmzet: number;
+    periodPointsEarned: number;
     shiftSummary: Record<
       "PAGI" | "SIANG" | "MALAM",
       { count: number; omzet: number; points: number }
@@ -85,9 +101,10 @@ export interface DashboardData {
     pointsRedeemed: number;
     redemptionRatePct?: number;
   };
-  avgOmzet7Days?: number;
-  chart7Days: Array<{
-    dateKey: string;
+  avgTxPerBucket?: number;
+  avgOmzetInPeriod?: number;
+  chartPoints: Array<{
+    bucketKey: string;
     label: string;
     fullDateLabel?: string;
     omzet: number;
@@ -145,6 +162,13 @@ export interface DashboardData {
   }>;
 }
 
+const PERIOD_OPTIONS: Array<{ label: string; value: DashboardPeriodType }> = [
+  { label: "Harian", value: "HARIAN" },
+  { label: "Mingguan", value: "MINGGUAN" },
+  { label: "Bulanan", value: "BULANAN" },
+  { label: "Dari–Sampai", value: "CUSTOM" },
+];
+
 function LevelPill({ level }: { level: string }) {
   const variant =
     level === "Platinum" ? "success" : level === "Gold" ? "warn" : "neutral";
@@ -169,10 +193,11 @@ export function DashboardClient({ data }: { data: DashboardData }) {
   const {
     role,
     scope,
+    period,
     brands,
     outlets,
     kpis,
-    chart7Days,
+    chartPoints,
     topMembers,
     recentActivities,
     waSummary,
@@ -182,26 +207,87 @@ export function DashboardClient({ data }: { data: DashboardData }) {
   } = data;
 
   const isGM = role === "GM";
+  const [activePeriodTab, setActivePeriodTab] = useState<DashboardPeriodType>(
+    period.period
+  );
+  const [customFrom, setCustomFrom] = useState(period.fromStr);
+  const [customTo, setCustomTo] = useState(period.toStr);
+
   const visibleOutlets =
     scope.brandId && scope.brandId !== "ALL"
       ? outlets.filter((o) => o.brandId === scope.brandId)
       : outlets;
 
-  function handleScopeChange(nextBrandId: string, nextBranchId: string) {
+  function buildDashboardHref(next: {
+    brandId?: string;
+    branchId?: string;
+    period?: DashboardPeriodType;
+    from?: string;
+    to?: string;
+  }) {
     const params = new URLSearchParams();
-    if (nextBrandId && nextBrandId !== "ALL") params.set("brandId", nextBrandId);
-    if (nextBranchId && nextBranchId !== "ALL") params.set("branchId", nextBranchId);
+    const targetBrand = next.brandId ?? scope.brandId;
+    const targetBranch = next.branchId ?? scope.branchId;
+    const targetPeriod = next.period ?? period.period;
+
+    if (isGM && targetBrand && targetBrand !== "ALL") {
+      params.set("brandId", targetBrand);
+    }
+    if (isGM && targetBranch && targetBranch !== "ALL") {
+      params.set("branchId", targetBranch);
+    }
+    params.set("period", targetPeriod);
+    if (targetPeriod === "CUSTOM") {
+      const f = next.from ?? customFrom;
+      const t = next.to ?? customTo;
+      if (f) params.set("from", f);
+      if (t) params.set("to", t);
+    }
     const qs = params.toString();
-    router.push(qs ? `/admin?${qs}` : "/admin");
+    return qs ? `/admin?${qs}` : "/admin";
   }
 
-  const maxOmzet = Math.max(...chart7Days.map((d) => d.omzet), 0);
-  const peakDateKey =
-    maxOmzet > 0
-      ? chart7Days.find((d) => d.omzet === maxOmzet)?.dateKey
+  function handleScopeChange(nextBrandId: string, nextBranchId: string) {
+    router.push(
+      buildDashboardHref({
+        brandId: nextBrandId,
+        branchId: nextBranchId,
+      })
+    );
+  }
+
+  function handlePeriodSelect(nextPeriod: DashboardPeriodType) {
+    setActivePeriodTab(nextPeriod);
+    if (nextPeriod === "CUSTOM") {
+      return;
+    }
+    router.push(buildDashboardHref({ period: nextPeriod }));
+  }
+
+  function handleCustomRangeSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    router.push(
+      buildDashboardHref({
+        period: "CUSTOM",
+        from: customFrom,
+        to: customTo,
+      })
+    );
+  }
+
+  const maxTx = Math.max(...chartPoints.map((d) => d.transaksi), 0);
+  const peakBucketKey =
+    maxTx > 0
+      ? chartPoints.find((d) => d.transaksi === maxTx)?.bucketKey
       : undefined;
-  const avgOmzet7Days =
-    data.avgOmzet7Days ?? computeAverage7Days(chart7Days.map((d) => d.omzet));
+  const avgTxPerBucket =
+    data.avgTxPerBucket ??
+    Number(
+      (
+        chartPoints.reduce((sum, d) => sum + d.transaksi, 0) /
+        Math.max(chartPoints.length, 1)
+      ).toFixed(1)
+    );
 
   const memberDelta = computeMemberWeekDelta(
     kpis.newMembersThisWeek,
@@ -271,6 +357,46 @@ export function DashboardClient({ data }: { data: DashboardData }) {
     outletCountByBrand.set(o.brandId, (outletCountByBrand.get(o.brandId) ?? 0) + 1);
   }
 
+  const brandChartData: ComparisonChartDatum[] = useMemo(() => {
+    return [...brandComparisons]
+      .sort(
+        (a, b) =>
+          b.txCount - a.txCount ||
+          b.omzet - a.omzet ||
+          Number(b.isActive) - Number(a.isActive) ||
+          a.brandName.localeCompare(b.brandName)
+      )
+      .map((b) => ({
+        id: b.brandId,
+        name: b.brandName,
+        isActive: b.isActive,
+        txCount: b.txCount,
+        omzet: b.omzet,
+        pointsEarned: b.pointsEarned,
+        memberCount: b.memberCount,
+      }));
+  }, [brandComparisons]);
+
+  const outletChartData: ComparisonChartDatum[] = useMemo(() => {
+    return [...outletComparisons]
+      .sort(
+        (a, b) =>
+          b.txCount - a.txCount ||
+          b.omzet - a.omzet ||
+          Number(b.isActive) - Number(a.isActive) ||
+          a.branchName.localeCompare(b.branchName)
+      )
+      .map((o) => ({
+        id: o.branchId,
+        name: o.branchName,
+        isActive: o.isActive,
+        txCount: o.txCount,
+        omzet: o.omzet,
+        pointsEarned: o.pointsEarned,
+        memberCount: o.memberCount,
+      }));
+  }, [outletComparisons]);
+
   const brandDropdownOptions: ScopeDropdownOption[] = isGM
     ? [
         {
@@ -319,6 +445,19 @@ export function DashboardClient({ data }: { data: DashboardData }) {
       ]
     : [];
 
+  const laporanHref = (() => {
+    const lp = new URLSearchParams();
+    lp.set("from", period.fromStr);
+    lp.set("to", period.toStr);
+    if (isGM && scope.brandId !== "ALL") lp.set("brandId", scope.brandId);
+    if (isGM && scope.branchId !== "ALL") lp.set("branchId", scope.branchId);
+    return `/admin/laporan?${lp.toString()}`;
+  })();
+
+  const isBrandComparisonView = isGM && scope.brandId === "ALL";
+  const selectedBrandName =
+    scope.brandId !== "ALL" ? brandNameMap.get(scope.brandId) ?? "Brand terpilih" : "";
+
   return (
     <div>
       <PageHeader
@@ -347,11 +486,7 @@ export function DashboardClient({ data }: { data: DashboardData }) {
               </>
             )}
             <Link
-              href={
-                isGM && (scope.brandId !== "ALL" || scope.branchId !== "ALL")
-                  ? `/admin/laporan?brandId=${scope.brandId}&branchId=${scope.branchId}`
-                  : "/admin/laporan"
-              }
+              href={laporanHref}
               className="inline-flex items-center gap-2 bg-[var(--btn)] text-white rounded-[12px] px-3.5 py-2 text-[13px] font-semibold hover:opacity-95 transition-opacity"
             >
               Buka laporan &amp; export
@@ -359,6 +494,68 @@ export function DashboardClient({ data }: { data: DashboardData }) {
           </div>
         }
       />
+
+      {/* Filter Periode Terpadu (Harian / Mingguan / Bulanan / Dari–Sampai) */}
+      <section
+        aria-label="Filter periode dashboard"
+        className="mb-4 bg-[var(--card)] border border-[var(--line)] rounded-[18px] px-4 py-3 flex flex-wrap items-center justify-between gap-3"
+        style={{ boxShadow: "var(--sh)" }}
+      >
+        <div className="flex flex-wrap items-center gap-2.5">
+          <SegmentedControl
+            options={PERIOD_OPTIONS}
+            value={activePeriodTab}
+            onChange={handlePeriodSelect}
+          />
+          {activePeriodTab === "CUSTOM" && (
+            <form
+              onSubmit={handleCustomRangeSubmit}
+              className="flex flex-wrap items-center gap-2"
+            >
+              <label className="inline-flex items-center gap-1.5 text-[12px] font-medium text-[var(--mut)]">
+                <span>Dari</span>
+                <input
+                  type="date"
+                  value={customFrom}
+                  onChange={(e) => setCustomFrom(e.target.value)}
+                  required
+                  className="rounded-[10px] border border-[var(--line)] bg-[var(--in)] px-2.5 py-1.5 text-[12.5px] font-medium text-[var(--ink)] tabular-nums"
+                />
+              </label>
+              <label className="inline-flex items-center gap-1.5 text-[12px] font-medium text-[var(--mut)]">
+                <span>Sampai</span>
+                <input
+                  type="date"
+                  value={customTo}
+                  onChange={(e) => setCustomTo(e.target.value)}
+                  required
+                  className="rounded-[10px] border border-[var(--line)] bg-[var(--in)] px-2.5 py-1.5 text-[12.5px] font-medium text-[var(--ink)] tabular-nums"
+                />
+              </label>
+              <button
+                type="submit"
+                className="rounded-[10px] bg-[var(--btn)] text-white px-3 py-1.5 text-[12.5px] font-semibold hover:opacity-95 transition-opacity cursor-pointer"
+              >
+                Terapkan
+              </button>
+            </form>
+          )}
+        </div>
+
+        <div className="inline-flex items-center gap-1.5 text-[12px] font-medium text-[var(--mut)] tabular-nums">
+          <Calendar size={14} className="text-[var(--brand)] shrink-0" />
+          <span>
+            Periode:{" "}
+            <strong className="font-semibold text-[var(--ink)]">
+              {period.label}
+            </strong>{" "}
+            ({period.fromStr === period.toStr
+              ? period.fromStr
+              : `${period.fromStr} s.d. ${period.toStr}`}{" "}
+            WIB)
+          </span>
+        </div>
+      </section>
 
       {/* 4 StatCard */}
       <section className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
@@ -393,24 +590,30 @@ export function DashboardClient({ data }: { data: DashboardData }) {
                 {memberDelta.label}
               </span>
               <div className="text-[11.5px] font-normal text-[#C3E2CD] tabular-nums">
-                +{kpis.newMembersThisWeek} minggu ini · {kpis.activeMembers} aktif
+                +{kpis.newMembersInPeriod} pada periode ini · {kpis.activeMembers} aktif
               </div>
             </div>
           }
         />
 
         <StatCard
-          label="Omzet hari ini"
-          value={formatRupiah(kpis.todayOmzet)}
+          label="Transaksi Member"
+          value={`${kpis.periodTransactionCount.toLocaleString("id-ID")} transaksi`}
           icon={<Wallet size={17} strokeWidth={1.75} />}
           labelClassName="text-[13px] font-medium text-[var(--mut)]"
-          valueClassName="text-[29px] min-[1380px]:text-[29px] font-bold leading-[1.15] text-[var(--ink)]"
+          valueClassName="text-[25px] min-[1380px]:text-[27px] font-bold leading-[1.15] text-[var(--ink)]"
           sub={
             <div className="mt-1 space-y-2">
+              <div className="flex items-center justify-between gap-2 text-[12.5px]">
+                <span className="text-[var(--mut)]">Total belanja</span>
+                <span className="font-bold text-[var(--ink)] tabular-nums">
+                  {formatRupiah(kpis.periodOmzet)}
+                </span>
+              </div>
               <HorizontalStackedBar
                 segments={shiftSegments}
                 heightClass="h-2"
-                ariaLabel="Proporsi omzet hari ini per shift Pagi, Siang, Malam"
+                ariaLabel="Proporsi transaksi member per shift Pagi, Siang, Malam"
               />
               <div className="grid grid-cols-3 gap-1.5 text-[11px] leading-tight">
                 {shiftSegments.map((s) => (
@@ -443,7 +646,11 @@ export function DashboardClient({ data }: { data: DashboardData }) {
               strokeColor="var(--chart)"
             />
           }
-          sub={<span className="text-[11.5px] font-normal text-[var(--mut)]">Akumulasi saldo seluruh member</span>}
+          sub={
+            <span className="text-[11.5px] font-normal text-[var(--mut)]">
+              Akumulasi saldo seluruh member
+            </span>
+          }
         />
 
         <StatCard
@@ -464,38 +671,89 @@ export function DashboardClient({ data }: { data: DashboardData }) {
               <span className="font-semibold text-[var(--ink)] tabular-nums">
                 {redemptionRatePct.toFixed(1)}%
               </span>{" "}
-              dari poin beredar
+              · {period.label}
             </span>
           }
         />
       </section>
 
-      {/* Bar Chart 7 Hari + Ringkasan WA */}
+      {/* Grafik Utama (GM: Brand/Outlet Comparison, SM: Tren Outlet) + Ringkasan WA */}
       <section className="grid grid-cols-1 lg:grid-cols-[1.9fr_1fr] gap-4 mt-4">
         <div
           className="bg-[var(--card)] border border-[var(--line)] rounded-[20px] px-5 py-[18px] min-w-0"
           style={{ boxShadow: "var(--sh)" }}
         >
-          <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
-            <div>
-              <h2 className="text-[16.5px] font-bold tracking-[-0.02em] text-[var(--ink)]">
-                Omzet 7 hari terakhir
-              </h2>
-              <span className="text-[12.5px] font-normal text-[var(--mut)]">
-                Total belanja member per hari (WIB)
-              </span>
-            </div>
-            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[var(--in)] border border-[var(--line)] text-[12px] font-medium text-[var(--ink)] tabular-nums">
-              <span className="w-2.5 border-t-2 border-dashed border-[var(--olive)] inline-block" />
-              Rata-rata: {formatCompactRupiah(avgOmzet7Days)}
-            </span>
-          </div>
+          {isGM ? (
+            <>
+              <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+                <div>
+                  <h2 className="text-[16.5px] font-bold tracking-[-0.02em] text-[var(--ink)]">
+                    {isBrandComparisonView
+                      ? "Perbandingan Transaksi per Brand"
+                      : "Perbandingan Transaksi per Outlet"}
+                  </h2>
+                  <span className="text-[12.5px] font-normal text-[var(--mut)]">
+                    {isBrandComparisonView
+                      ? `Jumlah Transaksi Member antar brand · ${period.label} (WIB)`
+                      : `${selectedBrandName} · Jumlah Transaksi Member antar outlet · ${period.label} (WIB)`}
+                  </span>
+                </div>
+                <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[var(--in)] border border-[var(--line)] text-[12px] font-medium text-[var(--ink)] tabular-nums">
+                  {kpis.periodTransactionCount.toLocaleString("id-ID")} tx ·{" "}
+                  {formatCompactRupiah(kpis.periodOmzet)}
+                </span>
+              </div>
 
-          <OmzetSplineChart
-            data={chart7Days}
-            avgOmzet={avgOmzet7Days}
-            peakDateKey={peakDateKey}
-          />
+              {isBrandComparisonView ? (
+                brandChartData.length === 0 ? (
+                  <EmptyState
+                    icon={<Building2 size={24} />}
+                    title="Belum ada data brand"
+                    description="Data perbandingan antar brand akan tampil di sini."
+                  />
+                ) : (
+                  <BrandOutletComparisonChart
+                    data={brandChartData}
+                    entityLabel="Brand"
+                  />
+                )
+              ) : outletChartData.length === 0 ? (
+                <EmptyState
+                  icon={<Store size={24} />}
+                  title="Belum ada data outlet"
+                  description="Pilih brand dengan outlet terdaftar untuk melihat perbandingan."
+                />
+              ) : (
+                <BrandOutletComparisonChart
+                  data={outletChartData}
+                  entityLabel="Outlet"
+                />
+              )}
+            </>
+          ) : (
+            <>
+              <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+                <div>
+                  <h2 className="text-[16.5px] font-bold tracking-[-0.02em] text-[var(--ink)]">
+                    Tren Transaksi Member
+                  </h2>
+                  <span className="text-[12.5px] font-normal text-[var(--mut)]">
+                    {scope.branchName ?? "Outlet"} · {period.label} (WIB)
+                  </span>
+                </div>
+                <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[var(--in)] border border-[var(--line)] text-[12px] font-medium text-[var(--ink)] tabular-nums">
+                  <span className="w-2.5 border-t-2 border-dashed border-[var(--olive)] inline-block" />
+                  Rata-rata: {avgTxPerBucket.toLocaleString("id-ID")} tx
+                </span>
+              </div>
+
+              <MemberTxSplineChart
+                data={chartPoints}
+                avgTx={avgTxPerBucket}
+                peakBucketKey={peakBucketKey}
+              />
+            </>
+          )}
         </div>
 
         {/* Kartu WhatsApp Bulan Ini & 7 Hari */}
@@ -517,7 +775,6 @@ export function DashboardClient({ data }: { data: DashboardData }) {
               </Link>
             </div>
 
-            {/* Panel Hijau Muda 2 Kolom: Terkirim & Biaya Bulan Ini */}
             <div className="mb-2.5 p-3.5 rounded-[16px] bg-[#E8F3EB] border border-[#CFE3D4] grid grid-cols-2 gap-3">
               <div className="min-w-0">
                 <div className="text-[12px] font-medium text-[var(--mut)] leading-snug">
@@ -540,7 +797,6 @@ export function DashboardClient({ data }: { data: DashboardData }) {
               </div>
             </div>
 
-            {/* Catatan Simulasi Dry-Run */}
             {(waThisMonth?.skipped ?? 0) > 0 && (
               <div className="text-[11.5px] font-normal text-[var(--warn)] mb-2.5 tabular-nums">
                 Simulasi dry-run: {waThisMonth?.skipped} pesan (perkiraan{" "}
@@ -548,7 +804,6 @@ export function DashboardClient({ data }: { data: DashboardData }) {
               </div>
             )}
 
-            {/* Proporsi Status (7 Hari) */}
             <div className="mb-2.5 space-y-1.5">
               <div className="flex items-center justify-between text-[12px]">
                 <span className="font-medium text-[var(--ink)]">
@@ -604,7 +859,6 @@ export function DashboardClient({ data }: { data: DashboardData }) {
 
       {/* Top 5 Member + 5 Aktivitas Terbaru */}
       <section className="grid grid-cols-1 lg:grid-cols-2 gap-4 mt-4">
-        {/* Top 5 Member */}
         <div
           className="bg-[var(--card)] border border-[var(--line)] rounded-[20px] px-5 py-[18px] min-w-0"
           style={{ boxShadow: "var(--sh)" }}
@@ -668,7 +922,6 @@ export function DashboardClient({ data }: { data: DashboardData }) {
           )}
         </div>
 
-        {/* 5 Aktivitas Terbaru */}
         <div
           className="bg-[var(--card)] border border-[var(--line)] rounded-[20px] px-5 py-[18px] min-w-0"
           style={{ boxShadow: "var(--sh)" }}
@@ -735,8 +988,8 @@ export function DashboardClient({ data }: { data: DashboardData }) {
       {/* Perbandingan Antar Brand & Outlet (Khusus GM) */}
       {isGM && (
         <section className="grid grid-cols-1 lg:grid-cols-2 gap-4 mt-4">
-          <BrandComparisonCard items={brandComparisons} />
-          <OutletComparisonCard items={outletComparisons} />
+          <BrandComparisonCard items={brandComparisons} periodLabel={period.label} />
+          <OutletComparisonCard items={outletComparisons} periodLabel={period.label} />
         </section>
       )}
     </div>

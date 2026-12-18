@@ -5,6 +5,9 @@ import {
   ResponsiveContainer,
   AreaChart,
   Area,
+  BarChart,
+  Bar,
+  Cell,
   XAxis,
   YAxis,
   CartesianGrid,
@@ -350,6 +353,276 @@ export function OmzetSplineChart({
             }}
           />
         </AreaChart>
+      </ResponsiveContainer>
+    </div>
+  );
+}
+
+export interface MemberTxChartPoint {
+  bucketKey: string;
+  label: string;
+  fullDateLabel?: string;
+  omzet: number;
+  transaksi: number;
+  poin: number;
+}
+
+interface CustomMemberTxTooltipProps {
+  active?: boolean;
+  payload?: Array<{ payload: MemberTxChartPoint }>;
+}
+
+function CustomMemberTxTooltip({ active, payload }: CustomMemberTxTooltipProps) {
+  if (!active || !payload || payload.length === 0) return null;
+  const item = payload[0].payload;
+  return (
+    <div
+      className="rounded-[12px] border border-[var(--line)] bg-[var(--side)] text-white px-3 py-2 text-[12px] shadow-md"
+      style={{ boxShadow: "var(--sh)" }}
+    >
+      <div className="font-semibold text-[#EEF6F0] mb-1">
+        {item.fullDateLabel || item.label}
+      </div>
+      <div className="flex items-center justify-between gap-4 tabular-nums">
+        <span className="text-[#B8D2C0]">Transaksi Member</span>
+        <span className="font-bold text-white">
+          {item.transaksi.toLocaleString("id-ID")} transaksi
+        </span>
+      </div>
+      <div className="flex items-center justify-between gap-4 tabular-nums mt-0.5">
+        <span className="text-[#B8D2C0]">Total belanja</span>
+        <span className="font-medium text-[#DDF3E4]">{formatRupiah(item.omzet)}</span>
+      </div>
+      <div className="flex items-center justify-between gap-4 tabular-nums mt-0.5">
+        <span className="text-[#B8D2C0]">Poin masuk</span>
+        <span className="font-medium text-[#DDF3E4]">
+          +{item.poin.toLocaleString("id-ID")}
+        </span>
+      </div>
+    </div>
+  );
+}
+
+/**
+ * Tren Transaksi Member outlet SM mengikuti filter periode terpadu (WIB),
+ * dengan jumlah transaksi sebagai metrik utama dan nominal Rp & poin di tooltip.
+ */
+export function MemberTxSplineChart({
+  data,
+  avgTx,
+  peakBucketKey,
+}: {
+  data: MemberTxChartPoint[];
+  avgTx: number;
+  peakBucketKey?: string;
+}) {
+  const gradId = useId();
+
+  return (
+    <div className="h-[260px] w-full min-w-0">
+      <ResponsiveContainer width="100%" height="100%">
+        <AreaChart data={data} margin={{ top: 18, right: 16, left: 0, bottom: 0 }}>
+          <defs>
+            <linearGradient id={gradId} x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stopColor="var(--chart)" stopOpacity={0.28} />
+              <stop offset="100%" stopColor="var(--chart)" stopOpacity={0} />
+            </linearGradient>
+          </defs>
+          <CartesianGrid strokeDasharray="4 5" vertical={false} stroke="var(--line)" />
+          <XAxis
+            dataKey="label"
+            tick={{ fontSize: 11, fill: "var(--mut)" }}
+            axisLine={false}
+            tickLine={false}
+            minTickGap={16}
+          />
+          <YAxis
+            width={40}
+            allowDecimals={false}
+            tick={{ fontSize: 11, fill: "var(--mut)" }}
+            axisLine={false}
+            tickLine={false}
+            tickFormatter={(v: number) => `${v}`}
+          />
+          <Tooltip content={<CustomMemberTxTooltip />} />
+          {avgTx > 0 && (
+            <ReferenceLine
+              y={avgTx}
+              stroke="var(--olive)"
+              strokeDasharray="5 4"
+              strokeWidth={1.5}
+              label={{
+                value: `Rata-rata: ${avgTx.toLocaleString("id-ID")} tx`,
+                position: "insideTopRight",
+                fill: "var(--warn)",
+                fontSize: 11,
+                fontWeight: 600,
+              }}
+            />
+          )}
+          <Area
+            type="monotone"
+            dataKey="transaksi"
+            stroke="var(--chart)"
+            strokeWidth={3}
+            fill={`url(#${gradId})`}
+            dot={(props) => {
+              const { cx, cy, payload } = props as {
+                cx?: number;
+                cy?: number;
+                payload?: { bucketKey?: string };
+              };
+              if (
+                cx === undefined ||
+                cy === undefined ||
+                !peakBucketKey ||
+                payload?.bucketKey !== peakBucketKey
+              ) {
+                return <g key={payload?.bucketKey ?? "dot"} />;
+              }
+              return (
+                <circle
+                  key={`peak-${payload.bucketKey}`}
+                  cx={cx}
+                  cy={cy}
+                  r={7}
+                  fill="#F2506A"
+                  stroke="var(--card)"
+                  strokeWidth={3}
+                />
+              );
+            }}
+            activeDot={{
+              r: 6,
+              fill: "var(--chart)",
+              stroke: "var(--card)",
+              strokeWidth: 2,
+            }}
+          />
+        </AreaChart>
+      </ResponsiveContainer>
+    </div>
+  );
+}
+
+export interface ComparisonChartDatum {
+  id: string;
+  name: string;
+  isActive: boolean;
+  txCount: number;
+  omzet: number;
+  pointsEarned: number;
+  memberCount: number;
+}
+
+interface CustomComparisonTooltipProps {
+  active?: boolean;
+  payload?: Array<{ payload: ComparisonChartDatum }>;
+  entityLabel: string;
+}
+
+function CustomComparisonTooltip({
+  active,
+  payload,
+  entityLabel,
+}: CustomComparisonTooltipProps) {
+  if (!active || !payload || payload.length === 0) return null;
+  const item = payload[0].payload;
+  return (
+    <div
+      className="rounded-[12px] border border-[var(--line)] bg-[var(--side)] text-white px-3.5 py-2.5 text-[12px] shadow-md min-w-[200px]"
+      style={{ boxShadow: "var(--sh)" }}
+    >
+      <div className="flex items-center justify-between gap-2 mb-1.5">
+        <span className="font-semibold text-[#EEF6F0]">{item.name}</span>
+        <span className="text-[10.5px] px-1.5 py-0.5 rounded bg-white/10 text-[#DDF3E4]">
+          {item.isActive ? "Aktif" : "Nonaktif"}
+        </span>
+      </div>
+      <div className="flex items-center justify-between gap-4 tabular-nums">
+        <span className="text-[#B8D2C0]">Transaksi Member</span>
+        <span className="font-bold text-white">
+          {item.txCount.toLocaleString("id-ID")} tx
+        </span>
+      </div>
+      <div className="flex items-center justify-between gap-4 tabular-nums mt-0.5">
+        <span className="text-[#B8D2C0]">Total belanja</span>
+        <span className="font-medium text-[#DDF3E4]">{formatRupiah(item.omzet)}</span>
+      </div>
+      <div className="flex items-center justify-between gap-4 tabular-nums mt-0.5">
+        <span className="text-[#B8D2C0]">Poin masuk</span>
+        <span className="font-medium text-[#DDF3E4]">
+          +{item.pointsEarned.toLocaleString("id-ID")}
+        </span>
+      </div>
+      <div className="flex items-center justify-between gap-4 tabular-nums mt-0.5 pt-1 border-t border-white/10">
+        <span className="text-[#B8D2C0]">Member {entityLabel.toLowerCase()}</span>
+        <span className="font-medium text-[#DDF3E4]">
+          {item.memberCount.toLocaleString("id-ID")}
+        </span>
+      </div>
+    </div>
+  );
+}
+
+/**
+ * Grafik Bar Horizontal Perbandingan Brand / Outlet untuk GM:
+ * metrik utama jumlah Transaksi Member (txCount), dengan nominal Rp & poin di tooltip.
+ */
+export function BrandOutletComparisonChart({
+  data,
+  entityLabel,
+}: {
+  data: ComparisonChartDatum[];
+  entityLabel: "Brand" | "Outlet";
+}) {
+  const chartHeight = Math.max(260, data.length * 42);
+
+  return (
+    <div style={{ height: chartHeight }} className="w-full min-w-0">
+      <ResponsiveContainer width="100%" height="100%">
+        <BarChart
+          data={data}
+          layout="vertical"
+          margin={{ top: 6, right: 24, left: 4, bottom: 6 }}
+          barCategoryGap={10}
+        >
+          <CartesianGrid strokeDasharray="4 5" horizontal={false} stroke="var(--line)" />
+          <XAxis
+            type="number"
+            allowDecimals={false}
+            tick={{ fontSize: 11, fill: "var(--mut)" }}
+            axisLine={false}
+            tickLine={false}
+          />
+          <YAxis
+            type="category"
+            dataKey="name"
+            width={150}
+            tick={{ fontSize: 12, fill: "var(--ink)", fontWeight: 500 }}
+            axisLine={false}
+            tickLine={false}
+          />
+          <Tooltip
+            cursor={{ fill: "var(--in)", opacity: 0.6 }}
+            content={<CustomComparisonTooltip entityLabel={entityLabel} />}
+          />
+          <Bar dataKey="txCount" radius={[0, 8, 8, 0]} maxBarSize={24}>
+            {data.map((entry) => (
+              <Cell
+                key={entry.id}
+                fill={
+                  entry.txCount > 0
+                    ? "var(--chart)"
+                    : entry.isActive
+                    ? "var(--olive)"
+                    : "#94A3B8"
+                }
+                fillOpacity={entry.txCount > 0 ? 1 : 0.35}
+              />
+            ))}
+          </Bar>
+        </BarChart>
       </ResponsiveContainer>
     </div>
   );
