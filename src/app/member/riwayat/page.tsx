@@ -201,6 +201,11 @@ export default function RiwayatPage() {
                         ? `Tukar: ${item.redemption.reward.name}`
                         : TYPE_LABEL[item.type]}
                     </p>
+                    {item.type === "REDEEM" && item.redemption?.status === "UNUSED" && (
+                      <span className="flex-shrink-0 px-1.5 py-0.5 rounded-md text-[10px] font-bold bg-[var(--mint)] text-[var(--brand)]">
+                        Voucher Aktif
+                      </span>
+                    )}
                     {item.type === "REDEEM" && item.redemption?.status === "CANCELLED" && (
                       <span className="flex-shrink-0 px-1.5 py-0.5 rounded-md text-[10px] font-bold bg-[var(--badbg)] text-[var(--bad)]">
                         Dibatalkan
