@@ -7,28 +7,9 @@ import { createMemberVoucher, cancelMemberVoucher } from "../src/lib/redemption"
 async function main() {
   console.log("=== Pengujian Ticket 04: Top 5 Member Tertinggi per Brand ===");
 
-  const brands = await prisma.brand.findMany({
-    take: 2,
-    orderBy: [{ isActive: "desc" }, { createdAt: "asc" }],
-    include: {
-      branches: {
-        take: 2,
-        orderBy: [{ isActive: "desc" }, { createdAt: "asc" }],
-      },
-    },
-  });
-
-  assert(brands.length >= 2, "Minimal 2 Brand harus tersedia untuk uji isolasi");
-  const brandA = brands[0];
-  const brandB = brands[1];
-  assert(brandA.branches.length >= 1, "Brand A harus memiliki minimal 1 outlet");
-  assert(brandB.branches.length >= 1, "Brand B harus memiliki minimal 1 outlet");
-
-  const branchA1 = brandA.branches[0];
-  const branchA2 = brandA.branches[1] ?? brandA.branches[0];
-  const branchB1 = brandB.branches[0];
-
   const suffix = Date.now();
+  const createdBrandIds: string[] = [];
+  const createdBranchIds: string[] = [];
   const createdMemberIds: string[] = [];
   const createdUserIds: string[] = [];
   const createdTransactionIds: string[] = [];
@@ -36,6 +17,48 @@ async function main() {
   const createdRewardIds: string[] = [];
 
   try {
+    // Gunakan Brand & Outlet sintetis terisolasi agar deterministik terhadap data DB nyata
+    const brandA = await prisma.brand.create({
+      data: {
+        slug: `test-top5-a-${suffix}`,
+        name: `Test Brand Top5 A ${suffix}`,
+        isActive: true,
+      },
+    });
+    const brandB = await prisma.brand.create({
+      data: {
+        slug: `test-top5-b-${suffix}`,
+        name: `Test Brand Top5 B ${suffix}`,
+        isActive: true,
+      },
+    });
+    createdBrandIds.push(brandA.id, brandB.id);
+
+    const branchA1 = await prisma.branch.create({
+      data: {
+        brandId: brandA.id,
+        slug: `test-top5-a1-${suffix}`,
+        name: `Outlet A1 ${suffix}`,
+        isActive: true,
+      },
+    });
+    const branchA2 = await prisma.branch.create({
+      data: {
+        brandId: brandA.id,
+        slug: `test-top5-a2-${suffix}`,
+        name: `Outlet A2 ${suffix}`,
+        isActive: true,
+      },
+    });
+    const branchB1 = await prisma.branch.create({
+      data: {
+        brandId: brandB.id,
+        slug: `test-top5-b1-${suffix}`,
+        name: `Outlet B1 ${suffix}`,
+        isActive: true,
+      },
+    });
+    createdBranchIds.push(branchA1.id, branchA2.id, branchB1.id);
     // 1. Siapkan 1 kasir dummy di Brand A untuk transaksi EARN & voided EARN
     const cashierA = await prisma.user.create({
       data: {
@@ -368,6 +391,16 @@ async function main() {
     if (createdUserIds.length > 0) {
       await prisma.user.deleteMany({
         where: { id: { in: createdUserIds } },
+      });
+    }
+    if (createdBranchIds.length > 0) {
+      await prisma.branch.deleteMany({
+        where: { id: { in: createdBranchIds } },
+      });
+    }
+    if (createdBrandIds.length > 0) {
+      await prisma.brand.deleteMany({
+        where: { id: { in: createdBrandIds } },
       });
     }
     await prisma.$disconnect();
