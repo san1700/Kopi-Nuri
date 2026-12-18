@@ -7,9 +7,14 @@ import { Html5Qrcode } from "html5-qrcode";
 interface CameraScannerModalProps {
   onScan: (decodedText: string) => void;
   onClose: () => void;
+  hint?: string;
 }
 
-export function CameraScannerModal({ onScan, onClose }: CameraScannerModalProps) {
+export function CameraScannerModal({
+  onScan,
+  onClose,
+  hint = "Arahkan kamera ke QR Code pada kartu digital member.",
+}: CameraScannerModalProps) {
   const [error, setError] = useState<string | null>(null);
   const scannerRef = useRef<Html5Qrcode | null>(null);
   const containerId = "html5-qrcode-reader";
@@ -91,7 +96,7 @@ export function CameraScannerModal({ onScan, onClose }: CameraScannerModalProps)
             </div>
           )}
           <p className="text-xs text-gray-500 dark:text-gray-400 text-center mt-3">
-            Arahkan kamera ke QR Code pada kartu digital member.
+            {hint}
           </p>
         </div>
 

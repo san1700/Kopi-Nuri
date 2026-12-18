@@ -109,6 +109,7 @@ const CATEGORY_SECTIONS: Array<{
 export default function KasirTukarRewardPage() {
   const [searchInput, setSearchInput] = useState("");
   const [searching, setSearching] = useState(false);
+  const [detectedVoucherCode, setDetectedVoucherCode] = useState<string | null>(null);
   const [member, setMember] = useState<CashierMemberProfile | null>(null);
   const [shift, setShift] = useState<Shift>(getDefaultWibShift);
   const [cameraModalOpen, setCameraModalOpen] = useState(false);
@@ -175,6 +176,17 @@ export default function KasirTukarRewardPage() {
       return;
     }
 
+    const normalized = query.toUpperCase().replace(/\s+/g, "");
+    if (normalized.startsWith("VCR-")) {
+      setDetectedVoucherCode(normalized);
+      setMember(null);
+      toast.info(
+        `Kode Voucher ${normalized} terdeteksi. Buka halaman Scan Voucher untuk ACC penukaran.`
+      );
+      return;
+    }
+
+    setDetectedVoucherCode(null);
     setSearching(true);
     try {
       const res = await findMemberForCashier(query);
@@ -367,7 +379,29 @@ export default function KasirTukarRewardPage() {
             <Camera size={16} />
             Kamera
           </button>
+          <Link
+            href="/kasir/voucher"
+            className="inline-flex items-center gap-1.5 border border-[var(--brand)]/30 bg-[var(--mint)] text-[var(--brand)] rounded-[12px] px-3.5 py-2.5 text-[13.5px] font-semibold hover:opacity-90"
+          >
+            Scan Voucher (VCR-)
+            <ArrowRight size={14} />
+          </Link>
         </div>
+
+        {detectedVoucherCode && (
+          <div className="mt-3 px-4 py-3 rounded-[12px] bg-[var(--warnbg)] border border-[var(--warn)]/30 text-[var(--ink)] text-[13px] flex flex-wrap items-center justify-between gap-2">
+            <span>
+              Kode <b className="font-mono">{detectedVoucherCode}</b> adalah Voucher Member. Lanjutkan validasi &amp; ACC di halaman Scan Voucher.
+            </span>
+            <Link
+              href={`/kasir/voucher?code=${encodeURIComponent(detectedVoucherCode)}`}
+              className="inline-flex items-center gap-1.5 bg-[var(--btn)] text-white rounded-[10px] px-3 py-1.5 text-[12.5px] font-bold"
+            >
+              Buka Scan Voucher
+              <ArrowRight size={14} />
+            </Link>
+          </div>
+        )}
 
         {/* Profil Member Terpilih */}
         {member && (

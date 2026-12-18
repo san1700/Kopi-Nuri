@@ -12,6 +12,7 @@ import {
   Users,
   History,
   ScanQrCode,
+  TicketCheck,
   Gift,
   Award,
   BarChart3,
@@ -75,6 +76,7 @@ function getNavGroups(role: StaffRole): NavGroup[] {
         group: "Transaksi",
         items: [
           { label: "Kasir transaksi", href: "/kasir", icon: <ScanQrCode size={19} /> },
+          { label: "Scan Voucher", href: "/kasir/voucher", icon: <TicketCheck size={19} /> },
           { label: "Tukar reward", href: "/kasir/tukar", icon: <Gift size={19} /> },
         ],
       },
@@ -100,6 +102,7 @@ function getNavGroups(role: StaffRole): NavGroup[] {
       group: "Transaksi",
       items: [
         { label: "Kasir transaksi", href: "/kasir", icon: <ScanQrCode size={19} /> },
+        { label: "Scan Voucher", href: "/kasir/voucher", icon: <TicketCheck size={19} /> },
         { label: "Tukar reward", href: "/kasir/tukar", icon: <Gift size={19} /> },
       ],
     },
