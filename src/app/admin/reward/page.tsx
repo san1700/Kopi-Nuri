@@ -14,7 +14,7 @@ import {
   ShieldAlert,
   Store,
 } from "lucide-react";
-import { RewardCategory, RewardKind } from "@prisma/client";
+import { MerchType, RewardCategory, RewardKind } from "@prisma/client";
 import {
   getRewardsList,
   getBrandsForCatalog,
@@ -25,6 +25,7 @@ import {
   RewardTierFilter,
   countRewardsByPointTier,
   filterRewardsByPointTier,
+  formatMerchTypeLabel,
 } from "@/lib/reward-tiers";
 import { RewardFormModal } from "@/components/reward-form-modal";
 import { toast } from "sonner";
@@ -52,6 +53,7 @@ interface RewardItem {
   stock: number | null;
   category: RewardCategory | null;
   kind: RewardKind;
+  merchType: MerchType | null;
   isBundleOption: boolean;
   isRedeemableAlone: boolean;
   isActive: boolean;
@@ -61,11 +63,13 @@ interface RewardItem {
 
 function formatCategoryBadge(r: RewardItem): string {
   if (r.kind === "BUNDLE") return "Paket 1000";
-  if (r.kind === "MERCH") return "Merchandise";
+  if (r.kind === "MERCH" || r.category === "MERCH") {
+    const merchLabel = formatMerchTypeLabel(r.merchType);
+    return merchLabel ? `Merchandise · ${merchLabel}` : "Merchandise";
+  }
   if (r.category === "DRINK") return "Minuman";
   if (r.category === "FOOD") return "Makanan";
   if (r.category === "SNACK") return "Snack";
-  if (r.category === "MERCH") return "Merchandise";
   return "Tunggal";
 }
 

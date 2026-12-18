@@ -52,6 +52,12 @@ enum RewardKind {
   MERCH
 }
 
+enum MerchType {
+  KAOS
+  TOPI
+  TUMBLER
+}
+
 enum Shift {
   PAGI
   SIANG
@@ -244,6 +250,7 @@ model Reward {
   stock             Int?
   category          RewardCategory?
   kind              RewardKind          @default(SINGLE)
+  merchType         MerchType?
   isBundleOption    Boolean             @default(false)
   isRedeemableAlone Boolean             @default(true)
   isActive          Boolean             @default(true)

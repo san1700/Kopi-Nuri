@@ -1,4 +1,4 @@
-import { RewardCategory, RewardKind } from "@prisma/client";
+import { MerchType, RewardCategory, RewardKind } from "@prisma/client";
 import { z } from "zod";
 
 export const REWARD_POINT_TIERS = [100, 500, 1000] as const;
@@ -6,32 +6,106 @@ export const REWARD_POINT_TIERS = [100, 500, 1000] as const;
 export type RewardPointTier = (typeof REWARD_POINT_TIERS)[number];
 export type RewardTierFilter = "ALL" | "100" | "500" | "1000";
 
+export const MERCH_TYPES = ["KAOS", "TOPI", "TUMBLER"] as const;
+
+export const MERCH_TYPE_LABELS: Record<MerchType, string> = {
+  KAOS: "Kaos",
+  TOPI: "Topi",
+  TUMBLER: "Tumbler",
+};
+
+export const MERCH_TYPE_SECTIONS: ReadonlyArray<{
+  type: MerchType;
+  label: string;
+}> = MERCH_TYPES.map((type) => ({
+  type,
+  label: MERCH_TYPE_LABELS[type],
+}));
+
+export function formatMerchTypeLabel(
+  merchType?: MerchType | null
+): string | null {
+  if (!merchType) return null;
+  return MERCH_TYPE_LABELS[merchType] ?? null;
+}
+
+export interface MerchTypeAwareItem {
+  merchType?: MerchType | null;
+}
+
+export interface MerchTypeGroup<T extends MerchTypeAwareItem> {
+  type: MerchType;
+  label: string;
+  items: T[];
+}
+
+export function groupMerchItemsByType<T extends MerchTypeAwareItem>(
+  items: readonly T[]
+): {
+  groups: MerchTypeGroup<T>[];
+  uncategorized: T[];
+} {
+  const buckets = new Map<MerchType, T[]>(
+    MERCH_TYPES.map((type) => [type, []])
+  );
+  const uncategorized: T[] = [];
+
+  for (const item of items) {
+    if (item.merchType && buckets.has(item.merchType)) {
+      buckets.get(item.merchType)!.push(item);
+    } else {
+      uncategorized.push(item);
+    }
+  }
+
+  return {
+    groups: MERCH_TYPE_SECTIONS.map((sec) => ({
+      type: sec.type,
+      label: sec.label,
+      items: buckets.get(sec.type) ?? [],
+    })),
+    uncategorized,
+  };
+}
+
 export function isValidRewardPointTier(value: number): value is RewardPointTier {
   return (REWARD_POINT_TIERS as readonly number[]).includes(value);
 }
 
-export const RewardSchema = z.object({
-  brandId: z.string().min(1, "Brand wajib dipilih").optional(),
-  name: z.string().trim().min(2, "Nama reward minimal 2 karakter"),
-  description: z.string().trim().optional(),
-  pointsCost: z
-    .number()
-    .int("Biaya poin harus berupa bilangan bulat")
-    .refine(isValidRewardPointTier, {
-      message: "Paket poin wajib 100, 500, atau 1000 poin",
-    }),
-  stock: z
-    .number()
-    .int()
-    .min(0, "Stok tidak boleh negatif")
-    .nullable()
-    .optional(),
-  category: z.nativeEnum(RewardCategory).nullable().optional(),
-  kind: z.nativeEnum(RewardKind).default("SINGLE"),
-  isBundleOption: z.boolean().default(false),
-  isRedeemableAlone: z.boolean().default(true),
-  isActive: z.boolean().default(true),
-});
+export const RewardSchema = z
+  .object({
+    brandId: z.string().min(1, "Brand wajib dipilih").optional(),
+    name: z.string().trim().min(2, "Nama reward minimal 2 karakter"),
+    description: z.string().trim().optional(),
+    pointsCost: z
+      .number()
+      .int("Biaya poin harus berupa bilangan bulat")
+      .refine(isValidRewardPointTier, {
+        message: "Paket poin wajib 100, 500, atau 1000 poin",
+      }),
+    stock: z
+      .number()
+      .int()
+      .min(0, "Stok tidak boleh negatif")
+      .nullable()
+      .optional(),
+    category: z.nativeEnum(RewardCategory).nullable().optional(),
+    kind: z.nativeEnum(RewardKind).default("SINGLE"),
+    merchType: z.nativeEnum(MerchType).nullable().optional(),
+    isBundleOption: z.boolean().default(false),
+    isRedeemableAlone: z.boolean().default(true),
+    isActive: z.boolean().default(true),
+  })
+  .superRefine((val, ctx) => {
+    const isMerch = val.kind === "MERCH" || val.category === "MERCH";
+    if (isMerch && !val.merchType) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["merchType"],
+        message: "Jenis merchandise wajib dipilih (Kaos, Topi, atau Tumbler)",
+      });
+    }
+  });
 
 export type RewardFormData = z.infer<typeof RewardSchema>;
 

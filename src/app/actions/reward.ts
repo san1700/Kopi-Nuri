@@ -6,12 +6,13 @@ import {
   requireManager,
   requireSM,
   requireGM,
-  resolveBranchScope,
 } from "@/lib/auth-guard";
 import { recordAuditLog } from "@/lib/audit";
 import {
   createRewardForActor,
+  getOutletMerchStocksForStaff,
   listRewardsForStaff,
+  updateOutletMerchStockForActor,
   updateRewardForActor,
   type RewardFormData,
   type RewardTierFilter,
@@ -160,74 +161,7 @@ export async function deleteReward(id: string) {
  */
 export async function getOutletMerchStocks(requestedBranchId?: string) {
   const user = await requireManager();
-
-  let targetBranchId = resolveBranchScope(user, requestedBranchId);
-  if (!targetBranchId) {
-    const pilotBranch = await prisma.branch.findFirst({
-      where: { isActive: true },
-      orderBy: { createdAt: "asc" },
-      select: { id: true },
-    });
-    targetBranchId = pilotBranch?.id;
-  }
-  if (!targetBranchId) throw new Error("Outlet tidak ditemukan");
-
-  const branch = await prisma.branch.findUnique({
-    where: { id: targetBranchId },
-    include: { brand: { select: { id: true, name: true } } },
-  });
-  if (!branch) throw new Error("Outlet tidak ditemukan");
-
-  const [merchRewards, stocks, branches] = await Promise.all([
-    prisma.reward.findMany({
-      where: { brandId: branch.brandId, kind: "MERCH" },
-      orderBy: [{ isActive: "desc" }, { name: "asc" }],
-      select: {
-        id: true,
-        name: true,
-        description: true,
-        pointsCost: true,
-        stock: true,
-        isActive: true,
-      },
-    }),
-    prisma.branchRewardStock.findMany({
-      where: { branchId: branch.id },
-      select: { rewardId: true, stock: true, updatedAt: true },
-    }),
-    user.role === "GM"
-      ? prisma.branch.findMany({
-          orderBy: [{ isActive: "desc" }, { name: "asc" }],
-          select: { id: true, name: true, brandId: true, isActive: true },
-        })
-      : Promise.resolve([]),
-  ]);
-
-  const stockMap = new Map(stocks.map((s) => [s.rewardId, s]));
-
-  return {
-    role: user.role,
-    branch: {
-      id: branch.id,
-      name: branch.name,
-      brandId: branch.brandId,
-      brandName: branch.brand.name,
-    },
-    branches,
-    items: merchRewards.map((r) => {
-      const override = stockMap.get(r.id);
-      return {
-        rewardId: r.id,
-        name: r.name,
-        description: r.description,
-        pointsCost: r.pointsCost,
-        isActive: r.isActive,
-        outletStock: override ? override.stock : r.stock ?? 0,
-        hasOverride: Boolean(override),
-        updatedAt: override?.updatedAt ?? null,
-      };
-    }),
-  };
+  return getOutletMerchStocksForStaff(user, requestedBranchId);
 }
 
 /**
@@ -239,60 +173,10 @@ export async function updateOutletMerchStock(input: {
   stock: number;
 }) {
   const user = await requireSM();
-  const stockNum = Number(input.stock);
-  if (!Number.isInteger(stockNum) || stockNum < 0) {
-    throw new Error("Stok harus berupa bilangan bulat >= 0");
-  }
-
-  const targetBranchId = resolveBranchScope(user, input.branchId);
-  if (!targetBranchId) throw new Error("Outlet tidak ditemukan");
-
-  const [branch, reward] = await Promise.all([
-    prisma.branch.findUnique({
-      where: { id: targetBranchId },
-      select: { id: true, name: true, brandId: true },
-    }),
-    prisma.reward.findUnique({
-      where: { id: input.rewardId },
-      select: { id: true, name: true, brandId: true, kind: true },
-    }),
-  ]);
-
-  if (!branch) throw new Error("Outlet tidak ditemukan");
-  if (!reward || reward.kind !== "MERCH") {
-    throw new Error("Merchandise tidak ditemukan");
-  }
-  if (reward.brandId !== branch.brandId) {
-    throw new Error("Merchandise bukan milik brand outlet tersebut");
-  }
-
-  const saved = await prisma.$transaction(async (tx) => {
-    const row = await tx.branchRewardStock.upsert({
-      where: {
-        branchId_rewardId: { branchId: branch.id, rewardId: reward.id },
-      },
-      update: { stock: stockNum },
-      create: { branchId: branch.id, rewardId: reward.id, stock: stockNum },
-    });
-
-    await recordAuditLog(
-      {
-        brandId: branch.brandId,
-        branchId: branch.id,
-        actorId: user.id,
-        action: "MERCH_STOCK_UPDATE",
-        targetType: "BranchRewardStock",
-        targetId: row.id,
-        reason: `Update stok "${reward.name}" di ${branch.name} menjadi ${stockNum}`,
-        metadata: { rewardId: reward.id, rewardName: reward.name, stock: stockNum },
-      },
-      tx
-    );
-
-    return row;
-  });
+  const result = await updateOutletMerchStockForActor(user, input);
 
   revalidatePath("/admin/stok-merch");
   revalidatePath("/kasir/tukar");
-  return { success: true, stock: saved.stock };
+  revalidatePath("/member/reward");
+  return result;
 }
