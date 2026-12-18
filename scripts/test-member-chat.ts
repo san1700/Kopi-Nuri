@@ -192,7 +192,7 @@ async function runDbIntegrationTests() {
   const testMemberCode = "MBR-CHAT01";
   const testMemberPhone = normalizePhone("089955443322");
   const testSmPhoneInput = "081277889900";
-  const expectedSmPhone = "628127788900";
+  const expectedSmPhone = "6281277889900";
 
   async function cleanup() {
     const existingMember = await prisma.member.findUnique({
@@ -221,7 +221,7 @@ async function runDbIntegrationTests() {
         actorId: gm!.id,
         action: "BRANCH_SM_PHONE_UPDATE",
         targetId: branch!.id,
-        reason: { contains: "Uji" },
+        reason: { contains: expectedSmPhone },
       },
     });
     await prisma.branch.update({
