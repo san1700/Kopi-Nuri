@@ -11,6 +11,11 @@ import {
   MemberVoucherQrModal,
   MemberVoucherQrView,
 } from "@/components/member/member-voucher-qr-modal";
+import {
+  RewardTierFilter,
+  countRewardsByPointTier,
+  filterRewardsByPointTier,
+} from "@/lib/reward-tiers";
 import { toast } from "sonner";
 import {
   Loader2,
@@ -94,6 +99,7 @@ const SECTIONS: Array<{
 export default function RewardPage() {
   const [data, setData] = useState<CatalogData | null>(null);
   const [loading, setLoading] = useState(true);
+  const [tierFilter, setTierFilter] = useState<RewardTierFilter>("ALL");
 
   // Modal pilih 3 komponen Paket 1000
   const [bundleReward, setBundleReward] = useState<Reward | null>(null);
@@ -140,6 +146,8 @@ export default function RewardPage() {
   const foodBundleOpts =
     data?.rewards.filter((r) => r.isBundleOption && r.category === "FOOD") ?? [];
   const displayRewards = data?.rewards.filter((r) => r.isRedeemableAlone) ?? [];
+  const tierCounts = countRewardsByPointTier(displayRewards);
+  const filteredRewards = filterRewardsByPointTier(displayRewards, tierFilter);
 
   function startVoucherFlow(reward: Reward) {
     if (reward.kind === "BUNDLE") {
@@ -460,6 +468,34 @@ export default function RewardPage() {
               </Link>
             </div>
           </div>
+          {!loading && displayRewards.length > 0 && (
+            <div className="flex gap-2 mt-2.5 overflow-x-auto pb-1 scrollbar-none">
+              {(
+                [
+                  { label: `Semua (${tierCounts.ALL})`, value: "ALL" },
+                  { label: `100 Poin (${tierCounts["100"]})`, value: "100" },
+                  { label: `500 Poin (${tierCounts["500"]})`, value: "500" },
+                  { label: `1000 Poin (${tierCounts["1000"]})`, value: "1000" },
+                ] as const
+              ).map((t) => {
+                const active = tierFilter === t.value;
+                return (
+                  <button
+                    key={t.value}
+                    type="button"
+                    onClick={() => setTierFilter(t.value)}
+                    className={`flex-shrink-0 px-3.5 py-1.5 rounded-full text-[12px] font-bold transition-all cursor-pointer ${
+                      active
+                        ? "bg-[var(--btn)] text-white shadow-xs"
+                        : "bg-[var(--card)] text-[var(--mut)] border border-[var(--line)] hover:text-[var(--ink)]"
+                    }`}
+                  >
+                    {t.label}
+                  </button>
+                );
+              })}
+            </div>
+          )}
         </header>
 
         {/* Info Petunjuk Voucher Mandiri */}
@@ -490,10 +526,20 @@ export default function RewardPage() {
               Reward baru akan segera hadir di katalog ini.
             </p>
           </div>
+        ) : filteredRewards.length === 0 ? (
+          <div className="flex-1 flex flex-col items-center justify-center p-8 text-center">
+            <div className="w-14 h-14 rounded-2xl bg-[var(--in)] flex items-center justify-center mb-3 text-[var(--mut)]">
+              <Gift className="w-7 h-7" />
+            </div>
+            <p className="text-[14px] font-bold text-[var(--ink)]">Belum ada reward pada paket ini</p>
+            <p className="text-[12px] text-[var(--mut)] mt-1">
+              Pilih paket poin lain untuk melihat daftar hadiah tersedia.
+            </p>
+          </div>
         ) : (
           <div className="px-4 pt-4 space-y-5">
             {SECTIONS.map((sec) => {
-              const items = displayRewards.filter(sec.filter);
+              const items = filteredRewards.filter(sec.filter);
               if (items.length === 0) return null;
 
               const isBundleSection = sec.key === "BUNDLE";
