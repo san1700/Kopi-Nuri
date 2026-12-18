@@ -27,16 +27,28 @@ export async function getMemberBalance(memberId: string): Promise<number> {
 
 /**
  * Filter PointLedger untuk akumulasi total poin yang pernah diperoleh
- * (EARN dari transaksi non-void + BONUS + ADJUST positif).
+ * (EARN dari transaksi non-void + BONUS + ADJUST positif non-refund pembatalan).
  */
-const TOTAL_EARNED_LEDGER_WHERE: Prisma.PointLedgerWhereInput = {
+export const TOTAL_EARNED_LEDGER_WHERE: Prisma.PointLedgerWhereInput = {
   OR: [
     {
       type: "EARN",
       OR: [{ transactionId: null }, { transaction: { isVoided: false } }],
     },
     { type: "BONUS" },
-    { type: "ADJUST", points: { gt: 0 } },
+    {
+      type: "ADJUST",
+      points: { gt: 0 },
+      OR: [
+        { note: null },
+        {
+          AND: [
+            { NOT: { note: { startsWith: "Pembatalan voucher mandiri " } } },
+            { NOT: { note: { startsWith: "Pembatalan penukaran " } } },
+          ],
+        },
+      ],
+    },
   ],
 };
 
@@ -141,6 +153,18 @@ export async function getTopMembersByBrand(
 }
 
 /**
+ * Tentukan Level Member dari totalEarned berdasarkan ambang batas Gold & Platinum.
+ */
+export function resolveLevelFromThresholds(
+  totalEarned: number,
+  thresholds: { goldMin: number; platinumMin: number }
+): MemberLevel {
+  if (totalEarned >= thresholds.platinumMin) return "Platinum";
+  if (totalEarned >= thresholds.goldMin) return "Gold";
+  return "Silver";
+}
+
+/**
  * Tentukan level dari total poin (baca Setting per brand)
  */
 export async function getLevelFromTotal(
@@ -152,9 +176,7 @@ export async function getLevelFromTotal(
     getSettingNumber(SETTING_KEYS.LEVEL_GOLD_MIN, brandId),
   ]);
 
-  if (totalEarned >= platinumMin) return "Platinum";
-  if (totalEarned >= goldMin) return "Gold";
-  return "Silver";
+  return resolveLevelFromThresholds(totalEarned, { goldMin, platinumMin });
 }
 
 /**
@@ -210,9 +232,11 @@ export async function getMemberLevelInfo(
     getSettingNumber(SETTING_KEYS.LEVEL_PLATINUM_MIN, resolvedBrandId),
   ]);
 
-  if (totalEarned >= platinumMin) {
+  const level = resolveLevelFromThresholds(totalEarned, { goldMin, platinumMin });
+
+  if (level === "Platinum") {
     return {
-      level: "Platinum",
+      level,
       totalEarned,
       nextLevel: null,
       pointsToNextLevel: 0,
@@ -220,12 +244,12 @@ export async function getMemberLevelInfo(
     };
   }
 
-  if (totalEarned >= goldMin) {
+  if (level === "Gold") {
     const range = Math.max(platinumMin - goldMin, 1);
     const progress = totalEarned - goldMin;
     const progressPercent = Math.min(100, Math.floor((progress / range) * 100));
     return {
-      level: "Gold",
+      level,
       totalEarned,
       nextLevel: "Platinum",
       pointsToNextLevel: platinumMin - totalEarned,
@@ -236,7 +260,7 @@ export async function getMemberLevelInfo(
   const range = Math.max(goldMin, 1);
   const progressPercent = Math.min(100, Math.floor((totalEarned / range) * 100));
   return {
-    level: "Silver",
+    level,
     totalEarned,
     nextLevel: "Gold",
     pointsToNextLevel: goldMin - totalEarned,

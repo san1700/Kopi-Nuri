@@ -7,7 +7,7 @@ import {
   getVoucherDetailByCode,
   UNAMBIGUOUS_CHARS,
 } from "../src/lib/redemption";
-import { getMemberBalance } from "../src/lib/points";
+import { getMemberBalance, getMemberTotalEarned } from "../src/lib/points";
 import { normalizePhone } from "../src/lib/phone";
 
 async function runTests() {
@@ -121,6 +121,7 @@ async function runTests() {
         note: "Modal uji voucher mandiri",
       },
     });
+    assert.equal(await getMemberTotalEarned(member.id), 1500);
 
     const [singleReward, merchReward, bundleReward, optDrink, optSnack, optFood] =
       await Promise.all([
@@ -322,7 +323,12 @@ async function runTests() {
     });
     assert.ok(adjustEntry, "Entri kompensasi ADJUST +1000 harus tercatat di PointLedger");
     assert.equal(adjustEntry.redemptionId, null);
-    console.log("✓ 6. Pembatalan mandiri voucher UNUSED mengembalikan +1000 poin via ADJUST");
+    assert.equal(
+      await getMemberTotalEarned(member.id),
+      1500,
+      "Pengembalian poin pembatalan voucher mandiri tidak boleh menggelembungkan totalEarned"
+    );
+    console.log("✓ 6. Pembatalan mandiri voucher UNUSED mengembalikan +1000 poin via ADJUST tanpa menaikkan totalEarned");
 
     // 7. Penolakan pembatalan ulang, milik member lain, dan voucher USED
     await assert.rejects(

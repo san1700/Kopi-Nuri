@@ -2,17 +2,18 @@ import assert from "node:assert/strict";
 import prisma from "../src/lib/prisma";
 import { getTopMembersByBrand, getMemberTotalEarned } from "../src/lib/points";
 import { getMemberHomeData } from "../src/lib/member-service";
+import { createMemberVoucher, cancelMemberVoucher } from "../src/lib/redemption";
 
 async function main() {
   console.log("=== Pengujian Ticket 04: Top 5 Member Tertinggi per Brand ===");
 
   const brands = await prisma.brand.findMany({
     take: 2,
-    orderBy: { createdAt: "asc" },
+    orderBy: [{ isActive: "desc" }, { createdAt: "asc" }],
     include: {
       branches: {
         take: 2,
-        orderBy: { createdAt: "asc" },
+        orderBy: [{ isActive: "desc" }, { createdAt: "asc" }],
       },
     },
   });
@@ -48,12 +49,12 @@ async function main() {
     });
     createdUserIds.push(cashierA.id);
 
-    // 2. Siapkan 1 reward dummy untuk uji REDEEM (tidak boleh mengurangi totalEarned)
+    // 2. Siapkan 1 reward 1000 poin untuk uji REDEEM & pembatalan voucher (tidak boleh menggelembungkan totalEarned)
     const rewardA = await prisma.reward.create({
       data: {
         brandId: brandA.id,
         name: `Reward Uji Top 5 ${suffix}`,
-        pointsCost: 100,
+        pointsCost: 1000,
         kind: "SINGLE",
         category: "DRINK",
       },
@@ -303,6 +304,39 @@ async function main() {
 
     const homeInactive = await getMemberHomeData(mInactive.id);
     assert.equal(homeInactive, null, "Member nonaktif harus ditolak oleh getMemberHomeData");
+
+    // Slice 4: Buat lalu batalkan voucher mandiri & refund pembatalan penukaran pada M6 tidak boleh menaikkan totalEarned / Top 5
+    const m6Voucher = await createMemberVoucher({
+      memberId: m6.id,
+      rewardId: rewardA.id,
+    });
+    createdRedemptionIds.push(m6Voucher.redemption.id);
+    await cancelMemberVoucher({
+      memberId: m6.id,
+      redemptionId: m6Voucher.redemption.id,
+    });
+    await prisma.pointLedger.create({
+      data: {
+        brandId: brandA.id,
+        branchId: branchA1.id,
+        memberId: m6.id,
+        points: 1000,
+        type: "ADJUST",
+        note: `Pembatalan penukaran KN-TEST-${suffix} (${rewardA.name}): uji non-inflasi`,
+      },
+    });
+
+    assert.equal(
+      await getMemberTotalEarned(m6.id),
+      2010,
+      "Refund pembatalan voucher/penukaran tidak boleh menggelembungkan totalEarned M6"
+    );
+    const topAAfterCancel = await getTopMembersByBrand(brandA.id, 5);
+    assert.deepEqual(
+      topAAfterCancel.map((item) => item.name),
+      [m1.name, m2.name, m3.name, m4.name, m5.name],
+      "Peringkat Top 5 tidak boleh berubah akibat refund pembatalan voucher/penukaran"
+    );
 
     console.log("Semua pengujian Ticket 04 lolos!");
   } finally {

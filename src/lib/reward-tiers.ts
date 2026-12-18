@@ -8,6 +8,13 @@ export type RewardTierFilter = "ALL" | "100" | "500" | "1000";
 
 export const MERCH_TYPES = ["KAOS", "TOPI", "TUMBLER"] as const;
 
+export const BUNDLE_SLOT_LABELS: Record<string, string> = {
+  DRINK: "Minuman",
+  SNACK: "Snack",
+  FOOD: "Makanan",
+  MERCH: "Merchandise",
+};
+
 export const MERCH_TYPE_LABELS: Record<MerchType, string> = {
   KAOS: "Kaos",
   TOPI: "Topi",
@@ -103,6 +110,13 @@ export const RewardSchema = z
         code: z.ZodIssueCode.custom,
         path: ["merchType"],
         message: "Jenis merchandise wajib dipilih (Kaos, Topi, atau Tumbler)",
+      });
+    }
+    if (val.kind === "BUNDLE" && val.pointsCost !== 1000) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["pointsCost"],
+        message: "Paket 1000 selalu bernilai 1.000 poin",
       });
     }
   });

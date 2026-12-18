@@ -60,6 +60,7 @@ export function RewardFormModal({
   const [name, setName] = useState(initialData?.name || "");
   const [description, setDescription] = useState(initialData?.description || "");
   const [pointsCost, setPointsCost] = useState<RewardPointTier>(() => {
+    if (initialData?.kind === "BUNDLE") return 1000;
     const initialCost = initialData?.pointsCost;
     return initialCost && isValidRewardPointTier(initialCost)
       ? initialCost
@@ -114,9 +115,7 @@ export function RewardFormModal({
       setHasStockLimit(false);
       setIsBundleOption(false);
       setIsRedeemableAlone(true);
-      if (!isEditing) {
-        setPointsCost(1000);
-      }
+      setPointsCost(1000);
     } else if (category === "MERCH" || !category) {
       setCategory("DRINK");
       setMerchType("");
@@ -147,6 +146,12 @@ export function RewardFormModal({
 
     if (!isValidRewardPointTier(pointsCost)) {
       setError("Paket poin wajib 100, 500, atau 1000 poin");
+      setLoading(false);
+      return;
+    }
+
+    if (kind === "BUNDLE" && pointsCost !== 1000) {
+      setError("Paket 1000 selalu bernilai 1.000 poin");
       setLoading(false);
       return;
     }
@@ -355,18 +360,20 @@ export function RewardFormModal({
             <div className="grid grid-cols-3 gap-2" role="radiogroup" aria-label="Paket Biaya Poin">
               {REWARD_POINT_TIERS.map((tier) => {
                 const active = pointsCost === tier;
+                const locked = kind === "BUNDLE";
                 return (
                   <button
                     key={tier}
                     type="button"
                     role="radio"
                     aria-checked={active}
+                    disabled={locked}
                     onClick={() => setPointsCost(tier)}
-                    className={`py-2.5 px-3 rounded-[12px] border text-sm font-bold tabular-nums transition-colors cursor-pointer ${
+                    className={`py-2.5 px-3 rounded-[12px] border text-sm font-bold tabular-nums transition-colors ${
                       active
                         ? "bg-[var(--btn)] text-white border-[var(--btn)]"
                         : "bg-[var(--in)] text-[var(--ink)] border-[var(--line)] hover:border-[var(--brand)]"
-                    }`}
+                    } ${locked ? "opacity-60 cursor-not-allowed" : "cursor-pointer"}`}
                   >
                     {tier} Poin
                   </button>
@@ -374,7 +381,9 @@ export function RewardFormModal({
               })}
             </div>
             <p className="text-[11px] text-[var(--mut)] mt-1">
-              Nominal poin dikunci ke paket standar: 100, 500, atau 1000 poin.
+              {kind === "BUNDLE"
+                ? "Paket 1000 selalu bernilai 1.000 poin"
+                : "Nominal poin dikunci ke paket standar: 100, 500, atau 1000 poin."}
             </p>
           </div>
 

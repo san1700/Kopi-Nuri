@@ -24,8 +24,9 @@ import {
 } from "@/app/actions/redemption";
 import { CameraScannerModal } from "@/components/camera-scanner-modal";
 import { VoucherCardModal } from "@/components/voucher-card-modal";
-import { formatTanggalWaktu } from "@/lib/format";
+import { formatTanggalWaktu, getDefaultWibShift } from "@/lib/format";
 import { formatPhoneDisplay } from "@/lib/phone";
+import { BUNDLE_SLOT_LABELS } from "@/lib/reward-tiers";
 import { toast } from "sonner";
 import {
   PageHeader,
@@ -90,18 +91,6 @@ interface VoucherDetailData {
     id: string;
     name: string;
   } | null;
-}
-
-function getDefaultWibShift(): Shift {
-  const hourStr = new Intl.DateTimeFormat("en-US", {
-    timeZone: "Asia/Jakarta",
-    hour: "numeric",
-    hour12: false,
-  }).format(new Date());
-  const hour = Number(hourStr) % 24;
-  if (hour >= 6 && hour < 14) return "PAGI";
-  if (hour >= 14 && hour < 22) return "SIANG";
-  return "MALAM";
 }
 
 function normalizeScannedVoucherCode(raw: string): string {
@@ -455,15 +444,8 @@ function KasirScanVoucherContent() {
                   <ul className="space-y-0.5 text-[var(--mut)]">
                     {voucher.items.map((it, idx) => (
                       <li key={idx}>
-                        •{" "}
-                        {it.slot === "DRINK"
-                          ? "Minuman"
-                          : it.slot === "SNACK"
-                          ? "Snack"
-                          : it.slot === "FOOD"
-                          ? "Makanan"
-                          : it.slot}
-                        : <b className="text-[var(--ink)]">{it.reward.name}</b>
+                        • {BUNDLE_SLOT_LABELS[it.slot] ?? it.slot}:{" "}
+                        <b className="text-[var(--ink)]">{it.reward.name}</b>
                       </li>
                     ))}
                   </ul>

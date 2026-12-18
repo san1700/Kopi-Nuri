@@ -12,6 +12,7 @@ import {
   MemberVoucherQrView,
 } from "@/components/member/member-voucher-qr-modal";
 import { formatTanggalWaktu } from "@/lib/format";
+import { BUNDLE_SLOT_LABELS } from "@/lib/reward-tiers";
 import { toast } from "sonner";
 import {
   Loader2,
@@ -54,13 +55,6 @@ interface BrandInfo {
   logoUrl: string | null;
   primaryColor: string;
 }
-
-const SLOT_LABEL: Record<string, string> = {
-  DRINK: "Minuman",
-  SNACK: "Snack",
-  FOOD: "Makanan",
-  MERCH: "Merchandise",
-};
 
 const STATUS_BADGE: Record<VoucherStatus, { label: string; cls: string }> = {
   UNUSED: {
@@ -358,7 +352,7 @@ export default function MemberVoucherPage() {
                     <div className="bg-[var(--in)] border border-[var(--line)] rounded-[12px] px-3 py-2 text-[11.5px] text-[var(--ink)] space-y-0.5">
                       {v.items.map((it, idx) => (
                         <p key={idx} className="truncate">
-                          • {SLOT_LABEL[it.slot] ?? it.slot}: <b>{it.name}</b>
+                          • {BUNDLE_SLOT_LABELS[it.slot] ?? it.slot}: <b>{it.name}</b>
                         </p>
                       ))}
                     </div>

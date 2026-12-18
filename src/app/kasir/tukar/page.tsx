@@ -20,6 +20,7 @@ import { getRewardsList } from "@/app/actions/reward";
 import { redeemReward } from "@/app/actions/redemption";
 import { CameraScannerModal } from "@/components/camera-scanner-modal";
 import { VoucherCardModal } from "@/components/voucher-card-modal";
+import { getDefaultWibShift } from "@/lib/format";
 import { toast } from "sonner";
 import {
   PageHeader,
@@ -29,6 +30,7 @@ import {
   FilterChips,
 } from "@/components/ui/kopi-ui";
 import {
+  BUNDLE_SLOT_LABELS,
   RewardTierFilter,
   countRewardsByPointTier,
   filterRewardsByPointTier,
@@ -59,18 +61,6 @@ interface IssuedVoucher {
   newBalance?: number;
   createdAt: Date | string;
   qrDataUrl: string;
-}
-
-function getDefaultWibShift(): Shift {
-  const hourStr = new Intl.DateTimeFormat("en-US", {
-    timeZone: "Asia/Jakarta",
-    hour: "numeric",
-    hour12: false,
-  }).format(new Date());
-  const hour = Number(hourStr) % 24;
-  if (hour >= 6 && hour < 14) return "PAGI";
-  if (hour >= 14 && hour < 22) return "SIANG";
-  return "MALAM";
 }
 
 const CATEGORY_SECTIONS: Array<{
@@ -796,7 +786,7 @@ export default function KasirTukarRewardPage() {
                   {confirmBundleSelections.map((b) => (
                     <div key={b.slot} className="flex justify-between">
                       <span className="text-[var(--mut)]">
-                        {b.slot === "DRINK" ? "Minuman" : b.slot === "SNACK" ? "Snack" : "Makanan"}
+                        {BUNDLE_SLOT_LABELS[b.slot] ?? b.slot}
                       </span>
                       <b className="text-[var(--ink)]">{b.name}</b>
                     </div>

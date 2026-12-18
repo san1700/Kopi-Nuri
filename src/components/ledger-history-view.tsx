@@ -368,8 +368,7 @@ function LedgerTableSection({
                       </span>
                       {canCancel &&
                         item.type === "REDEEM" &&
-                        item.redemption &&
-                        item.redemption.status !== "CANCELLED" && (
+                        item.redemption?.status === "USED" && (
                           <button
                             type="button"
                             onClick={() => {

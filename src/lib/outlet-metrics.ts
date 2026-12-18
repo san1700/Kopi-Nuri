@@ -1,6 +1,7 @@
 import prisma from "@/lib/prisma";
+import { getWibDayBounds, toWibDateString } from "@/lib/format";
 
-const WIB_OFFSET_MS = 7 * 60 * 60 * 1000;
+export { getWibDayBounds, toWibDateString };
 
 export const REPEAT_VISIT_DAILY_TARGET = 5;
 
@@ -28,31 +29,6 @@ export interface RepeatVisitTransactionInput {
   memberId: string;
   createdAt: Date;
   memberCreatedAt: Date;
-}
-
-/**
- * Konversi Date/string menjadi tanggal kalender Asia/Jakarta (YYYY-MM-DD).
- */
-export function toWibDateString(date: Date | string): string {
-  const d = typeof date === "string" ? new Date(date) : date;
-  const wib = new Date(d.getTime() + WIB_OFFSET_MS);
-  const y = wib.getUTCFullYear();
-  const m = String(wib.getUTCMonth() + 1).padStart(2, "0");
-  const day = String(wib.getUTCDate()).padStart(2, "0");
-  return `${y}-${m}-${day}`;
-}
-
-/**
- * Rentang UTC start/end untuk satu tanggal kalender WIB (00:00:00.000 - 23:59:59.999 WIB).
- */
-export function getWibDayBounds(dateStr: string): { start: Date; end: Date } {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(dateStr)) {
-    throw new Error(`Format tanggal WIB tidak valid: ${dateStr}`);
-  }
-  const [y, m, d] = dateStr.split("-").map(Number);
-  const start = new Date(Date.UTC(y, m - 1, d, 0, 0, 0, 0) - WIB_OFFSET_MS);
-  const end = new Date(Date.UTC(y, m - 1, d, 23, 59, 59, 999) - WIB_OFFSET_MS);
-  return { start, end };
 }
 
 /**

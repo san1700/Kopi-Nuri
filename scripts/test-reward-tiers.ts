@@ -120,7 +120,29 @@ async function runTests() {
         `pointsCost=${validCost} wajib diterima oleh RewardSchema`
       );
     }
-    console.log("✔ 2. Validasi Zod RewardSchema mengunci pointsCost ke 100 | 500 | 1000");
+    for (const invalidBundleCost of [100, 500]) {
+      const parsed = RewardSchema.safeParse({
+        name: "Test Invalid Bundle Tier",
+        pointsCost: invalidBundleCost,
+        kind: "BUNDLE",
+      });
+      assert.equal(
+        parsed.success,
+        false,
+        `BUNDLE dengan pointsCost=${invalidBundleCost} wajib ditolak oleh RewardSchema`
+      );
+    }
+    const validBundleParsed = RewardSchema.safeParse({
+      name: "Test Valid Bundle Tier",
+      pointsCost: 1000,
+      kind: "BUNDLE",
+    });
+    assert.equal(
+      validBundleParsed.success,
+      true,
+      "BUNDLE dengan pointsCost=1000 wajib diterima oleh RewardSchema"
+    );
+    console.log("✔ 2. Validasi Zod RewardSchema mengunci pointsCost ke 100 | 500 | 1000 & BUNDLE ke 1000");
 
     // 3. Verifikasi data seed resmi selaras dengan 100 / 500 / 1000
     assert.ok(OFFICIAL_KOPI_NURI_REWARDS.length >= 18);
@@ -216,7 +238,22 @@ async function runTests() {
         }),
       /100, 500, atau 1000/i
     );
-    console.log("✔ 4-5. Otorisasi GM & penolakan brandId='ALL' / pointsCost non-tier lolos");
+
+    await assert.rejects(
+      () =>
+        createRewardForActor(gmUser.id, {
+          brandId: brandA.id,
+          name: `Test Invalid Bundle Cost ${suffix}`,
+          pointsCost: 500,
+          kind: "BUNDLE",
+          category: null,
+          isBundleOption: false,
+          isRedeemableAlone: true,
+          isActive: true,
+        }),
+      /1\.?000/i
+    );
+    console.log("✔ 4-5. Otorisasi GM & penolakan brandId='ALL' / pointsCost non-tier / BUNDLE != 1000 lolos");
 
     // 6. Buat reward lintas brand + opsi Paket 1000 (isBundleOption=true, isRedeemableAlone=false)
     const createdA = await createRewardForActor(gmUser.id, {

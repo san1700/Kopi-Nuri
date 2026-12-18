@@ -5,10 +5,13 @@ import {
   type AuthenticatedStaff,
 } from "@/lib/staff-scope";
 import {
+  TOTAL_EARNED_LEDGER_WHERE,
   getMemberBalance,
   getMemberLevel,
+  resolveLevelFromThresholds,
   type MemberLevel,
 } from "@/lib/points";
+import { getWibDayBounds, toWibDateString } from "@/lib/format";
 import { getSettingNumber, SETTING_KEYS } from "@/lib/settings";
 import type { LedgerType } from "@prisma/client";
 
@@ -338,14 +341,7 @@ export async function getOutletSummaryAndTop10ForStaff(
       by: ["memberId"],
       where: {
         member: { branchId: branch.id, isActive: true },
-        OR: [
-          {
-            type: "EARN",
-            OR: [{ transactionId: null }, { transaction: { isVoided: false } }],
-          },
-          { type: "BONUS" },
-          { type: "ADJUST", points: { gt: 0 } },
-        ],
+        ...TOTAL_EARNED_LEDGER_WHERE,
       },
       _sum: { points: true },
     }),
@@ -365,12 +361,10 @@ export async function getOutletSummaryAndTop10ForStaff(
     .map((m) => {
       const totalEarned = earnedMap.get(m.id) ?? 0;
       const balance = balanceMap.get(m.id) ?? 0;
-      const level: MemberLevel =
-        totalEarned >= platinumMin
-          ? "Platinum"
-          : totalEarned >= goldMin
-            ? "Gold"
-            : "Silver";
+      const level = resolveLevelFromThresholds(totalEarned, {
+        goldMin,
+        platinumMin,
+      });
       return {
         id: m.id,
         code: m.code,
@@ -569,14 +563,16 @@ export async function queryLedgerList(
   if (params.startDate || params.endDate) {
     const createdAtFilter: Record<string, Date> = {};
     if (params.startDate) {
-      const start = new Date(params.startDate);
-      start.setHours(0, 0, 0, 0);
-      createdAtFilter.gte = start;
+      const ymd = /^\d{4}-\d{2}-\d{2}$/.test(params.startDate)
+        ? params.startDate
+        : toWibDateString(params.startDate);
+      createdAtFilter.gte = getWibDayBounds(ymd).start;
     }
     if (params.endDate) {
-      const end = new Date(params.endDate);
-      end.setHours(23, 59, 59, 999);
-      createdAtFilter.lte = end;
+      const ymd = /^\d{4}-\d{2}-\d{2}$/.test(params.endDate)
+        ? params.endDate
+        : toWibDateString(params.endDate);
+      createdAtFilter.lte = getWibDayBounds(ymd).end;
     }
     where.createdAt = createdAtFilter;
   }

@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { X, Copy, Check, QrCode, ArrowRight } from "lucide-react";
 import { toast } from "sonner";
+import { BUNDLE_SLOT_LABELS } from "@/lib/reward-tiers";
 
 export interface MemberVoucherQrView {
   voucherCode: string;
@@ -14,13 +15,6 @@ export interface MemberVoucherQrView {
   brandName?: string | null;
   newBalance?: number;
 }
-
-const SLOT_LABEL: Record<string, string> = {
-  DRINK: "Minuman",
-  SNACK: "Snack",
-  FOOD: "Makanan",
-  MERCH: "Merchandise",
-};
 
 export function MemberVoucherQrModal({
   voucher,
@@ -79,7 +73,7 @@ export function MemberVoucherQrModal({
           <ul className="mt-2 w-full bg-stone-50 border border-stone-200 rounded-[12px] px-3 py-2 text-left text-[11.5px] text-stone-700 space-y-0.5">
             {voucher.items.map((it, idx) => (
               <li key={idx} className="truncate">
-                • {SLOT_LABEL[it.slot] ?? it.slot}: <b>{it.name}</b>
+                • {BUNDLE_SLOT_LABELS[it.slot] ?? it.slot}: <b>{it.name}</b>
               </li>
             ))}
           </ul>

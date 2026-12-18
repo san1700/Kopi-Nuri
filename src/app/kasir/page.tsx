@@ -20,7 +20,7 @@ import {
   CashierMemberProfile,
 } from "@/app/actions/transaction";
 import { CameraScannerModal } from "@/components/camera-scanner-modal";
-import { formatRupiah } from "@/lib/format";
+import { formatRupiah, getDefaultWibShift } from "@/lib/format";
 import { formatPhoneDisplay } from "@/lib/phone";
 import { toast } from "sonner";
 import {
@@ -31,15 +31,8 @@ import {
   FormField,
 } from "@/components/ui/kopi-ui";
 
-function getInitialShift(): Shift {
-  const hour = new Date().getHours();
-  if (hour >= 6 && hour < 14) return "PAGI";
-  if (hour >= 14 && hour < 22) return "SIANG";
-  return "MALAM";
-}
-
 export default function KasirPage() {
-  const [shift, setShift] = useState<Shift>(() => getInitialShift());
+  const [shift, setShift] = useState<Shift>(getDefaultWibShift);
   const [scanInput, setScanInput] = useState("");
   const [scanning, setScanning] = useState(false);
   const [cameraModalOpen, setCameraModalOpen] = useState(false);

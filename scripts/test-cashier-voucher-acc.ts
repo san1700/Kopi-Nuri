@@ -18,15 +18,16 @@ async function runTests() {
     where: { slug: "kopi-nuri-indonesia" },
     include: {
       branches: {
-        orderBy: [{ isActive: "desc" }, { createdAt: "asc" }],
-        take: 2,
+        where: { isActive: true },
+        orderBy: { createdAt: "asc" },
+        take: 1,
       },
     },
   });
   assert.ok(kopiNuriBrand, "Brand kopi-nuri-indonesia harus tersedia");
   assert.ok(
-    kopiNuriBrand.branches.length >= 2,
-    "Minimal 2 outlet di bawah Kopi Nuri Indonesia harus tersedia"
+    kopiNuriBrand.branches.length >= 1,
+    "Minimal 1 outlet aktif di bawah Kopi Nuri Indonesia harus tersedia"
   );
 
   const otherBrandBranch = await prisma.branch.findFirst({
@@ -36,19 +37,22 @@ async function runTests() {
   assert.ok(otherBrandBranch, "Outlet brand lain harus tersedia untuk uji lintas brand");
 
   const branchA = kopiNuriBrand.branches[0];
-  const branchB = kopiNuriBrand.branches[1];
 
-  const testMemberCode = "MBR-VAC001";
+  const tempBranchSlugs = ["test-vacc-branch-b", "test-vacc-branch-inactive"];
+  const testMemberCodes = ["MBR-VAC001", "MBR-VACIN01"];
   const testMemberPhone = normalizePhone("089988776611");
+  const inactiveMemberPhone = normalizePhone("089988776612");
   const testUsernames = [
     "test_vacc_cashier_a",
     "test_vacc_sm_b",
+    "test_vacc_inactive_cashier",
     "test_vacc_other_brand_cashier",
     "test_vacc_gm",
   ];
   const testRewardNames = [
     "TEST Kopi ACC Voucher",
     "TEST Merch ACC Voucher",
+    "TEST Merch No Outlet Stock",
     "TEST Single Limited ACC",
     "TEST Paket 1000 ACC",
     "TEST Opt Drink ACC",
@@ -57,13 +61,17 @@ async function runTests() {
   ];
 
   async function cleanup() {
-    const existingMember = await prisma.member.findUnique({
-      where: { brandId_code: { brandId: kopiNuriBrand!.id, code: testMemberCode } },
+    const existingMembers = await prisma.member.findMany({
+      where: {
+        brandId: kopiNuriBrand!.id,
+        code: { in: testMemberCodes },
+      },
       select: { id: true },
     });
-    if (existingMember) {
+    if (existingMembers.length > 0) {
+      const memberIds = existingMembers.map((m) => m.id);
       const redemptions = await prisma.redemption.findMany({
-        where: { memberId: existingMember.id },
+        where: { memberId: { in: memberIds } },
         select: { id: true },
       });
       const redemptionIds = redemptions.map((r) => r.id);
@@ -73,11 +81,11 @@ async function runTests() {
         });
       }
       await prisma.redemptionItem.deleteMany({
-        where: { redemption: { memberId: existingMember.id } },
+        where: { redemption: { memberId: { in: memberIds } } },
       });
-      await prisma.pointLedger.deleteMany({ where: { memberId: existingMember.id } });
-      await prisma.redemption.deleteMany({ where: { memberId: existingMember.id } });
-      await prisma.member.delete({ where: { id: existingMember.id } });
+      await prisma.pointLedger.deleteMany({ where: { memberId: { in: memberIds } } });
+      await prisma.redemption.deleteMany({ where: { memberId: { in: memberIds } } });
+      await prisma.member.deleteMany({ where: { id: { in: memberIds } } });
     }
 
     const oldRewards = await prisma.reward.findMany({
@@ -98,12 +106,66 @@ async function runTests() {
     await prisma.user.deleteMany({
       where: { username: { in: testUsernames } },
     });
+
+    const tempBranches = await prisma.branch.findMany({
+      where: {
+        brandId: kopiNuriBrand!.id,
+        slug: { in: tempBranchSlugs },
+      },
+      select: { id: true },
+    });
+    if (tempBranches.length > 0) {
+      const tempBranchIds = tempBranches.map((b) => b.id);
+      await prisma.auditLog.deleteMany({
+        where: { branchId: { in: tempBranchIds } },
+      });
+      await prisma.redemptionItem.deleteMany({
+        where: { redemption: { branchId: { in: tempBranchIds } } },
+      });
+      await prisma.pointLedger.deleteMany({
+        where: { branchId: { in: tempBranchIds } },
+      });
+      await prisma.redemption.deleteMany({
+        where: { branchId: { in: tempBranchIds } },
+      });
+      await prisma.branchRewardStock.deleteMany({
+        where: { branchId: { in: tempBranchIds } },
+      });
+      await prisma.user.deleteMany({
+        where: { branchId: { in: tempBranchIds } },
+      });
+      await prisma.member.deleteMany({
+        where: { branchId: { in: tempBranchIds } },
+      });
+      await prisma.branch.deleteMany({
+        where: { id: { in: tempBranchIds } },
+      });
+    }
   }
 
   await cleanup();
 
   try {
-    const [cashierA, smB, otherBrandCashier, gmUser] = await Promise.all([
+    const [branchB, inactiveBranch] = await Promise.all([
+      prisma.branch.create({
+        data: {
+          brandId: kopiNuriBrand.id,
+          slug: "test-vacc-branch-b",
+          name: "TEST Outlet B Aktif",
+          isActive: true,
+        },
+      }),
+      prisma.branch.create({
+        data: {
+          brandId: kopiNuriBrand.id,
+          slug: "test-vacc-branch-inactive",
+          name: "TEST Outlet Nonaktif",
+          isActive: false,
+        },
+      }),
+    ]);
+
+    const [cashierA, smB, inactiveCashier, otherBrandCashier, gmUser] = await Promise.all([
       prisma.user.create({
         data: {
           username: "test_vacc_cashier_a",
@@ -122,6 +184,16 @@ async function runTests() {
           role: "SM",
           brandId: kopiNuriBrand.id,
           branchId: branchB.id,
+        },
+      }),
+      prisma.user.create({
+        data: {
+          username: "test_vacc_inactive_cashier",
+          passwordHash: "not-used",
+          name: "Kasir Outlet Nonaktif",
+          role: "CASHIER",
+          brandId: kopiNuriBrand.id,
+          branchId: inactiveBranch.id,
         },
       }),
       prisma.user.create({
@@ -146,120 +218,165 @@ async function runTests() {
       }),
     ]);
 
-    const member = await prisma.member.create({
-      data: {
-        brandId: kopiNuriBrand.id,
-        branchId: branchA.id,
-        code: testMemberCode,
-        name: "Member Uji ACC Kasir",
-        phone: testMemberPhone,
-        isActive: true,
-      },
-    });
+    const [member, inactiveMember] = await Promise.all([
+      prisma.member.create({
+        data: {
+          brandId: kopiNuriBrand.id,
+          branchId: branchA.id,
+          code: "MBR-VAC001",
+          name: "Member Uji ACC Kasir",
+          phone: testMemberPhone,
+          isActive: true,
+        },
+      }),
+      prisma.member.create({
+        data: {
+          brandId: kopiNuriBrand.id,
+          branchId: inactiveBranch.id,
+          code: "MBR-VACIN01",
+          name: "Member Outlet Nonaktif",
+          phone: inactiveMemberPhone,
+          isActive: true,
+        },
+      }),
+    ]);
 
-    // Saldo awal 2000 poin
-    await prisma.pointLedger.create({
-      data: {
-        brandId: kopiNuriBrand.id,
-        branchId: branchA.id,
-        memberId: member.id,
-        points: 2000,
-        type: "BONUS",
-        note: "Modal uji ACC voucher",
-        createdById: cashierA.id,
-      },
-    });
+    // Saldo awal 2500 poin untuk member utama, 500 poin untuk member outlet nonaktif
+    await Promise.all([
+      prisma.pointLedger.create({
+        data: {
+          brandId: kopiNuriBrand.id,
+          branchId: branchA.id,
+          memberId: member.id,
+          points: 2500,
+          type: "BONUS",
+          note: "Modal uji ACC voucher",
+          createdById: cashierA.id,
+        },
+      }),
+      prisma.pointLedger.create({
+        data: {
+          brandId: kopiNuriBrand.id,
+          branchId: inactiveBranch.id,
+          memberId: inactiveMember.id,
+          points: 500,
+          type: "BONUS",
+          note: "Modal uji member outlet nonaktif",
+          createdById: cashierA.id,
+        },
+      }),
+    ]);
 
-    const [singleReward, merchReward, limitedSingleReward, bundleReward, optDrink, optSnack, optFood] =
-      await Promise.all([
-        prisma.reward.create({
-          data: {
-            brandId: kopiNuriBrand.id,
-            name: "TEST Kopi ACC Voucher",
-            pointsCost: 100,
-            stock: null,
-            category: "DRINK",
-            kind: "SINGLE",
-            isRedeemableAlone: true,
-            isActive: true,
-          },
-        }),
-        prisma.reward.create({
-          data: {
-            brandId: kopiNuriBrand.id,
-            name: "TEST Merch ACC Voucher",
-            pointsCost: 500,
-            stock: 0,
-            category: "MERCH",
-            kind: "MERCH",
-            isRedeemableAlone: true,
-            isActive: true,
-          },
-        }),
-        prisma.reward.create({
-          data: {
-            brandId: kopiNuriBrand.id,
-            name: "TEST Single Limited ACC",
-            pointsCost: 100,
-            stock: 1,
-            category: "FOOD",
-            kind: "SINGLE",
-            isRedeemableAlone: true,
-            isActive: true,
-          },
-        }),
-        prisma.reward.create({
-          data: {
-            brandId: kopiNuriBrand.id,
-            name: "TEST Paket 1000 ACC",
-            pointsCost: 1000,
-            stock: null,
-            category: null,
-            kind: "BUNDLE",
-            isRedeemableAlone: true,
-            isActive: true,
-          },
-        }),
-        prisma.reward.create({
-          data: {
-            brandId: kopiNuriBrand.id,
-            name: "TEST Opt Drink ACC",
-            pointsCost: 1000,
-            stock: null,
-            category: "DRINK",
-            kind: "SINGLE",
-            isBundleOption: true,
-            isRedeemableAlone: false,
-            isActive: true,
-          },
-        }),
-        prisma.reward.create({
-          data: {
-            brandId: kopiNuriBrand.id,
-            name: "TEST Opt Snack ACC",
-            pointsCost: 1000,
-            stock: null,
-            category: "SNACK",
-            kind: "SINGLE",
-            isBundleOption: true,
-            isRedeemableAlone: false,
-            isActive: true,
-          },
-        }),
-        prisma.reward.create({
-          data: {
-            brandId: kopiNuriBrand.id,
-            name: "TEST Opt Food ACC",
-            pointsCost: 1000,
-            stock: 2,
-            category: "FOOD",
-            kind: "SINGLE",
-            isBundleOption: true,
-            isRedeemableAlone: false,
-            isActive: true,
-          },
-        }),
-      ]);
+    const [
+      singleReward,
+      merchReward,
+      merchNoOutletStockReward,
+      limitedSingleReward,
+      bundleReward,
+      optDrink,
+      optSnack,
+      optFood,
+    ] = await Promise.all([
+      prisma.reward.create({
+        data: {
+          brandId: kopiNuriBrand.id,
+          name: "TEST Kopi ACC Voucher",
+          pointsCost: 100,
+          stock: null,
+          category: "DRINK",
+          kind: "SINGLE",
+          isRedeemableAlone: true,
+          isActive: true,
+        },
+      }),
+      prisma.reward.create({
+        data: {
+          brandId: kopiNuriBrand.id,
+          name: "TEST Merch ACC Voucher",
+          pointsCost: 500,
+          stock: 0,
+          category: "MERCH",
+          kind: "MERCH",
+          isRedeemableAlone: true,
+          isActive: true,
+        },
+      }),
+      prisma.reward.create({
+        data: {
+          brandId: kopiNuriBrand.id,
+          name: "TEST Merch No Outlet Stock",
+          pointsCost: 500,
+          stock: 5,
+          category: "MERCH",
+          kind: "MERCH",
+          isRedeemableAlone: true,
+          isActive: true,
+        },
+      }),
+      prisma.reward.create({
+        data: {
+          brandId: kopiNuriBrand.id,
+          name: "TEST Single Limited ACC",
+          pointsCost: 100,
+          stock: 1,
+          category: "FOOD",
+          kind: "SINGLE",
+          isRedeemableAlone: true,
+          isActive: true,
+        },
+      }),
+      prisma.reward.create({
+        data: {
+          brandId: kopiNuriBrand.id,
+          name: "TEST Paket 1000 ACC",
+          pointsCost: 1000,
+          stock: null,
+          category: null,
+          kind: "BUNDLE",
+          isRedeemableAlone: true,
+          isActive: true,
+        },
+      }),
+      prisma.reward.create({
+        data: {
+          brandId: kopiNuriBrand.id,
+          name: "TEST Opt Drink ACC",
+          pointsCost: 1000,
+          stock: null,
+          category: "DRINK",
+          kind: "SINGLE",
+          isBundleOption: true,
+          isRedeemableAlone: false,
+          isActive: true,
+        },
+      }),
+      prisma.reward.create({
+        data: {
+          brandId: kopiNuriBrand.id,
+          name: "TEST Opt Snack ACC",
+          pointsCost: 1000,
+          stock: null,
+          category: "SNACK",
+          kind: "SINGLE",
+          isBundleOption: true,
+          isRedeemableAlone: false,
+          isActive: true,
+        },
+      }),
+      prisma.reward.create({
+        data: {
+          brandId: kopiNuriBrand.id,
+          name: "TEST Opt Food ACC",
+          pointsCost: 1000,
+          stock: 2,
+          category: "FOOD",
+          kind: "SINGLE",
+          isBundleOption: true,
+          isRedeemableAlone: false,
+          isActive: true,
+        },
+      }),
+    ]);
 
     // Stok merch: Outlet A punya 3, Outlet B awalnya 0
     await Promise.all([
@@ -271,13 +388,81 @@ async function runTests() {
       }),
     ]);
 
-    // 1. Member membuat voucher MERCH (terdaftar di Outlet A) -> saldo 2000 -> 1500
+    // 0. Penolakan outlet nonaktif saat createMemberVoucher
+    await assert.rejects(
+      () =>
+        createMemberVoucher({
+          memberId: inactiveMember.id,
+          rewardId: singleReward.id,
+        }),
+      /nonaktif/i,
+      "createMemberVoucher wajib menolak member dari outlet nonaktif"
+    );
+
+    // 1. Member membuat voucher MERCH (terdaftar di Outlet A) -> saldo 2500 -> 2000
     const merchVoucher = await createMemberVoucher({
       memberId: member.id,
       rewardId: merchReward.id,
     });
     assert.equal(merchVoucher.redemption.status, "UNUSED");
-    assert.equal(merchVoucher.newBalance, 1500);
+    assert.equal(merchVoucher.newBalance, 2000);
+
+    // 1b. Staf tidak boleh membatalkan voucher UNUSED via executeCancelRedemption (mencegah stok hantu)
+    await assert.rejects(
+      () =>
+        executeCancelRedemption({
+          redemptionId: merchVoucher.redemption.id,
+          actorId: cashierA.id,
+          actorBranchId: branchA.id,
+          reason: "Coba batalkan voucher UNUSED",
+        }),
+      /UNUSED/i,
+      "executeCancelRedemption wajib menolak voucher berstatus UNUSED"
+    );
+    const stockAAfterRejectedUnusedCancel = await prisma.branchRewardStock.findUnique({
+      where: { branchId_rewardId: { branchId: branchA.id, rewardId: merchReward.id } },
+    });
+    assert.equal(
+      stockAAfterRejectedUnusedCancel?.stock,
+      3,
+      "Stok Outlet A tidak boleh berubah saat pembatalan UNUSED ditolak"
+    );
+    assert.equal(
+      await getMemberBalance(member.id),
+      2000,
+      "Saldo member tidak boleh berubah saat pembatalan UNUSED ditolak"
+    );
+
+    // 1c. MERCH tanpa baris BranchRewardStock di outlet tujuan (meski Reward.stock = 5) tidak boleh fallback ke Reward.stock
+    const merchNoOutletVoucher = await createMemberVoucher({
+      memberId: member.id,
+      rewardId: merchNoOutletStockReward.id,
+    });
+    assert.equal(merchNoOutletVoucher.newBalance, 1500);
+    const detailNoOutletStock = await getVoucherDetailByCode(
+      merchNoOutletVoucher.redemption.voucherCode,
+      { brandId: kopiNuriBrand.id, branchId: branchB.id }
+    );
+    assert.equal(detailNoOutletStock.success, true);
+    assert.equal(detailNoOutletStock.voucher?.outletStock.isAvailable, false);
+    assert.equal(detailNoOutletStock.voucher?.outletStock.availableStock, 0);
+    await assert.rejects(
+      () =>
+        executeValidateVoucher({
+          voucherCode: merchNoOutletVoucher.redemption.voucherCode,
+          actorId: smB.id,
+          actorBrandId: kopiNuriBrand.id,
+          actorBranchId: branchB.id,
+          shift: "PAGI",
+        }),
+      /stok/i,
+      "ACC MERCH wajib ditolak jika BranchRewardStock outlet tujuan belum tersedia"
+    );
+    const untouchedGlobalStock = await prisma.reward.findUnique({
+      where: { id: merchNoOutletStockReward.id },
+      select: { stock: true },
+    });
+    assert.equal(untouchedGlobalStock?.stock, 5, "Reward.stock global tidak boleh terpotong");
 
     // 2. Cek detail voucher di Outlet A (stok cukup = 3) vs Outlet B (stok habis = 0) vs Brand lain (ditolak)
     const detailAtA = await getVoucherDetailByCode(merchVoucher.redemption.voucherCode, {
@@ -305,9 +490,9 @@ async function runTests() {
     });
     assert.equal(detailOtherBrand.success, false);
     assert.match(detailOtherBrand.error ?? "", /bukan milik brand/i);
-    console.log("✓ 1. getVoucherDetailByCode melaporkan stok merch per outlet & menolak lintas Brand");
+    console.log("✓ 1. Outlet nonaktif ditolak, cancel UNUSED ditolak, & tanpa fallback Reward.stock untuk MERCH");
 
-    // 3. Penolakan ACC oleh GM, staf Brand lain, dan outlet stok habis (Outlet B stok = 0)
+    // 3. Penolakan ACC oleh GM, outlet nonaktif, staf Brand lain, dan outlet stok habis (Outlet B stok = 0)
     await assert.rejects(
       () =>
         executeValidateVoucher({
@@ -315,6 +500,19 @@ async function runTests() {
           actorId: gmUser.id,
         }),
       /role GM tidak diperbolehkan/i
+    );
+
+    await assert.rejects(
+      () =>
+        executeValidateVoucher({
+          voucherCode: merchVoucher.redemption.voucherCode,
+          actorId: inactiveCashier.id,
+          actorBrandId: kopiNuriBrand.id,
+          actorBranchId: inactiveBranch.id,
+          shift: "PAGI",
+        }),
+      /nonaktif/i,
+      "executeValidateVoucher wajib menolak outlet penukaran nonaktif"
     );
 
     await assert.rejects(
@@ -340,7 +538,7 @@ async function runTests() {
         }),
       /stok.*habis/i
     );
-    console.log("✓ 2. ACC ditolak untuk GM, lintas Brand, dan outlet dengan stok merch 0");
+    console.log("✓ 2. ACC ditolak untuk GM, outlet nonaktif, lintas Brand, dan outlet stok merch 0");
 
     // 4. Tambah stok merch di Outlet B -> 2, lalu SM Outlet B ACC lintas outlet dalam 1 Brand
     await prisma.branchRewardStock.update({

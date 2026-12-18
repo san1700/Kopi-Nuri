@@ -1,6 +1,11 @@
 /**
  * Pure formatting and safe derived-metric helpers for Admin Dashboard visualizations.
  */
+import {
+  WIB_TIME_ZONE,
+  getWibDayBounds,
+  toWibDateString,
+} from "@/lib/format";
 
 export function formatCompactRupiah(amount: number): string {
   const safe = Number.isFinite(amount) ? amount : 0;
@@ -124,20 +129,13 @@ export interface PeriodChartBucket {
   poin: number;
 }
 
-const WIB_TIME_ZONE = "Asia/Jakarta";
-const WIB_OFFSET_MS = 7 * 60 * 60 * 1000;
 const MS_PER_DAY = 24 * 60 * 60 * 1000;
 
 /**
  * Format Date ke kunci kalender YYYY-MM-DD pada zona waktu Asia/Jakarta.
  */
 export function toWibDateKey(date: Date): string {
-  return new Intl.DateTimeFormat("en-CA", {
-    timeZone: WIB_TIME_ZONE,
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-  }).format(date);
+  return toWibDateString(date);
 }
 
 function getWibHour(date: Date): number {
@@ -163,13 +161,11 @@ function isValidYmd(value: string): boolean {
 }
 
 export function wibDateStartUtc(ymd: string): Date {
-  const [y, m, d] = ymd.split("-").map(Number);
-  return new Date(Date.UTC(y, m - 1, d, 0, 0, 0, 0) - WIB_OFFSET_MS);
+  return getWibDayBounds(ymd).start;
 }
 
 export function wibDateEndUtc(ymd: string): Date {
-  const [y, m, d] = ymd.split("-").map(Number);
-  return new Date(Date.UTC(y, m - 1, d, 23, 59, 59, 999) - WIB_OFFSET_MS);
+  return getWibDayBounds(ymd).end;
 }
 
 function shiftWibYmd(ymd: string, deltaDays: number): string {

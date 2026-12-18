@@ -4,7 +4,11 @@ import {
   resolveBranchScope,
   type AuthenticatedStaff,
 } from "@/lib/staff-scope";
-import { getLevelFromTotal } from "@/lib/points";
+import {
+  TOTAL_EARNED_LEDGER_WHERE,
+  resolveLevelFromThresholds,
+} from "@/lib/points";
+import { getSettingNumber, SETTING_KEYS } from "@/lib/settings";
 import {
   buildPeriodChartSkeleton,
   computeRedemptionRate,
@@ -170,14 +174,7 @@ export async function fetchAdminDashboardData(
       by: ["memberId"],
       where: {
         ...scopeWhere,
-        OR: [
-          {
-            type: "EARN",
-            OR: [{ transactionId: null }, { transaction: { isVoided: false } }],
-          },
-          { type: "BONUS" },
-          { type: "ADJUST", points: { gt: 0 } },
-        ],
+        ...TOTAL_EARNED_LEDGER_WHERE,
       },
       _sum: { points: true },
     }),
@@ -320,6 +317,18 @@ export async function fetchAdminDashboardData(
       : [];
   const memberInfoMap = new Map(topMembersData.map((m) => [m.id, m]));
 
+  const uniqueBrandIds = Array.from(new Set(topMembersData.map((m) => m.brandId)));
+  const thresholdEntries = await Promise.all(
+    uniqueBrandIds.map(async (bId) => {
+      const [goldMin, platinumMin] = await Promise.all([
+        getSettingNumber(SETTING_KEYS.LEVEL_GOLD_MIN, bId),
+        getSettingNumber(SETTING_KEYS.LEVEL_PLATINUM_MIN, bId),
+      ]);
+      return [bId, { goldMin, platinumMin }] as const;
+    })
+  );
+  const thresholdMap = new Map(thresholdEntries);
+
   const topMembers: Array<{
     id: string;
     code: string;
@@ -332,7 +341,11 @@ export async function fetchAdminDashboardData(
     const info = memberInfoMap.get(g.memberId);
     if (!info) continue;
     const totalEarned = earnedMap.get(g.memberId) ?? 0;
-    const level = await getLevelFromTotal(totalEarned, info.brandId);
+    const thresholds = thresholdMap.get(info.brandId) ?? {
+      goldMin: 500,
+      platinumMin: 1500,
+    };
+    const level = resolveLevelFromThresholds(totalEarned, thresholds);
     topMembers.push({
       id: info.id,
       code: info.code,
