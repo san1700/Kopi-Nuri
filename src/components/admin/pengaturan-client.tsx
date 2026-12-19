@@ -85,6 +85,7 @@ export function PengaturanClient({
   initialSettings,
   initialUsers,
   currentUsername,
+  waManagerEmbedUrl,
 }: {
   brands: BrandOption[];
   outlets: OutletOption[];
@@ -92,6 +93,7 @@ export function PengaturanClient({
   initialSettings: SettingsState;
   initialUsers: UserRow[];
   currentUsername: string;
+  waManagerEmbedUrl: string | null;
 }) {
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
@@ -715,6 +717,57 @@ export function PengaturanClient({
             );
           })}
         </DataTable>
+      </section>
+
+      {/* WhatsApp Manager (Embed WAGateway khusus GM) */}
+      <section
+        className="bg-[var(--card)] border border-[var(--line)] rounded-[20px] px-5 py-[18px] mt-4 space-y-3.5"
+        style={{ boxShadow: "var(--sh)" }}
+      >
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <div className="flex items-start gap-2.5">
+            <MessageCircle size={18} className="text-[var(--brand)] mt-0.5 flex-shrink-0" />
+            <div>
+              <h2 className="text-[16.5px] font-bold tracking-[-0.02em] text-[var(--ink)]">
+                WhatsApp Manager (WAGateway)
+              </h2>
+              <p className="text-[13px] text-[var(--mut)]">
+                Kelola koneksi perangkat &amp; scan QR WhatsApp langsung dari halaman pengaturan GM.
+              </p>
+            </div>
+          </div>
+          {waManagerEmbedUrl && (
+            <a
+              href={waManagerEmbedUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="self-start sm:self-auto border border-[var(--line)] bg-[var(--in)] text-[var(--ink)] rounded-[10px] px-3 py-1.5 text-[12.5px] font-semibold hover:opacity-85"
+            >
+              Buka di tab baru
+            </a>
+          )}
+        </div>
+
+        {waManagerEmbedUrl ? (
+          <div className="rounded-[14px] overflow-hidden border border-[var(--line)] bg-white">
+            <iframe
+              src={waManagerEmbedUrl}
+              width="100%"
+              height={600}
+              allow="clipboard-read; clipboard-write"
+              title="WhatsApp Manager"
+              className="w-full border-0 block"
+            />
+          </div>
+        ) : (
+          <div className="rounded-[14px] border border-dashed border-[var(--line)] bg-[var(--in)] px-4 py-5 text-[13px] text-[var(--mut)] leading-relaxed">
+            Embed WhatsApp Manager belum aktif. Tambahkan environment variable{" "}
+            <code className="font-mono text-[var(--ink)]">WA_MANAGER_EMBED_URL</code>{" "}
+            berisi URL embed lengkap (termasuk token JWT utuh tanpa{" "}
+            <code className="font-mono text-[var(--ink)]">...</code>) di{" "}
+            <code className="font-mono text-[var(--ink)]">.env</code> / Vercel Environment Variables, lalu redeploy.
+          </div>
+        )}
       </section>
 
       {/* Kelola User Kasir */}

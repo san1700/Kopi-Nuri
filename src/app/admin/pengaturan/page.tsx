@@ -19,6 +19,8 @@ export default async function AdminPengaturanPage({
   const data = await getSettingsAndCashiers(sp.brandId);
   const currentGm = data.users.find((u) => u.id === session.user.id);
   const currentUsername = currentGm?.username ?? session.user.name ?? "gm";
+  const rawEmbedUrl = process.env.WA_MANAGER_EMBED_URL?.trim() || "";
+  const waManagerEmbedUrl = /^https?:\/\//i.test(rawEmbedUrl) ? rawEmbedUrl : null;
 
   return (
     <PengaturanClient
@@ -28,6 +30,7 @@ export default async function AdminPengaturanPage({
       initialSettings={data.settings}
       initialUsers={data.users}
       currentUsername={currentUsername}
+      waManagerEmbedUrl={waManagerEmbedUrl}
     />
   );
 }
