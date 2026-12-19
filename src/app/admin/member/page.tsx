@@ -16,6 +16,7 @@ import {
 import { getMembersList, toggleMemberActive } from "@/app/actions/member";
 import { MemberCardModal } from "@/components/member-card-modal";
 import { MemberFormModal } from "@/components/member-form-modal";
+import { GmDrilldownView } from "@/components/admin/gm-drilldown-view";
 import { formatTanggal } from "@/lib/format";
 import { formatPhoneDisplay } from "@/lib/phone";
 import { MemberLevel } from "@/lib/points";
@@ -54,21 +55,47 @@ interface MemberItem {
   };
 }
 
-export default function AdminMemberPage() {
-  const { data: session } = useSession();
-  const isSM = session?.user?.role === "SM";
+function levelVariant(level: MemberLevel) {
+  if (level === "Platinum") return "success" as const;
+  if (level === "Gold") return "warn" as const;
+  return "neutral" as const;
+}
 
+function segmentLabel(seg: MemberItem["segment"]) {
+  if (seg === "MAHASISWA") return "Mahasiswa";
+  if (seg === "PELAJAR") return "Pelajar";
+  if (seg === "PEKERJA") return "Pekerja";
+  if (seg === "UMUM") return "Umum";
+  return null;
+}
+
+function MemberTableSection({
+  isSM,
+  userBranchId,
+  brandId,
+  branchId,
+  onTotalCountChange,
+  externalReloadSignal,
+  onEditMember,
+}: {
+  isSM: boolean;
+  userBranchId?: string | null;
+  brandId?: string;
+  branchId?: string;
+  onTotalCountChange?: (count: number) => void;
+  externalReloadSignal?: number;
+  onEditMember?: (member: MemberItem) => void;
+}) {
   const [members, setMembers] = useState<MemberItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
   const [debouncedSearch, setDebouncedSearch] = useState("");
   const [page, setPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
-  const [totalCount, setTotalCount] = useState(0);
 
-  const [selectedForCard, setSelectedForCard] = useState<MemberItem | null>(null);
-  const [formModalOpen, setFormModalOpen] = useState(false);
-  const [editingMember, setEditingMember] = useState<MemberItem | null>(null);
+  const [selectedForCard, setSelectedForCard] = useState<MemberItem | null>(
+    null
+  );
   const [togglingId, setTogglingId] = useState<string | null>(null);
 
   useEffect(() => {
@@ -85,18 +112,21 @@ export default function AdminMemberPage() {
       search: debouncedSearch,
       page,
       limit: 10,
+      brandId,
+      branchId,
     })
       .then((res) => {
         if (isMounted) {
           setMembers(res.members as MemberItem[]);
           setTotalPages(res.totalPages);
-          setTotalCount(res.totalCount);
+          onTotalCountChange?.(res.totalCount);
           setLoading(false);
         }
       })
       .catch((err: unknown) => {
         if (isMounted) {
-          const msg = err instanceof Error ? err.message : "Gagal memuat data member";
+          const msg =
+            err instanceof Error ? err.message : "Gagal memuat data member";
           toast.error(msg);
           setLoading(false);
         }
@@ -105,71 +135,40 @@ export default function AdminMemberPage() {
     return () => {
       isMounted = false;
     };
-  }, [debouncedSearch, page]);
+  }, [debouncedSearch, page, brandId, branchId, onTotalCountChange]);
 
   useEffect(() => {
     return loadData();
-  }, [loadData]);
+  }, [loadData, externalReloadSignal]);
 
   async function handleToggleActive(member: MemberItem) {
     const actionName = member.isActive ? "menonaktifkan" : "mengaktifkan";
-    if (!confirm(`Apakah Anda yakin ingin ${actionName} member ${member.name} (${member.code})?`)) {
+    if (
+      !confirm(
+        `Apakah Anda yakin ingin ${actionName} member ${member.name} (${member.code})?`
+      )
+    ) {
       return;
     }
 
     setTogglingId(member.id);
     try {
       const res = await toggleMemberActive(member.id);
-      toast.success(`Member ${member.name} berhasil ${res.isActive ? "diaktifkan" : "dinonaktifkan"}`);
+      toast.success(
+        `Member ${member.name} berhasil ${res.isActive ? "diaktifkan" : "dinonaktifkan"}`
+      );
       loadData();
     } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : "Gagal mengubah status member";
+      const msg =
+        err instanceof Error ? err.message : "Gagal mengubah status member";
       toast.error(msg);
     } finally {
       setTogglingId(null);
     }
   }
 
-  function levelVariant(level: MemberLevel) {
-    if (level === "Platinum") return "success" as const;
-    if (level === "Gold") return "warn" as const;
-    return "neutral" as const;
-  }
-
-  function segmentLabel(seg: MemberItem["segment"]) {
-    if (seg === "MAHASISWA") return "Mahasiswa";
-    if (seg === "PELAJAR") return "Pelajar";
-    if (seg === "PEKERJA") return "Pekerja";
-    if (seg === "UMUM") return "Umum";
-    return null;
-  }
-
   return (
-    <div>
-      <PageHeader
-        title="Data member"
-        subtitle={
-          isSM
-            ? `${totalCount} member terdaftar di outlet`
-            : `${totalCount} member lintas outlet (lihat saja)`
-        }
-        actions={
-          isSM ? (
-            <button
-              type="button"
-              onClick={() => {
-                setEditingMember(null);
-                setFormModalOpen(true);
-              }}
-              className="inline-flex items-center gap-2 bg-[var(--btn)] text-white rounded-[12px] px-4 py-2.5 text-[14px] font-semibold cursor-pointer hover:opacity-95 transition-opacity"
-            >
-              <UserPlus size={17} />
-              Tambah member baru
-            </button>
-          ) : undefined
-        }
-      />
-
+    <>
       {/* Pencarian & Segarkan */}
       <div
         className="bg-[var(--card)] border border-[var(--line)] rounded-[20px] px-5 py-4"
@@ -203,7 +202,10 @@ export default function AdminMemberPage() {
       >
         {loading ? (
           <div className="py-12 text-center text-[var(--mut)]">
-            <Loader2 size={24} className="animate-spin mx-auto mb-2 text-[var(--brand)]" />
+            <Loader2
+              size={24}
+              className="animate-spin mx-auto mb-2 text-[var(--brand)]"
+            />
             Memuat data member...
           </div>
         ) : (
@@ -227,7 +229,7 @@ export default function AdminMemberPage() {
                 description={
                   isSM
                     ? "Klik “Tambah member baru” untuk mendaftarkan yang pertama."
-                    : "Belum ada data member terdaftar."
+                    : "Belum ada data member terdaftar di outlet ini."
                 }
               />
             }
@@ -245,7 +247,9 @@ export default function AdminMemberPage() {
                 </td>
                 <td className="px-3.5 py-3 whitespace-nowrap">
                   {segmentLabel(m.segment) ? (
-                    <StatusPill variant="neutral">{segmentLabel(m.segment)}</StatusPill>
+                    <StatusPill variant="neutral">
+                      {segmentLabel(m.segment)}
+                    </StatusPill>
                   ) : (
                     <span className="text-[13px] text-[var(--mut)]">—</span>
                   )}
@@ -254,7 +258,9 @@ export default function AdminMemberPage() {
                   {m.balance.toLocaleString("id-ID")}
                 </td>
                 <td className="px-3.5 py-3">
-                  <StatusPill variant={levelVariant(m.level)}>{m.level}</StatusPill>
+                  <StatusPill variant={levelVariant(m.level)}>
+                    {m.level}
+                  </StatusPill>
                 </td>
                 <td className="px-3.5 py-3 text-[13px] text-[var(--mut)] whitespace-nowrap">
                   {m.source === "SM" ? "Kasir" : "Mandiri"}
@@ -277,14 +283,11 @@ export default function AdminMemberPage() {
                     >
                       <QrCode size={16} />
                     </button>
-                    {isSM && (!session?.user?.branchId || m.branch?.id === session.user.branchId) ? (
+                    {isSM && (!userBranchId || m.branch?.id === userBranchId) ? (
                       <>
                         <button
                           type="button"
-                          onClick={() => {
-                            setEditingMember(m);
-                            setFormModalOpen(true);
-                          }}
+                          onClick={() => onEditMember?.(m)}
                           className="p-2 rounded-[10px] text-[var(--mut)] hover:text-[var(--ink)] hover:bg-[var(--bg)] transition-colors cursor-pointer"
                           title="Edit Data Member"
                         >
@@ -299,7 +302,11 @@ export default function AdminMemberPage() {
                               ? "text-[var(--mut)] hover:text-[var(--bad)] hover:bg-[var(--badbg)]"
                               : "text-[var(--bad)] hover:text-[var(--brand)] hover:bg-[var(--mint)]"
                           }`}
-                          title={m.isActive ? "Nonaktifkan Member" : "Aktifkan Member"}
+                          title={
+                            m.isActive
+                              ? "Nonaktifkan Member"
+                              : "Aktifkan Member"
+                          }
                         >
                           <Power size={16} />
                         </button>
@@ -355,6 +362,89 @@ export default function AdminMemberPage() {
           onClose={() => setSelectedForCard(null)}
         />
       )}
+    </>
+  );
+}
+
+export default function AdminMemberPage() {
+  const { data: session, status } = useSession();
+  const role = session?.user?.role;
+  const isSM = role === "SM";
+
+  const [totalCount, setTotalCount] = useState(0);
+  const [formModalOpen, setFormModalOpen] = useState(false);
+  const [editingMember, setEditingMember] = useState<MemberItem | null>(null);
+  const [reloadSignal, setReloadSignal] = useState(0);
+
+  if (status === "loading" && !role) {
+    return (
+      <div>
+        <PageHeader title="Data member" subtitle="Memuat sesi..." />
+        <div
+          className="bg-[var(--card)] border border-[var(--line)] rounded-[20px] py-14 text-center text-[var(--mut)]"
+          style={{ boxShadow: "var(--sh)" }}
+        >
+          <Loader2
+            size={24}
+            className="animate-spin mx-auto mb-2 text-[var(--brand)]"
+          />
+          Memuat data member...
+        </div>
+      </div>
+    );
+  }
+
+  // GM: 3-level drill-down Kartu Brand -> Kartu Outlet -> Total Member + Top 10 + Tabel Member (read-only + cetak QR)
+  if (role === "GM") {
+    return (
+      <GmDrilldownView
+        mode="member"
+        pageTitle="Data member"
+        renderOutletContent={({ brandId, branchId }) => (
+          <MemberTableSection
+            key={`${brandId}-${branchId}`}
+            isSM={false}
+            brandId={brandId}
+            branchId={branchId}
+          />
+        )}
+      />
+    );
+  }
+
+  // SM: tetap langsung melihat data outletnya sendiri dengan hak kelola penuh
+  return (
+    <div>
+      <PageHeader
+        title="Data member"
+        subtitle={`${totalCount} member terdaftar di outlet`}
+        actions={
+          isSM ? (
+            <button
+              type="button"
+              onClick={() => {
+                setEditingMember(null);
+                setFormModalOpen(true);
+              }}
+              className="inline-flex items-center gap-2 bg-[var(--btn)] text-white rounded-[12px] px-4 py-2.5 text-[14px] font-semibold cursor-pointer hover:opacity-95 transition-opacity"
+            >
+              <UserPlus size={17} />
+              Tambah member baru
+            </button>
+          ) : undefined
+        }
+      />
+
+      <MemberTableSection
+        isSM={isSM}
+        userBranchId={session?.user?.branchId}
+        onTotalCountChange={setTotalCount}
+        externalReloadSignal={reloadSignal}
+        onEditMember={(member) => {
+          setEditingMember(member);
+          setFormModalOpen(true);
+        }}
+      />
 
       {formModalOpen && (
         <MemberFormModal
@@ -363,7 +453,7 @@ export default function AdminMemberPage() {
             setFormModalOpen(false);
             setEditingMember(null);
           }}
-          onSuccess={loadData}
+          onSuccess={() => setReloadSignal((n) => n + 1)}
         />
       )}
     </div>

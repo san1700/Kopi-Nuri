@@ -52,6 +52,12 @@ enum RewardKind {
   MERCH
 }
 
+enum MerchType {
+  KAOS
+  TOPI
+  TUMBLER
+}
+
 enum Shift {
   PAGI
   SIANG
@@ -63,6 +69,17 @@ enum WaStatus {
   SENT
   FAILED
   SKIPPED
+}
+
+enum ChatSessionStatus {
+  OPEN
+  ESCALATED
+}
+
+enum ChatMessageSender {
+  MEMBER
+  AI
+  SYSTEM
 }
 
 model Brand {
@@ -90,6 +107,7 @@ model Brand {
   waLogs            WaMessageLog[]
   otpCodes          OtpCode[]
   auditLogs         AuditLog[]
+  chatSessions      MemberChatSession[]
 }
 
 model Branch {
@@ -99,6 +117,7 @@ model Branch {
   slug         String              @unique
   name         String
   address      String?
+  smPhone      String?
   isActive     Boolean             @default(false)
   createdAt    DateTime            @default(now())
   users        User[]
@@ -108,6 +127,7 @@ model Branch {
   redemptions  Redemption[]
   rewardStocks BranchRewardStock[]
   auditLogs    AuditLog[]
+  chatSessions MemberChatSession[]
 
   @@index([brandId, isActive])
 }
@@ -158,6 +178,7 @@ model Member {
   ledger       PointLedger[]
   redemptions  Redemption[]
   waLogs       WaMessageLog[]
+  chatSessions MemberChatSession[]
 
   @@unique([brandId, phone])
   @@unique([brandId, code])
@@ -229,6 +250,7 @@ model Reward {
   stock             Int?
   category          RewardCategory?
   kind              RewardKind          @default(SINGLE)
+  merchType         MerchType?
   isBundleOption    Boolean             @default(false)
   isRedeemableAlone Boolean             @default(true)
   isActive          Boolean             @default(true)
@@ -365,4 +387,36 @@ model AuditLog {
 
   @@index([brandId, branchId, createdAt])
   @@index([actorId, createdAt])
+}
+
+model MemberChatSession {
+  id               String              @id @default(cuid())
+  brandId          String
+  brand            Brand               @relation(fields: [brandId], references: [id])
+  branchId         String
+  branch           Branch              @relation(fields: [branchId], references: [id])
+  memberId         String
+  member           Member              @relation(fields: [memberId], references: [id])
+  status           ChatSessionStatus   @default(OPEN)
+  escalatedAt      DateTime?
+  escalationReason String?
+  escalatedToPhone String?
+  createdAt        DateTime            @default(now())
+  updatedAt        DateTime            @updatedAt
+  messages         MemberChatMessage[]
+
+  @@index([memberId, updatedAt])
+  @@index([brandId, branchId, createdAt])
+}
+
+model MemberChatMessage {
+  id              String            @id @default(cuid())
+  sessionId       String
+  session         MemberChatSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  sender          ChatMessageSender
+  content         String
+  needsEscalation Boolean           @default(false)
+  createdAt       DateTime          @default(now())
+
+  @@index([sessionId, createdAt])
 }

@@ -5,7 +5,7 @@ import Image from "next/image";
 import { getMemberHome, pollMemberBalance } from "@/app/actions/member-portal";
 import { toast } from "sonner";
 import { BottomNav } from "@/components/member/bottom-nav";
-import { Loader2, X, ZoomIn, ArrowUpRight, ArrowDownLeft, Sparkles, AlertCircle } from "lucide-react";
+import { Loader2, X, ZoomIn, ArrowUpRight, ArrowDownLeft, Sparkles, AlertCircle, Trophy } from "lucide-react";
 import Link from "next/link";
 
 type LedgerType = "EARN" | "BONUS" | "REDEEM" | "ADJUST";
@@ -44,6 +44,10 @@ interface HomeData {
     totalEarned: number;
   };
   qrDataUrl: string;
+  topMembers?: {
+    rank: number;
+    name: string;
+  }[];
   recentLedger: ActivityItem[];
 }
 
@@ -222,7 +226,7 @@ export default function BerandaPage() {
     );
   }
 
-  const { member, levelInfo, qrDataUrl, recentLedger, brand, branch } = data;
+  const { member, levelInfo, qrDataUrl, topMembers = [], recentLedger, brand, branch } = data;
   const brandName = brand?.name || "Kopi Nuri Indonesia";
   const brandLogo = brand ? brand.logoUrl : "/logo.png";
   const isKopiNuri =
@@ -435,6 +439,63 @@ export default function BerandaPage() {
             <p className="text-[12px] text-[var(--brand)] font-bold">
               ✓ Anda telah mencapai level tertinggi!
             </p>
+          )}
+        </section>
+
+        {/* Kartu Pengumuman Top 5 Member Level Tertinggi per Brand */}
+        <section
+          aria-label="Pengumuman Top 5 Member"
+          className="mx-4 mt-3.5 bg-[var(--card)] border border-[var(--line)] rounded-[20px] p-4.5 shadow-[var(--sh)]"
+        >
+          <div className="flex items-center justify-between gap-2 mb-3">
+            <div className="flex items-center gap-2 min-w-0">
+              <div className="w-7 h-7 rounded-[9px] bg-[var(--in)] border border-[var(--line)] text-[var(--brand)] flex items-center justify-center flex-shrink-0">
+                <Trophy className="w-3.5 h-3.5 stroke-[2.25]" />
+              </div>
+              <div className="min-w-0">
+                <h3 className="text-[13px] font-bold text-[var(--ink)] truncate">
+                  Top 5 Member Teratas
+                </h3>
+                <p className="text-[11px] text-[var(--mut)] truncate">
+                  Peringkat level tertinggi • {brandName}
+                </p>
+              </div>
+            </div>
+          </div>
+
+          {topMembers.length === 0 ? (
+            <div className="py-4 text-center text-[var(--mut)] text-[12.5px]">
+              Belum ada peringkat member saat ini
+            </div>
+          ) : (
+            <ol className="divide-y divide-[var(--line)]">
+              {topMembers.map((entry) => {
+                const rankBadgeClass =
+                  entry.rank === 1
+                    ? "bg-amber-100 text-amber-800 border-amber-300"
+                    : entry.rank === 2
+                      ? "bg-stone-200 text-stone-700 border-stone-300"
+                      : entry.rank === 3
+                        ? "bg-orange-100 text-orange-800 border-orange-300"
+                        : "bg-[var(--in)] text-[var(--mut)] border-[var(--line)]";
+
+                return (
+                  <li
+                    key={entry.rank}
+                    className="flex items-center gap-3 py-2.5 first:pt-0 last:pb-0"
+                  >
+                    <span
+                      className={`w-6 h-6 rounded-full border text-[11px] font-extrabold flex items-center justify-center flex-shrink-0 tabular-nums ${rankBadgeClass}`}
+                    >
+                      {entry.rank}
+                    </span>
+                    <span className="text-[12.5px] font-semibold text-[var(--ink)] truncate">
+                      {entry.name.replace(/_/g, " ").trim() || entry.name}
+                    </span>
+                  </li>
+                );
+              })}
+            </ol>
           )}
         </section>
 

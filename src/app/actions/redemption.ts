@@ -77,6 +77,7 @@ export async function cancelRedemption(params: {
     actorBranchId: user.branchId,
   });
 
+  revalidatePath("/kasir/voucher");
   revalidatePath("/kasir/tukar");
   revalidatePath("/kasir/riwayat");
   revalidatePath("/admin/riwayat");
@@ -84,6 +85,8 @@ export async function cancelRedemption(params: {
   revalidatePath("/admin/stok-merch");
   revalidatePath("/admin/audit");
   revalidatePath("/admin/laporan");
+  revalidatePath("/member/voucher");
+  revalidatePath("/member/riwayat");
 
   return result;
 }
@@ -95,23 +98,36 @@ export async function getVoucherDetail(voucherCode: string) {
   const user = await requireOutletOperator();
   return await getVoucherDetailByCode(voucherCode, {
     brandId: user.brandId,
+    branchId: user.branchId,
   });
 }
 
 /**
- * Validasi dan Tandai Voucher Sudah Dipakai (hanya SM atau CASHIER; GM ditolak)
+ * Validasi dan ACC Voucher oleh Kasir/SM menjadi USED (hanya SM atau CASHIER; GM ditolak)
  */
-export async function validateAndUseVoucher(voucherCode: string) {
+export async function validateAndUseVoucher(
+  input: string | { voucherCode: string; shift?: Shift }
+) {
   const user = await requireOutletOperator();
+  const voucherCode = typeof input === "string" ? input : input.voucherCode;
+  const shift = typeof input === "string" ? undefined : input.shift;
 
   const result = await executeValidateVoucher({
     voucherCode,
     actorId: user.id,
     actorBrandId: user.brandId,
+    actorBranchId: user.branchId,
+    shift,
   });
 
   revalidatePath("/kasir/voucher");
+  revalidatePath("/kasir/tukar");
+  revalidatePath("/kasir/riwayat");
   revalidatePath("/admin/riwayat");
+  revalidatePath("/admin/stok-merch");
+  revalidatePath("/admin/laporan");
+  revalidatePath("/member/voucher");
+  revalidatePath("/member/riwayat");
 
   return result;
 }

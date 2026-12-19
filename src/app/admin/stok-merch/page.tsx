@@ -1,8 +1,22 @@
 "use client";
 
-import { useState, useEffect, useCallback, useTransition } from "react";
-import { PackageCheck, Save, Loader2, RefreshCw } from "lucide-react";
+import { useState, useEffect, useCallback, useTransition, type ReactNode } from "react";
+import { MerchType } from "@prisma/client";
+import {
+  PackageCheck,
+  Save,
+  Loader2,
+  RefreshCw,
+  Shirt,
+  Tag,
+  CupSoda,
+} from "lucide-react";
 import { getOutletMerchStocks, updateOutletMerchStock } from "@/app/actions/reward";
+import {
+  MERCH_TYPE_LABELS,
+  groupMerchItemsByType,
+  type MerchTypeGroup,
+} from "@/lib/reward-tiers";
 import { toast } from "sonner";
 import {
   PageHeader,
@@ -15,9 +29,110 @@ interface MerchStockItem {
   name: string;
   description: string | null;
   pointsCost: number;
+  merchType: MerchType | null;
   isActive: boolean;
   outletStock: number;
   hasOverride: boolean;
+}
+
+const SECTION_ICONS: Record<MerchType, ReactNode> = {
+  KAOS: <Shirt size={18} />,
+  TOPI: <Tag size={18} />,
+  TUMBLER: <CupSoda size={18} />,
+};
+
+interface MerchStockCardProps {
+  item: MerchStockItem;
+  icon: ReactNode;
+  typeLabel?: string;
+  role: string;
+  draftValue: string;
+  isPending: boolean;
+  onDraftChange: (rewardId: string, val: string) => void;
+  onSave: (rewardId: string) => void;
+}
+
+function MerchStockCard({
+  item,
+  icon,
+  typeLabel,
+  role,
+  draftValue,
+  isPending,
+  onDraftChange,
+  onSave,
+}: MerchStockCardProps) {
+  return (
+    <div
+      className="bg-[var(--card)] border border-[var(--line)] rounded-[20px] p-5 flex flex-col justify-between gap-4"
+      style={{ boxShadow: "var(--sh)" }}
+    >
+      <div>
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <span className="w-9 h-9 rounded-[11px] bg-[var(--in)] border border-[var(--line)] text-[var(--brand)] grid place-items-center">
+              {icon}
+            </span>
+            {typeLabel && (
+              <span className="text-[11px] font-bold px-2 py-0.5 rounded-md bg-[var(--in)] border border-[var(--line)] text-[var(--mut)]">
+                {typeLabel}
+              </span>
+            )}
+          </div>
+          <StatusPill variant={item.isActive ? "success" : "neutral"}>
+            {item.isActive ? "Aktif di Katalog" : "Nonaktif"}
+          </StatusPill>
+        </div>
+        <h3 className="font-bold text-[16px] tracking-[-0.015em] text-[var(--ink)] mt-3">
+          {item.name}
+        </h3>
+        {item.description && (
+          <p className="text-[12.5px] font-normal text-[var(--mut)] mt-1">
+            {item.description}
+          </p>
+        )}
+        <b className="block text-[21px] font-bold tracking-[-0.02em] text-[var(--brand)] mt-2 tabular-nums">
+          {item.pointsCost.toLocaleString("id-ID")} poin
+        </b>
+      </div>
+
+      {role === "SM" ? (
+        <div className="pt-3 border-t border-[var(--line)] flex items-end gap-2">
+          <label className="flex-1 text-[12px] font-semibold text-[var(--mut)]">
+            Stok outlet ini
+            <input
+              type="number"
+              min={0}
+              value={draftValue}
+              onChange={(e) => onDraftChange(item.rewardId, e.target.value)}
+              className="mt-1 w-full border border-[var(--line)] bg-[var(--in)] text-[var(--ink)] rounded-[10px] px-3 py-2 text-[14px] font-mono font-bold"
+            />
+          </label>
+          <button
+            type="button"
+            disabled={isPending}
+            onClick={() => onSave(item.rewardId)}
+            className="inline-flex items-center gap-1.5 bg-[var(--btn)] text-white rounded-[10px] px-3.5 py-2.5 text-[13px] font-semibold cursor-pointer disabled:opacity-50"
+          >
+            <Save size={15} />
+            Simpan
+          </button>
+        </div>
+      ) : (
+        <div className="pt-3 border-t border-[var(--line)] flex items-center justify-between">
+          <div>
+            <span className="block text-[11.5px] font-semibold text-[var(--mut)]">
+              Stok outlet ini
+            </span>
+            <span className="font-mono text-[21px] font-bold text-[var(--ink)] tabular-nums">
+              {item.outletStock} pcs
+            </span>
+          </div>
+          <StatusPill variant="neutral">Lihat saja</StatusPill>
+        </div>
+      )}
+    </div>
+  );
 }
 
 export default function AdminStokMerchPage() {
@@ -26,7 +141,8 @@ export default function AdminStokMerchPage() {
   const [branches, setBranches] = useState<
     Array<{ id: string; name: string; isActive: boolean }>
   >([]);
-  const [items, setItems] = useState<MerchStockItem[]>([]);
+  const [groups, setGroups] = useState<MerchTypeGroup<MerchStockItem>[]>([]);
+  const [uncategorized, setUncategorized] = useState<MerchStockItem[]>([]);
   const [drafts, setDrafts] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(true);
   const [isPending, startTransition] = useTransition();
@@ -39,7 +155,12 @@ export default function AdminStokMerchPage() {
         setRole(res.role);
         setBranchId(res.branch.id);
         setBranches(res.branches);
-        setItems(res.items);
+        const grouped = res.groups
+          ? { groups: res.groups, uncategorized: res.uncategorized ?? [] }
+          : groupMerchItemsByType(res.items);
+        setGroups(grouped.groups);
+        setUncategorized(grouped.uncategorized);
+
         const initDrafts: Record<string, string> = {};
         for (const it of res.items) {
           initDrafts[it.rewardId] = String(it.outletStock);
@@ -60,6 +181,13 @@ export default function AdminStokMerchPage() {
   useEffect(() => {
     return loadData();
   }, [loadData]);
+
+  function handleDraftChange(rewardId: string, val: string) {
+    setDrafts((prev) => ({
+      ...prev,
+      [rewardId]: val,
+    }));
+  }
 
   function handleSave(rewardId: string) {
     const val = parseInt((drafts[rewardId] ?? "0").replace(/\D/g, ""), 10);
@@ -83,14 +211,17 @@ export default function AdminStokMerchPage() {
     });
   }
 
+  const displayGroups =
+    groups.length > 0 ? groups : groupMerchItemsByType<MerchStockItem>([]).groups;
+
   return (
     <div>
       <PageHeader
         title="Stok merchandise"
         subtitle={
           role === "GM"
-            ? "Pantau stok per outlet (lihat saja)"
-            : "Kelola ketersediaan stok merch outlet"
+            ? "Pantau stok Kaos, Topi, dan Tumbler per outlet (lihat saja)"
+            : "Kelola ketersediaan stok Kaos, Topi, dan Tumbler outlet"
         }
         actions={
           <div className="flex flex-wrap items-center gap-2">
@@ -98,7 +229,10 @@ export default function AdminStokMerchPage() {
               <select
                 aria-label="Pilih Outlet"
                 value={branchId}
-                onChange={(e) => loadData(e.target.value)}
+                onChange={(e) => {
+                  setLoading(true);
+                  loadData(e.target.value);
+                }}
                 className="border border-[var(--line)] bg-[var(--card)] text-[var(--ink)] rounded-[12px] px-3 py-2 text-[13.5px] font-semibold"
               >
                 {branches.map((b) => (
@@ -110,7 +244,10 @@ export default function AdminStokMerchPage() {
             )}
             <button
               type="button"
-              onClick={() => loadData(role === "GM" ? branchId : undefined)}
+              onClick={() => {
+                setLoading(true);
+                loadData(role === "GM" ? branchId : undefined);
+              }}
               disabled={loading}
               className="inline-flex items-center gap-2 border border-[var(--line)] bg-[var(--card)] text-[var(--ink)] rounded-[12px] px-3.5 py-2.5 text-[14px] font-semibold cursor-pointer disabled:opacity-50"
             >
@@ -129,85 +266,96 @@ export default function AdminStokMerchPage() {
           <Loader2 size={24} className="animate-spin mx-auto mb-2 text-[var(--brand)]" />
           Memuat daftar merchandise...
         </div>
-      ) : items.length === 0 ? (
-        <div
-          className="bg-[var(--card)] border border-[var(--line)] rounded-[20px] p-6"
-          style={{ boxShadow: "var(--sh)" }}
-        >
-          <EmptyState
-            icon={<PackageCheck size={24} />}
-            title="Belum ada item merchandise untuk brand ini"
-            description="GM dapat menambahkan item reward bertipe MERCH di menu Katalog Reward."
-          />
-        </div>
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-          {items.map((it) => (
-            <div
-              key={it.rewardId}
-              className="bg-[var(--card)] border border-[var(--line)] rounded-[20px] p-5 flex flex-col justify-between gap-4"
-              style={{ boxShadow: "var(--sh)" }}
+        <div className="space-y-8">
+          {displayGroups.map((group) => (
+            <section
+              key={group.type}
+              aria-labelledby={`merch-group-${group.type.toLowerCase()}`}
+              className="space-y-3"
             >
-              <div>
-                <div className="flex items-center justify-between gap-2">
-                  <span className="w-9 h-9 rounded-[11px] bg-[var(--in)] border border-[var(--line)] text-[var(--brand)] grid place-items-center">
-                    <PackageCheck size={18} />
+              <div className="flex items-center justify-between gap-3">
+                <div className="flex items-center gap-2.5">
+                  <span className="w-8 h-8 rounded-[10px] bg-[var(--mint)] text-[var(--brand)] grid place-items-center">
+                    {SECTION_ICONS[group.type]}
                   </span>
-                  <StatusPill variant={it.isActive ? "success" : "neutral"}>
-                    {it.isActive ? "Aktif di Katalog" : "Nonaktif"}
-                  </StatusPill>
+                  <h2
+                    id={`merch-group-${group.type.toLowerCase()}`}
+                    className="text-[17px] font-bold tracking-[-0.015em] text-[var(--ink)]"
+                  >
+                    {group.label}
+                  </h2>
                 </div>
-                <h3 className="font-bold text-[16px] tracking-[-0.015em] text-[var(--ink)] mt-3">{it.name}</h3>
-                {it.description && (
-                  <p className="text-[12.5px] font-normal text-[var(--mut)] mt-1">{it.description}</p>
-                )}
-                <b className="block text-[21px] font-bold tracking-[-0.02em] text-[var(--brand)] mt-2 tabular-nums">
-                  {it.pointsCost.toLocaleString("id-ID")} poin
-                </b>
+                <StatusPill variant={group.items.length > 0 ? "success" : "neutral"}>
+                  {group.items.length} item
+                </StatusPill>
               </div>
 
-              {role === "SM" ? (
-                <div className="pt-3 border-t border-[var(--line)] flex items-end gap-2">
-                  <label className="flex-1 text-[12px] font-semibold text-[var(--mut)]">
-                    Stok outlet ini
-                    <input
-                      type="number"
-                      min={0}
-                      value={drafts[it.rewardId] ?? String(it.outletStock)}
-                      onChange={(e) =>
-                        setDrafts((prev) => ({
-                          ...prev,
-                          [it.rewardId]: e.target.value,
-                        }))
-                      }
-                      className="mt-1 w-full border border-[var(--line)] bg-[var(--in)] text-[var(--ink)] rounded-[10px] px-3 py-2 text-[14px] font-mono font-bold"
-                    />
-                  </label>
-                  <button
-                    type="button"
-                    disabled={isPending}
-                    onClick={() => handleSave(it.rewardId)}
-                    className="inline-flex items-center gap-1.5 bg-[var(--btn)] text-white rounded-[10px] px-3.5 py-2.5 text-[13px] font-semibold cursor-pointer disabled:opacity-50"
-                  >
-                    <Save size={15} />
-                    Simpan
-                  </button>
+              {group.items.length === 0 ? (
+                <div
+                  className="bg-[var(--card)] border border-[var(--line)] rounded-[20px] p-5"
+                  style={{ boxShadow: "var(--sh)" }}
+                >
+                  <EmptyState
+                    icon={SECTION_ICONS[group.type]}
+                    title={`Belum ada item ${group.label}`}
+                    description={`GM dapat menambahkan varian ${group.label} pada menu Katalog Reward.`}
+                  />
                 </div>
               ) : (
-                <div className="pt-3 border-t border-[var(--line)] flex items-center justify-between">
-                  <div>
-                    <span className="block text-[11.5px] font-semibold text-[var(--mut)]">
-                      Stok outlet ini
-                    </span>
-                    <span className="font-mono text-[21px] font-bold text-[var(--ink)] tabular-nums">
-                      {it.outletStock} pcs
-                    </span>
-                  </div>
-                  <StatusPill variant="neutral">Lihat saja</StatusPill>
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                  {group.items.map((it) => (
+                    <MerchStockCard
+                      key={it.rewardId}
+                      item={it}
+                      icon={SECTION_ICONS[group.type]}
+                      typeLabel={MERCH_TYPE_LABELS[group.type]}
+                      role={role}
+                      draftValue={drafts[it.rewardId] ?? String(it.outletStock)}
+                      isPending={isPending}
+                      onDraftChange={handleDraftChange}
+                      onSave={handleSave}
+                    />
+                  ))}
                 </div>
               )}
-            </div>
+            </section>
           ))}
+
+          {uncategorized.length > 0 && (
+            <section aria-labelledby="merch-group-lainnya" className="space-y-3">
+              <div className="flex items-center justify-between gap-3">
+                <div className="flex items-center gap-2.5">
+                  <span className="w-8 h-8 rounded-[10px] bg-[var(--in)] border border-[var(--line)] text-[var(--mut)] grid place-items-center">
+                    <PackageCheck size={18} />
+                  </span>
+                  <h2
+                    id="merch-group-lainnya"
+                    className="text-[17px] font-bold tracking-[-0.015em] text-[var(--ink)]"
+                  >
+                    Merchandise Lainnya
+                  </h2>
+                </div>
+                <StatusPill variant="neutral">
+                  {uncategorized.length} item
+                </StatusPill>
+              </div>
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                {uncategorized.map((it) => (
+                  <MerchStockCard
+                    key={it.rewardId}
+                    item={it}
+                    icon={<PackageCheck size={18} />}
+                    role={role}
+                    draftValue={drafts[it.rewardId] ?? String(it.outletStock)}
+                    isPending={isPending}
+                    onDraftChange={handleDraftChange}
+                    onSave={handleSave}
+                  />
+                ))}
+              </div>
+            </section>
+          )}
         </div>
       )}
     </div>

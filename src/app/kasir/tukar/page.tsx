@@ -20,13 +20,21 @@ import { getRewardsList } from "@/app/actions/reward";
 import { redeemReward } from "@/app/actions/redemption";
 import { CameraScannerModal } from "@/components/camera-scanner-modal";
 import { VoucherCardModal } from "@/components/voucher-card-modal";
+import { getDefaultWibShift } from "@/lib/format";
 import { toast } from "sonner";
 import {
   PageHeader,
   StatusPill,
   EmptyState,
   SegmentedControl,
+  FilterChips,
 } from "@/components/ui/kopi-ui";
+import {
+  BUNDLE_SLOT_LABELS,
+  RewardTierFilter,
+  countRewardsByPointTier,
+  filterRewardsByPointTier,
+} from "@/lib/reward-tiers";
 
 interface RewardItem {
   id: string;
@@ -53,18 +61,6 @@ interface IssuedVoucher {
   newBalance?: number;
   createdAt: Date | string;
   qrDataUrl: string;
-}
-
-function getDefaultWibShift(): Shift {
-  const hourStr = new Intl.DateTimeFormat("en-US", {
-    timeZone: "Asia/Jakarta",
-    hour: "numeric",
-    hour12: false,
-  }).format(new Date());
-  const hour = Number(hourStr) % 24;
-  if (hour >= 6 && hour < 14) return "PAGI";
-  if (hour >= 14 && hour < 22) return "SIANG";
-  return "MALAM";
 }
 
 const CATEGORY_SECTIONS: Array<{
@@ -103,12 +99,14 @@ const CATEGORY_SECTIONS: Array<{
 export default function KasirTukarRewardPage() {
   const [searchInput, setSearchInput] = useState("");
   const [searching, setSearching] = useState(false);
+  const [detectedVoucherCode, setDetectedVoucherCode] = useState<string | null>(null);
   const [member, setMember] = useState<CashierMemberProfile | null>(null);
   const [shift, setShift] = useState<Shift>(getDefaultWibShift);
   const [cameraModalOpen, setCameraModalOpen] = useState(false);
   const searchInputRef = useRef<HTMLInputElement>(null);
 
   const [rewards, setRewards] = useState<RewardItem[]>([]);
+  const [tierFilter, setTierFilter] = useState<RewardTierFilter>("ALL");
   const [loadingRewards, setLoadingRewards] = useState(true);
   const redeemMinPoints = 100;
 
@@ -157,6 +155,8 @@ export default function KasirTukarRewardPage() {
   const snackOptions = rewards.filter((r) => r.isBundleOption && r.category === "SNACK");
   const foodOptions = rewards.filter((r) => r.isBundleOption && r.category === "FOOD");
   const displayRewards = rewards.filter((r) => r.isRedeemableAlone);
+  const tierCounts = countRewardsByPointTier(displayRewards);
+  const filteredDisplayRewards = filterRewardsByPointTier(displayRewards, tierFilter);
 
   async function handleSearch(codeToSearch?: string) {
     const query = (codeToSearch ?? searchInput).trim();
@@ -166,6 +166,17 @@ export default function KasirTukarRewardPage() {
       return;
     }
 
+    const normalized = query.toUpperCase().replace(/\s+/g, "");
+    if (normalized.startsWith("VCR-")) {
+      setDetectedVoucherCode(normalized);
+      setMember(null);
+      toast.info(
+        `Kode Voucher ${normalized} terdeteksi. Buka halaman Scan Voucher untuk ACC penukaran.`
+      );
+      return;
+    }
+
+    setDetectedVoucherCode(null);
     setSearching(true);
     try {
       const res = await findMemberForCashier(query);
@@ -358,7 +369,29 @@ export default function KasirTukarRewardPage() {
             <Camera size={16} />
             Kamera
           </button>
+          <Link
+            href="/kasir/voucher"
+            className="inline-flex items-center gap-1.5 border border-[var(--brand)]/30 bg-[var(--mint)] text-[var(--brand)] rounded-[12px] px-3.5 py-2.5 text-[13.5px] font-semibold hover:opacity-90"
+          >
+            Scan Voucher (VCR-)
+            <ArrowRight size={14} />
+          </Link>
         </div>
+
+        {detectedVoucherCode && (
+          <div className="mt-3 px-4 py-3 rounded-[12px] bg-[var(--warnbg)] border border-[var(--warn)]/30 text-[var(--ink)] text-[13px] flex flex-wrap items-center justify-between gap-2">
+            <span>
+              Kode <b className="font-mono">{detectedVoucherCode}</b> adalah Voucher Member. Lanjutkan validasi &amp; ACC di halaman Scan Voucher.
+            </span>
+            <Link
+              href={`/kasir/voucher?code=${encodeURIComponent(detectedVoucherCode)}`}
+              className="inline-flex items-center gap-1.5 bg-[var(--btn)] text-white rounded-[10px] px-3 py-1.5 text-[12.5px] font-bold"
+            >
+              Buka Scan Voucher
+              <ArrowRight size={14} />
+            </Link>
+          </div>
+        )}
 
         {/* Profil Member Terpilih */}
         {member && (
@@ -403,10 +436,10 @@ export default function KasirTukarRewardPage() {
       </div>
 
       {/* Header Pilihan Reward */}
-      <div className="flex items-center justify-between gap-2 mt-5 mb-3.5">
+      <div className="flex flex-wrap items-center justify-between gap-2 mt-5 mb-3">
         <h2 className="text-[16.5px] font-bold tracking-[-0.02em] text-[var(--ink)] flex items-center gap-2">
           Pilihan reward
-          <StatusPill variant="success">{displayRewards.length} produk</StatusPill>
+          <StatusPill variant="success">{filteredDisplayRewards.length} produk</StatusPill>
         </h2>
         <button
           type="button"
@@ -419,6 +452,21 @@ export default function KasirTukarRewardPage() {
         </button>
       </div>
 
+      {!loadingRewards && displayRewards.length > 0 && (
+        <div className="mb-4">
+          <FilterChips
+            value={tierFilter}
+            onChange={setTierFilter}
+            options={[
+              { label: `Semua (${tierCounts.ALL})`, value: "ALL" },
+              { label: `100 Poin (${tierCounts["100"]})`, value: "100" },
+              { label: `500 Poin (${tierCounts["500"]})`, value: "500" },
+              { label: `1000 Poin (${tierCounts["1000"]})`, value: "1000" },
+            ]}
+          />
+        </div>
+      )}
+
       {/* Daftar Reward Per Kategori */}
       {loadingRewards ? (
         <div
@@ -428,29 +476,37 @@ export default function KasirTukarRewardPage() {
           <Loader2 size={24} className="animate-spin mx-auto mb-2 text-[var(--brand)]" />
           Memuat katalog reward...
         </div>
-      ) : displayRewards.length === 0 ? (
+      ) : filteredDisplayRewards.length === 0 ? (
         <div
           className="bg-[var(--card)] border border-[var(--line)] rounded-[20px] p-5"
           style={{ boxShadow: "var(--sh)" }}
         >
           <EmptyState
             icon={<Gift size={24} />}
-            title="Belum ada reward aktif"
+            title={
+              displayRewards.length === 0
+                ? "Belum ada reward aktif"
+                : "Tidak ada reward pada paket poin ini"
+            }
             description={
-              <>
-                Tambahkan reward di menu{" "}
-                <Link href="/admin/reward" className="text-[var(--brand)] font-semibold hover:underline">
-                  Katalog reward
-                </Link>
-                .
-              </>
+              displayRewards.length === 0 ? (
+                <>
+                  Tambahkan reward di menu{" "}
+                  <Link href="/admin/reward" className="text-[var(--brand)] font-semibold hover:underline">
+                    Katalog reward
+                  </Link>
+                  .
+                </>
+              ) : (
+                "Pilih paket poin lain untuk melihat produk yang tersedia."
+              )
             }
           />
         </div>
       ) : (
         <div className="space-y-6">
           {CATEGORY_SECTIONS.map((sec) => {
-            const list = displayRewards.filter(sec.filter);
+            const list = filteredDisplayRewards.filter(sec.filter);
             if (list.length === 0) return null;
 
             return (
@@ -730,7 +786,7 @@ export default function KasirTukarRewardPage() {
                   {confirmBundleSelections.map((b) => (
                     <div key={b.slot} className="flex justify-between">
                       <span className="text-[var(--mut)]">
-                        {b.slot === "DRINK" ? "Minuman" : b.slot === "SNACK" ? "Snack" : "Makanan"}
+                        {BUNDLE_SLOT_LABELS[b.slot] ?? b.slot}
                       </span>
                       <b className="text-[var(--ink)]">{b.name}</b>
                     </div>

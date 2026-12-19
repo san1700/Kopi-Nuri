@@ -3,6 +3,7 @@
 import Image from "next/image";
 import { X, Printer, Copy, Check, Ticket, QrCode } from "lucide-react";
 import { formatTanggalWaktu } from "@/lib/format";
+import { BUNDLE_SLOT_LABELS } from "@/lib/reward-tiers";
 import { useState } from "react";
 import { toast } from "sonner";
 
@@ -98,7 +99,7 @@ export function VoucherCardModal({ voucher, onClose }: VoucherCardModalProps) {
                 <ul className="mt-1.5 space-y-0.5 text-[11px] text-emerald-100 print:text-black">
                   {voucher.items.map((it, idx) => (
                     <li key={idx}>
-                      • {it.slot === "DRINK" ? "Minuman" : it.slot === "SNACK" ? "Snack" : it.slot === "FOOD" ? "Makanan" : it.slot}: <b>{it.name}</b>
+                      • {BUNDLE_SLOT_LABELS[it.slot] ?? it.slot}: <b>{it.name}</b>
                     </li>
                   ))}
                 </ul>

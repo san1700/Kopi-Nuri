@@ -1,6 +1,9 @@
 import { PrismaClient, Role } from "@prisma/client";
 import { hash } from "bcryptjs";
-import { ensureBrandsOutletsAndSettings } from "./brand-outlet-data";
+import {
+  ensureBrandsOutletsAndSettings,
+  ensureOfficialKopiNuriRewards,
+} from "./brand-outlet-data";
 
 const prisma = new PrismaClient();
 
@@ -97,38 +100,8 @@ async function main() {
     }
   }
 
-  // 5. Katalog 18 reward resmi khusus Kopi Nuri Indonesia (brand lain belum di-seed)
-  const officialRewards = [
-    { name: "Coffee Milk", description: "Minuman reguler — Coffee Milk", pointsCost: 100, stock: null, category: "DRINK" as const, kind: "SINGLE" as const, isBundleOption: false, isRedeemableAlone: true, isActive: true },
-    { name: "Mineral Water", description: "Minuman reguler — Mineral Water", pointsCost: 100, stock: null, category: "DRINK" as const, kind: "SINGLE" as const, isBundleOption: true, isRedeemableAlone: true, isActive: true },
-    { name: "Tea Original", description: "Minuman reguler — Tea Original", pointsCost: 100, stock: null, category: "DRINK" as const, kind: "SINGLE" as const, isBundleOption: false, isRedeemableAlone: true, isActive: true },
-    { name: "Coffee Hazelnut", description: "Minuman reguler — Coffee Hazelnut", pointsCost: 500, stock: null, category: "DRINK" as const, kind: "SINGLE" as const, isBundleOption: true, isRedeemableAlone: true, isActive: true },
-    { name: "Coffee Caramel", description: "Minuman reguler — Coffee Caramel", pointsCost: 500, stock: null, category: "DRINK" as const, kind: "SINGLE" as const, isBundleOption: true, isRedeemableAlone: true, isActive: true },
-    { name: "Matcha", description: "Minuman reguler — Matcha", pointsCost: 500, stock: null, category: "DRINK" as const, kind: "SINGLE" as const, isBundleOption: true, isRedeemableAlone: true, isActive: true },
-    { name: "Mie Goreng", description: "Makanan — Mie Goreng", pointsCost: 500, stock: null, category: "FOOD" as const, kind: "SINGLE" as const, isBundleOption: false, isRedeemableAlone: true, isActive: true },
-    { name: "Mie Rebus", description: "Makanan — Mie Rebus", pointsCost: 500, stock: null, category: "FOOD" as const, kind: "SINGLE" as const, isBundleOption: false, isRedeemableAlone: true, isActive: true },
-    { name: "Tahu Cabe Garam", description: "Snack — Tahu Cabe Garam", pointsCost: 500, stock: null, category: "SNACK" as const, kind: "SINGLE" as const, isBundleOption: true, isRedeemableAlone: true, isActive: true },
-    { name: "Mendoan", description: "Snack — Mendoan (pilihan Paket 1000 Poin)", pointsCost: 1000, stock: null, category: "SNACK" as const, kind: "SINGLE" as const, isBundleOption: true, isRedeemableAlone: false, isActive: true },
-    { name: "French Fries", description: "Snack — French Fries (pilihan Paket 1000 Poin)", pointsCost: 1000, stock: null, category: "SNACK" as const, kind: "SINGLE" as const, isBundleOption: true, isRedeemableAlone: false, isActive: true },
-    { name: "Pisang Goreng Ori", description: "Snack — Pisang Goreng Ori (pilihan Paket 1000 Poin)", pointsCost: 1000, stock: null, category: "SNACK" as const, kind: "SINGLE" as const, isBundleOption: true, isRedeemableAlone: false, isActive: true },
-    { name: "Dimsum", description: "Snack — Dimsum (pilihan Paket 1000 Poin)", pointsCost: 1000, stock: null, category: "SNACK" as const, kind: "SINGLE" as const, isBundleOption: true, isRedeemableAlone: false, isActive: true },
-    { name: "Chicken Katsu Black Pepper", description: "Makanan — Chicken Katsu Black Pepper (pilihan Paket 1000 Poin)", pointsCost: 1000, stock: null, category: "FOOD" as const, kind: "SINGLE" as const, isBundleOption: true, isRedeemableAlone: false, isActive: true },
-    { name: "Chicken Katsu Matah", description: "Makanan — Chicken Katsu Matah (pilihan Paket 1000 Poin)", pointsCost: 1000, stock: null, category: "FOOD" as const, kind: "SINGLE" as const, isBundleOption: true, isRedeemableAlone: false, isActive: true },
-    { name: "Nasi Goreng Nuri", description: "Makanan — Nasi Goreng Nuri (pilihan Paket 1000 Poin)", pointsCost: 1000, stock: null, category: "FOOD" as const, kind: "SINGLE" as const, isBundleOption: true, isRedeemableAlone: false, isActive: true },
-    { name: "Paket 1000 Poin", description: "Pilih tepat 1 Minuman + 1 Snack + 1 Makanan", pointsCost: 1000, stock: null, category: null, kind: "BUNDLE" as const, isBundleOption: false, isRedeemableAlone: true, isActive: true },
-    { name: "Merchandise Kopi Nuri", description: "Merchandise eksklusif Kopi Nuri", pointsCost: 1000, stock: 0, category: "MERCH" as const, kind: "MERCH" as const, isBundleOption: false, isRedeemableAlone: true, isActive: false },
-  ];
-
-  for (const r of officialRewards) {
-    const existing = await prisma.reward.findFirst({
-      where: { brandId: kopiNuri.id, name: r.name },
-    });
-    if (existing) {
-      await prisma.reward.update({ where: { id: existing.id }, data: { ...r, brandId: kopiNuri.id } });
-    } else {
-      await prisma.reward.create({ data: { ...r, brandId: kopiNuri.id } });
-    }
-  }
+  // 5. Katalog 18 reward resmi khusus Kopi Nuri Indonesia (paket poin 100 / 500 / 1000)
+  await ensureOfficialKopiNuriRewards(prisma, kopiNuri.id);
 
   console.log("Seed produksi selesai: 5 Brand, 16 Outlet, Staf, Setting, dan Katalog Kopi Nuri siap.");
 }

@@ -3,11 +3,25 @@
 import { useState } from "react";
 import { X, Gift, Save, Loader2 } from "lucide-react";
 import { toast } from "sonner";
-import { RewardCategory, RewardKind } from "@prisma/client";
+import { MerchType, RewardCategory, RewardKind } from "@prisma/client";
 import { createReward, updateReward, RewardFormData } from "@/app/actions/reward";
+import {
+  MERCH_TYPE_SECTIONS,
+  REWARD_POINT_TIERS,
+  RewardPointTier,
+  isValidRewardPointTier,
+} from "@/lib/reward-tiers";
+
+interface BrandOption {
+  id: string;
+  slug: string;
+  name: string;
+  isActive: boolean;
+}
 
 interface RewardFormModalProps {
   brandId?: string;
+  brands?: BrandOption[];
   initialData?: {
     id: string;
     brandId?: string;
@@ -17,6 +31,7 @@ interface RewardFormModalProps {
     stock?: number | null;
     category?: RewardCategory | null;
     kind?: RewardKind;
+    merchType?: MerchType | null;
     isBundleOption?: boolean;
     isRedeemableAlone?: boolean;
     isActive: boolean;
@@ -27,19 +42,39 @@ interface RewardFormModalProps {
 
 export function RewardFormModal({
   brandId,
+  brands = [],
   initialData,
   onClose,
   onSuccess,
 }: RewardFormModalProps) {
   const isEditing = !!initialData?.id;
+  const fallbackBrandId =
+    brands.find((b) => b.isActive)?.id ?? brands[0]?.id ?? "";
+  const resolvedInitialBrandId =
+    initialData?.brandId ??
+    (brandId && brandId !== "ALL" ? brandId : fallbackBrandId);
+
+  const [selectedBrandId, setSelectedBrandId] = useState<string>(
+    resolvedInitialBrandId
+  );
   const [name, setName] = useState(initialData?.name || "");
   const [description, setDescription] = useState(initialData?.description || "");
-  const [pointsCostStr, setPointsCostStr] = useState(
-    initialData?.pointsCost ? String(initialData.pointsCost) : "100"
-  );
+  const [pointsCost, setPointsCost] = useState<RewardPointTier>(() => {
+    if (initialData?.kind === "BUNDLE") return 1000;
+    const initialCost = initialData?.pointsCost;
+    return initialCost && isValidRewardPointTier(initialCost)
+      ? initialCost
+      : 100;
+  });
   const [kind, setKind] = useState<RewardKind>(initialData?.kind ?? "SINGLE");
   const [category, setCategory] = useState<RewardCategory | "">(
     initialData?.category ?? "DRINK"
+  );
+  const [merchType, setMerchType] = useState<MerchType | "">(
+    initialData?.merchType ??
+      (initialData?.kind === "MERCH" || initialData?.category === "MERCH"
+        ? "KAOS"
+        : "")
   );
   const [isBundleOption, setIsBundleOption] = useState<boolean>(
     initialData?.isBundleOption ?? false
@@ -59,20 +94,42 @@ export function RewardFormModal({
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  const showBrandSelect =
+    !isEditing && brands.length > 0 && (!brandId || brandId === "ALL");
+
+  const isMerch = kind === "MERCH" || category === "MERCH";
+
   function handleKindChange(nextKind: RewardKind) {
     setKind(nextKind);
     if (nextKind === "MERCH") {
       setCategory("MERCH");
+      if (!merchType) {
+        setMerchType("KAOS");
+      }
       setHasStockLimit(true);
       setIsBundleOption(false);
       setIsRedeemableAlone(true);
     } else if (nextKind === "BUNDLE") {
       setCategory("");
+      setMerchType("");
       setHasStockLimit(false);
       setIsBundleOption(false);
       setIsRedeemableAlone(true);
+      setPointsCost(1000);
     } else if (category === "MERCH" || !category) {
       setCategory("DRINK");
+      setMerchType("");
+    }
+  }
+
+  function handleCategoryChange(nextCategory: RewardCategory | "") {
+    setCategory(nextCategory);
+    if (nextCategory === "MERCH") {
+      if (!merchType) {
+        setMerchType("KAOS");
+      }
+    } else if (kind !== "MERCH") {
+      setMerchType("");
     }
   }
 
@@ -81,9 +138,20 @@ export function RewardFormModal({
     setError(null);
     setLoading(true);
 
-    const pointsCost = parseInt(pointsCostStr.replace(/\D/g, ""), 10) || 0;
-    if (pointsCost <= 0) {
-      setError("Biaya poin harus lebih dari 0");
+    if (!selectedBrandId || selectedBrandId === "ALL") {
+      setError("Pilih brand spesifik untuk reward ini");
+      setLoading(false);
+      return;
+    }
+
+    if (!isValidRewardPointTier(pointsCost)) {
+      setError("Paket poin wajib 100, 500, atau 1000 poin");
+      setLoading(false);
+      return;
+    }
+
+    if (kind === "BUNDLE" && pointsCost !== 1000) {
+      setError("Paket 1000 selalu bernilai 1.000 poin");
       setLoading(false);
       return;
     }
@@ -98,15 +166,22 @@ export function RewardFormModal({
       return;
     }
 
+    if (isMerch && !merchType) {
+      setError("Jenis merchandise wajib dipilih (Kaos, Topi, atau Tumbler)");
+      setLoading(false);
+      return;
+    }
+
     try {
       const data: RewardFormData = {
-        brandId: initialData?.brandId ?? brandId,
+        brandId: selectedBrandId,
         name: name.trim(),
         description: description.trim() || undefined,
         pointsCost,
         stock,
         kind,
         category: kind === "BUNDLE" ? null : category || null,
+        merchType: isMerch ? (merchType as MerchType) : null,
         isBundleOption: kind === "SINGLE" ? isBundleOption : false,
         isRedeemableAlone: kind === "SINGLE" ? isRedeemableAlone : true,
         isActive,
@@ -162,6 +237,27 @@ export function RewardFormModal({
             </div>
           )}
 
+          {showBrandSelect && (
+            <div>
+              <label className="block text-xs font-semibold text-[var(--mut)] uppercase tracking-wider mb-1">
+                Brand <span className="text-[var(--bad)]">*</span>
+              </label>
+              <select
+                value={selectedBrandId}
+                onChange={(e) => setSelectedBrandId(e.target.value)}
+                required
+                className="w-full px-3 py-2.5 rounded-[12px] border border-[var(--line)] bg-[var(--in)] text-[var(--ink)] text-sm"
+              >
+                {brands.map((b) => (
+                  <option key={b.id} value={b.id}>
+                    {b.name}
+                    {b.isActive ? "" : " (Nonaktif)"}
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
+
           <div>
             <label className="block text-xs font-semibold text-[var(--mut)] uppercase tracking-wider mb-1">
               Nama Produk / Reward <span className="text-[var(--bad)]">*</span>
@@ -200,7 +296,9 @@ export function RewardFormModal({
               <select
                 value={kind === "BUNDLE" ? "" : category}
                 disabled={kind === "BUNDLE"}
-                onChange={(e) => setCategory(e.target.value as RewardCategory | "")}
+                onChange={(e) =>
+                  handleCategoryChange(e.target.value as RewardCategory | "")
+                }
                 className="w-full px-3 py-2.5 rounded-[12px] border border-[var(--line)] bg-[var(--in)] text-[var(--ink)] text-sm disabled:opacity-50"
               >
                 {kind === "BUNDLE" ? (
@@ -217,6 +315,31 @@ export function RewardFormModal({
             </div>
           </div>
 
+          {isMerch && (
+            <div>
+              <label
+                htmlFor="reward-merch-type"
+                className="block text-xs font-semibold text-[var(--mut)] uppercase tracking-wider mb-1"
+              >
+                Jenis Merchandise <span className="text-[var(--bad)]">*</span>
+              </label>
+              <select
+                id="reward-merch-type"
+                value={merchType}
+                onChange={(e) => setMerchType(e.target.value as MerchType | "")}
+                required
+                className="w-full px-3 py-2.5 rounded-[12px] border border-[var(--line)] bg-[var(--in)] text-[var(--ink)] text-sm"
+              >
+                <option value="">Pilih jenis merchandise</option>
+                {MERCH_TYPE_SECTIONS.map((sec) => (
+                  <option key={sec.type} value={sec.type}>
+                    {sec.label}
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
+
           <div>
             <label className="block text-xs font-semibold text-[var(--mut)] uppercase tracking-wider mb-1">
               Deskripsi Singkat
@@ -231,23 +354,37 @@ export function RewardFormModal({
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-[var(--mut)] uppercase tracking-wider mb-1">
-              Biaya Poin Penukaran <span className="text-[var(--bad)]">*</span>
+            <label className="block text-xs font-semibold text-[var(--mut)] uppercase tracking-wider mb-1.5">
+              Paket Biaya Poin <span className="text-[var(--bad)]">*</span>
             </label>
-            <div className="relative">
-              <input
-                type="text"
-                inputMode="numeric"
-                value={pointsCostStr}
-                onChange={(e) => setPointsCostStr(e.target.value.replace(/\D/g, ""))}
-                placeholder="100"
-                required
-                className="w-full pl-3.5 pr-14 py-2.5 rounded-[12px] border border-[var(--line)] bg-[var(--in)] text-[var(--ink)] text-sm font-mono font-bold focus:outline-none focus:border-[var(--brand)]"
-              />
-              <span className="absolute right-3.5 top-2.5 text-xs font-semibold text-[var(--mut)]">
-                Poin
-              </span>
+            <div className="grid grid-cols-3 gap-2" role="radiogroup" aria-label="Paket Biaya Poin">
+              {REWARD_POINT_TIERS.map((tier) => {
+                const active = pointsCost === tier;
+                const locked = kind === "BUNDLE";
+                return (
+                  <button
+                    key={tier}
+                    type="button"
+                    role="radio"
+                    aria-checked={active}
+                    disabled={locked}
+                    onClick={() => setPointsCost(tier)}
+                    className={`py-2.5 px-3 rounded-[12px] border text-sm font-bold tabular-nums transition-colors ${
+                      active
+                        ? "bg-[var(--btn)] text-white border-[var(--btn)]"
+                        : "bg-[var(--in)] text-[var(--ink)] border-[var(--line)] hover:border-[var(--brand)]"
+                    } ${locked ? "opacity-60 cursor-not-allowed" : "cursor-pointer"}`}
+                  >
+                    {tier} Poin
+                  </button>
+                );
+              })}
             </div>
+            <p className="text-[11px] text-[var(--mut)] mt-1">
+              {kind === "BUNDLE"
+                ? "Paket 1000 selalu bernilai 1.000 poin"
+                : "Nominal poin dikunci ke paket standar: 100, 500, atau 1000 poin."}
+            </p>
           </div>
 
           {kind === "SINGLE" && (
@@ -271,7 +408,7 @@ export function RewardFormModal({
                   className="h-4 w-4 rounded-sm accent-[var(--btn)]"
                 />
                 <span className="text-xs font-medium text-[var(--ink)]">
-                  Boleh dipilih sebagai isi Paket 1000 Poin (`isBundleOption`)
+                  Opsi pilihan isi Paket 1000 Poin
                 </span>
               </label>
             </div>
@@ -288,7 +425,8 @@ export function RewardFormModal({
                 className="h-4 w-4 rounded-sm accent-[var(--btn)]"
               />
               <span className="text-xs font-medium text-[var(--ink)]">
-                Batasi stok reward {kind === "MERCH" ? "(wajib untuk Merchandise)" : "(kuota terbatas)"}
+                Batasi stok reward{" "}
+                {kind === "MERCH" ? "(wajib untuk Merchandise)" : "(kuota terbatas)"}
               </span>
             </label>
 

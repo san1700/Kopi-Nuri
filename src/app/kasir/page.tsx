@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useRef, useEffect } from "react";
+import Link from "next/link";
 import {
   ScanLine,
   Camera,
@@ -10,6 +11,7 @@ import {
   CheckCircle2,
   Save,
   AlertTriangle,
+  ArrowRight,
 } from "lucide-react";
 import { Shift } from "@prisma/client";
 import {
@@ -18,7 +20,7 @@ import {
   CashierMemberProfile,
 } from "@/app/actions/transaction";
 import { CameraScannerModal } from "@/components/camera-scanner-modal";
-import { formatRupiah } from "@/lib/format";
+import { formatRupiah, getDefaultWibShift } from "@/lib/format";
 import { formatPhoneDisplay } from "@/lib/phone";
 import { toast } from "sonner";
 import {
@@ -29,21 +31,15 @@ import {
   FormField,
 } from "@/components/ui/kopi-ui";
 
-function getInitialShift(): Shift {
-  const hour = new Date().getHours();
-  if (hour >= 6 && hour < 14) return "PAGI";
-  if (hour >= 14 && hour < 22) return "SIANG";
-  return "MALAM";
-}
-
 export default function KasirPage() {
-  const [shift, setShift] = useState<Shift>(() => getInitialShift());
+  const [shift, setShift] = useState<Shift>(getDefaultWibShift);
   const [scanInput, setScanInput] = useState("");
   const [scanning, setScanning] = useState(false);
   const [cameraModalOpen, setCameraModalOpen] = useState(false);
 
   const [member, setMember] = useState<CashierMemberProfile | null>(null);
   const [searchError, setSearchError] = useState<string | null>(null);
+  const [detectedVoucherCode, setDetectedVoucherCode] = useState<string | null>(null);
 
   const [amountStr, setAmountStr] = useState("");
   const [submitting, setSubmitting] = useState(false);
@@ -69,6 +65,19 @@ export default function KasirPage() {
     const target = query.trim();
     if (!target) return;
 
+    const normalized = target.toUpperCase().replace(/\s+/g, "");
+    if (normalized.startsWith("VCR-")) {
+      setDetectedVoucherCode(normalized);
+      setSearchError(null);
+      setMember(null);
+      setLastSuccess(null);
+      toast.info(
+        `Kode Voucher ${normalized} terdeteksi. Gunakan menu Scan Voucher untuk ACC penukaran.`
+      );
+      return;
+    }
+
+    setDetectedVoucherCode(null);
     setScanning(true);
     setSearchError(null);
     setLastSuccess(null);
@@ -214,6 +223,21 @@ export default function KasirPage() {
             placeholder="Arahkan scanner atau ketik MBR-000001 / no. HP, lalu tekan Enter"
             className="w-full text-[17px] px-[18px] py-4 border-2 border-[var(--brand)] bg-[var(--in)] text-[var(--ink)] rounded-[16px] focus:outline-none focus:ring-3 focus:ring-[var(--mint)]"
           />
+
+          {detectedVoucherCode && (
+            <div className="mt-3 px-3.5 py-2.5 rounded-[12px] bg-[var(--warnbg)] border border-[var(--warn)]/30 text-[var(--ink)] text-[13px] flex flex-wrap items-center justify-between gap-2">
+              <span>
+                Kode <b className="font-mono">{detectedVoucherCode}</b> adalah Voucher Member.
+              </span>
+              <Link
+                href={`/kasir/voucher?code=${encodeURIComponent(detectedVoucherCode)}`}
+                className="inline-flex items-center gap-1 bg-[var(--btn)] text-white rounded-[10px] px-3 py-1.5 text-[12px] font-bold"
+              >
+                Buka Scan Voucher
+                <ArrowRight size={13} />
+              </Link>
+            </div>
+          )}
 
           {searchError && (
             <div className="mt-3 px-3.5 py-2.5 rounded-[12px] bg-[var(--badbg)] text-[var(--bad)] text-[13px] font-semibold flex items-center gap-2">

@@ -5,7 +5,8 @@ export const dynamic = "force-dynamic";
 
 export default async function AdminRiwayatPage() {
   const session = await auth();
-  const isSM = session?.user?.role === "SM";
+  const role = session?.user?.role;
+  const isSM = role === "SM";
 
   return (
     <LedgerHistoryView
@@ -16,6 +17,7 @@ export default async function AdminRiwayatPage() {
           : "Mutasi poin lintas outlet (lihat saja)"
       }
       allowAdjust={isSM}
+      initialRole={role}
     />
   );
 }

@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { signOut } from "next-auth/react";
 import {
   updateSettings,
+  updateOutletSmPhoneAction,
   createCashier,
   toggleCashierStatus,
   resetCashierPassword,
@@ -20,6 +21,7 @@ import {
   Loader2,
   X,
   MessageCircle,
+  Phone,
   ShieldCheck,
   Trash2,
 } from "lucide-react";
@@ -56,6 +58,7 @@ interface OutletOption {
   name: string;
   brandId: string;
   isActive: boolean;
+  smPhone: string | null;
 }
 
 interface SettingsState {
@@ -115,8 +118,50 @@ export function PengaturanClient({
   const [gmNewPassword, setGmNewPassword] = useState("");
   const [gmConfirmPassword, setGmConfirmPassword] = useState("");
 
+  const [smPhoneDrafts, setSmPhoneDrafts] = useState<Record<string, string>>(() =>
+    Object.fromEntries(outlets.map((o) => [o.id, o.smPhone ?? ""]))
+  );
+  const [savingBranchId, setSavingBranchId] = useState<string | null>(null);
+  const [showAllBrandOutlets, setShowAllBrandOutlets] = useState(false);
+
+  const visibleSmPhoneOutlets = showAllBrandOutlets
+    ? outlets
+    : outlets.filter((o) => o.brandId === selectedBrandId);
+  const brandNameById = Object.fromEntries(brands.map((b) => [b.id, b.name]));
+
   function updateField(key: keyof SettingsState, value: string) {
     setSettings((prev) => ({ ...prev, [key]: value }));
+  }
+
+  function handleSaveSmPhone(outlet: OutletOption) {
+    const rawValue = smPhoneDrafts[outlet.id] ?? "";
+    setSavingBranchId(outlet.id);
+    startTransition(async () => {
+      try {
+        const res = await updateOutletSmPhoneAction({
+          branchId: outlet.id,
+          smPhone: rawValue,
+        });
+        if (!res.success) {
+          toast.error(res.error || "Gagal menyimpan nomor WhatsApp SM");
+          return;
+        }
+        setSmPhoneDrafts((prev) => ({
+          ...prev,
+          [outlet.id]: res.smPhone ?? "",
+        }));
+        toast.success(
+          res.smPhone
+            ? `Nomor WhatsApp SM untuk ${outlet.name} disimpan (${res.smPhone})`
+            : `Nomor WhatsApp SM untuk ${outlet.name} dikosongkan`
+        );
+        router.refresh();
+      } catch (err: unknown) {
+        toast.error(err instanceof Error ? err.message : "Terjadi kesalahan server");
+      } finally {
+        setSavingBranchId(null);
+      }
+    });
   }
 
   function handleSaveSettings(e: React.FormEvent) {
@@ -586,6 +631,91 @@ export function PengaturanClient({
           </button>
         </div>
       </form>
+
+      {/* Nomor WhatsApp SM per Outlet (Eskalasi Chat Member) */}
+      <section
+        className="bg-[var(--card)] border border-[var(--line)] rounded-[20px] px-5 py-[18px] mt-4 space-y-4"
+        style={{ boxShadow: "var(--sh)" }}
+      >
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="flex items-start gap-2.5">
+            <Phone size={18} className="text-[var(--brand)] mt-0.5 flex-shrink-0" />
+            <div>
+              <h2 className="text-[16.5px] font-bold tracking-[-0.02em] text-[var(--ink)]">
+                Nomor WhatsApp Store Manager (SM) per Outlet
+              </h2>
+              <p className="text-[13px] text-[var(--mut)]">
+                Tujuan notifikasi WhatsApp otomatis ketika chat saran/masukan Member dieskalasi ke SM outlet.
+              </p>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={() => setShowAllBrandOutlets((prev) => !prev)}
+            className="self-start sm:self-auto border border-[var(--line)] bg-[var(--in)] text-[var(--ink)] rounded-[10px] px-3 py-1.5 text-[12.5px] font-semibold cursor-pointer"
+          >
+            {showAllBrandOutlets ? "Hanya brand terpilih" : "Tampilkan semua brand"}
+          </button>
+        </div>
+
+        <DataTable
+          columns={["Outlet", "Status", "Nomor WhatsApp SM", "Aksi"]}
+          isEmpty={visibleSmPhoneOutlets.length === 0}
+          empty={<p className="text-center text-[var(--mut)] py-6">Tidak ada outlet pada brand ini.</p>}
+        >
+          {visibleSmPhoneOutlets.map((outlet) => {
+            const isSavingThis = savingBranchId === outlet.id && isPending;
+            const draft = smPhoneDrafts[outlet.id] ?? "";
+            return (
+              <tr key={outlet.id}>
+                <td className="px-3.5 py-3">
+                  <div className="font-semibold text-[var(--ink)]">{outlet.name}</div>
+                  {showAllBrandOutlets && (
+                    <div className="text-[11.5px] text-[var(--mut)]">
+                      {brandNameById[outlet.brandId] ?? "-"}
+                    </div>
+                  )}
+                </td>
+                <td className="px-3.5 py-3">
+                  <StatusPill variant={outlet.isActive ? "success" : "neutral"}>
+                    {outlet.isActive ? "Aktif" : "Nonaktif"}
+                  </StatusPill>
+                </td>
+                <td className="px-3.5 py-3 min-w-[220px]">
+                  <input
+                    type="tel"
+                    aria-label={`Nomor WhatsApp SM ${outlet.name}`}
+                    value={draft}
+                    onChange={(e) =>
+                      setSmPhoneDrafts((prev) => ({
+                        ...prev,
+                        [outlet.id]: e.target.value,
+                      }))
+                    }
+                    placeholder="Contoh: 081234567890"
+                    className="w-full border border-[var(--line)] bg-[var(--in)] text-[var(--ink)] rounded-[10px] px-3 py-2 text-[13.5px] font-mono"
+                  />
+                </td>
+                <td className="px-3.5 py-3 whitespace-nowrap">
+                  <button
+                    type="button"
+                    onClick={() => handleSaveSmPhone(outlet)}
+                    disabled={isPending}
+                    className="inline-flex items-center gap-1.5 bg-[var(--btn)] text-white rounded-[10px] px-3.5 py-2 text-[12.5px] font-semibold cursor-pointer disabled:opacity-50"
+                  >
+                    {isSavingThis ? (
+                      <Loader2 size={14} className="animate-spin" />
+                    ) : (
+                      <Save size={14} />
+                    )}
+                    Simpan
+                  </button>
+                </td>
+              </tr>
+            );
+          })}
+        </DataTable>
+      </section>
 
       {/* Kelola User Kasir */}
       <section className="grid grid-cols-1 lg:grid-cols-[1fr_1.6fr] gap-4 mt-4">

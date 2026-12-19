@@ -18,6 +18,8 @@ import { cancelRedemption } from "@/app/actions/redemption";
 import { formatTanggalWaktu } from "@/lib/format";
 import { toast } from "sonner";
 import { AdjustPointsModal } from "@/components/adjust-points-modal";
+import { GmDrilldownView } from "@/components/admin/gm-drilldown-view";
+import type { StaffRole } from "@/types/next-auth";
 import {
   PageHeader,
   DataTable,
@@ -30,6 +32,7 @@ interface LedgerHistoryViewProps {
   subtitle?: string;
   allowAdjust?: boolean;
   allowCancel?: boolean;
+  initialRole?: StaffRole;
 }
 
 interface LedgerItem {
@@ -73,17 +76,26 @@ interface LedgerItem {
   } | null;
 }
 
-export function LedgerHistoryView({
-  title = "Riwayat poin & mutasi",
-  subtitle = "Pantau semua mutasi poin: belanja, bonus daftar, penukaran, dan koreksi admin.",
-  allowAdjust = false,
-  allowCancel = false,
-}: LedgerHistoryViewProps) {
-  const { data: session } = useSession();
-  const role = session?.user?.role;
-  const canAdjust = allowAdjust && role === "SM";
-  const canCancel =
-    (allowCancel || allowAdjust) && (role === "SM" || role === "CASHIER");
+function typeLabel(t: LedgerType) {
+  if (t === "EARN") return { label: "Belanja", variant: "success" as const };
+  if (t === "REDEEM") return { label: "Tukar", variant: "warn" as const };
+  if (t === "BONUS") return { label: "Bonus daftar", variant: "neutral" as const };
+  return { label: "Koreksi", variant: "danger" as const };
+}
+
+function LedgerTableSection({
+  brandId,
+  branchId,
+  canCancel,
+  onTotalCountChange,
+  externalReloadSignal,
+}: {
+  brandId?: string;
+  branchId?: string;
+  canCancel: boolean;
+  onTotalCountChange?: (count: number) => void;
+  externalReloadSignal?: number;
+}) {
   const [items, setItems] = useState<LedgerItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
@@ -93,8 +105,6 @@ export function LedgerHistoryView({
   const [endDate, setEndDate] = useState("");
   const [page, setPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
-  const [totalCount, setTotalCount] = useState(0);
-  const [adjustModalOpen, setAdjustModalOpen] = useState(false);
   const [cancelTarget, setCancelTarget] = useState<{
     redemptionId: string;
     voucherCode: string;
@@ -119,6 +129,8 @@ export function LedgerHistoryView({
       type,
       startDate: startDate || undefined,
       endDate: endDate || undefined,
+      brandId,
+      branchId,
       page,
       limit: 15,
     })
@@ -126,13 +138,14 @@ export function LedgerHistoryView({
         if (isMounted) {
           setItems(res.items as LedgerItem[]);
           setTotalPages(res.totalPages);
-          setTotalCount(res.totalCount);
+          onTotalCountChange?.(res.totalCount);
           setLoading(false);
         }
       })
       .catch((err: unknown) => {
         if (isMounted) {
-          const msg = err instanceof Error ? err.message : "Gagal memuat riwayat poin";
+          const msg =
+            err instanceof Error ? err.message : "Gagal memuat riwayat poin";
           toast.error(msg);
           setLoading(false);
         }
@@ -141,11 +154,20 @@ export function LedgerHistoryView({
     return () => {
       isMounted = false;
     };
-  }, [debouncedSearch, type, startDate, endDate, page]);
+  }, [
+    debouncedSearch,
+    type,
+    startDate,
+    endDate,
+    brandId,
+    branchId,
+    page,
+    onTotalCountChange,
+  ]);
 
   useEffect(() => {
     return loadData();
-  }, [loadData]);
+  }, [loadData, externalReloadSignal]);
 
   function resetFilters() {
     setSearch("");
@@ -153,13 +175,6 @@ export function LedgerHistoryView({
     setStartDate("");
     setEndDate("");
     setPage(1);
-  }
-
-  function typeLabel(t: LedgerType) {
-    if (t === "EARN") return { label: "Belanja", variant: "success" as const };
-    if (t === "REDEEM") return { label: "Tukar", variant: "warn" as const };
-    if (t === "BONUS") return { label: "Bonus daftar", variant: "neutral" as const };
-    return { label: "Koreksi", variant: "danger" as const };
   }
 
   async function handleConfirmCancel(e: React.FormEvent) {
@@ -178,31 +193,16 @@ export function LedgerHistoryView({
       setCancelReason("");
       loadData();
     } catch (err: unknown) {
-      toast.error(err instanceof Error ? err.message : "Gagal membatalkan penukaran");
+      toast.error(
+        err instanceof Error ? err.message : "Gagal membatalkan penukaran"
+      );
     } finally {
       setCancelling(false);
     }
   }
 
   return (
-    <div>
-      <PageHeader
-        title={title}
-        subtitle={`${subtitle} (${totalCount} entri)`}
-        actions={
-          canAdjust ? (
-            <button
-              type="button"
-              onClick={() => setAdjustModalOpen(true)}
-              className="inline-flex items-center gap-2 bg-[#D97A06] text-white rounded-[12px] px-4 py-2.5 text-[14px] font-semibold cursor-pointer hover:opacity-95"
-            >
-              <SlidersHorizontal size={16} />
-              Koreksi poin (ADJUST)
-            </button>
-          ) : undefined
-        }
-      />
-
+    <>
       {/* Filter Bar */}
       <div
         className="bg-[var(--card)] border border-[var(--line)] rounded-[20px] px-5 py-4"
@@ -280,7 +280,10 @@ export function LedgerHistoryView({
       >
         {loading ? (
           <div className="py-12 text-center text-[var(--mut)]">
-            <Loader2 size={24} className="animate-spin mx-auto mb-2 text-[var(--brand)]" />
+            <Loader2
+              size={24}
+              className="animate-spin mx-auto mb-2 text-[var(--brand)]"
+            />
             Memuat riwayat poin...
           </div>
         ) : (
@@ -305,7 +308,10 @@ export function LedgerHistoryView({
             {items.map((item) => {
               const badge = typeLabel(item.type);
               return (
-                <tr key={item.id} className="hover:bg-[var(--bg)]/50 transition-colors">
+                <tr
+                  key={item.id}
+                  className="hover:bg-[var(--bg)]/50 transition-colors"
+                >
                   <td className="px-3.5 py-3 text-[13px] text-[var(--mut)] whitespace-nowrap">
                     {formatTanggalWaktu(item.createdAt)}
                   </td>
@@ -316,7 +322,9 @@ export function LedgerHistoryView({
                     </div>
                   </td>
                   <td className="px-3.5 py-3">
-                    <StatusPill variant={badge.variant}>{badge.label}</StatusPill>
+                    <StatusPill variant={badge.variant}>
+                      {badge.label}
+                    </StatusPill>
                   </td>
                   <td className="px-3.5 py-3 whitespace-nowrap">
                     <b
@@ -341,21 +349,26 @@ export function LedgerHistoryView({
                             </span>
                           )}
                         </span>
-                        {item.redemption.items && item.redemption.items.length > 0 && (
-                          <span className="block text-[11.5px] text-[var(--brand)] font-medium">
-                            Isi paket: {item.redemption.items.map((it) => it.reward.name).join(" + ")}
-                          </span>
-                        )}
+                        {item.redemption.items &&
+                          item.redemption.items.length > 0 && (
+                            <span className="block text-[11.5px] text-[var(--brand)] font-medium">
+                              Isi paket:{" "}
+                              {item.redemption.items
+                                .map((it) => it.reward.name)
+                                .join(" + ")}
+                            </span>
+                          )}
                       </div>
                     )}
                   </td>
                   <td className="px-3.5 py-3 text-[13px] text-[var(--mut)] whitespace-nowrap">
                     <div className="flex items-center gap-2">
-                      <span>{item.createdBy ? item.createdBy.name : "Sistem"}</span>
+                      <span>
+                        {item.createdBy ? item.createdBy.name : "Sistem"}
+                      </span>
                       {canCancel &&
                         item.type === "REDEEM" &&
-                        item.redemption &&
-                        item.redemption.status !== "CANCELLED" && (
+                        item.redemption?.status === "USED" && (
                           <button
                             type="button"
                             onClick={() => {
@@ -412,13 +425,6 @@ export function LedgerHistoryView({
         </div>
       </div>
 
-      {adjustModalOpen && (
-        <AdjustPointsModal
-          onClose={() => setAdjustModalOpen(false)}
-          onSuccess={() => loadData()}
-        />
-      )}
-
       {cancelTarget && (
         <div className="fixed inset-0 bg-black/55 z-50 flex items-center justify-center p-4">
           <form
@@ -439,14 +445,19 @@ export function LedgerHistoryView({
               </button>
             </div>
             <p className="text-[13px] text-[var(--mut)] leading-relaxed">
-              Penukaran <b className="text-[var(--ink)]">{cancelTarget.rewardName}</b> milik{" "}
-              <b className="text-[var(--ink)]">{cancelTarget.memberName}</b> (kode{" "}
-              <span className="font-mono">{cancelTarget.voucherCode}</span>) akan ditandai
-              dibatalkan. Sistem akan menulis entri koreksi poin baru dan mengembalikan stok.
+              Penukaran{" "}
+              <b className="text-[var(--ink)]">{cancelTarget.rewardName}</b>{" "}
+              milik{" "}
+              <b className="text-[var(--ink)]">{cancelTarget.memberName}</b>{" "}
+              (kode{" "}
+              <span className="font-mono">{cancelTarget.voucherCode}</span>)
+              akan ditandai dibatalkan. Sistem akan menulis entri koreksi poin
+              baru dan mengembalikan stok.
             </p>
             <div>
               <label className="block text-[12.5px] font-bold text-[var(--ink)] mb-1">
-                Alasan pembatalan (wajib) <span className="text-[var(--bad)]">*</span>
+                Alasan pembatalan (wajib){" "}
+                <span className="text-[var(--bad)]">*</span>
               </label>
               <textarea
                 required
@@ -477,6 +488,94 @@ export function LedgerHistoryView({
             </div>
           </form>
         </div>
+      )}
+    </>
+  );
+}
+
+export function LedgerHistoryView({
+  title = "Riwayat poin & mutasi",
+  subtitle = "Pantau semua mutasi poin: belanja, bonus daftar, penukaran, dan koreksi admin.",
+  allowAdjust = false,
+  allowCancel = false,
+  initialRole,
+}: LedgerHistoryViewProps) {
+  const { data: session, status } = useSession();
+  const role = initialRole ?? session?.user?.role;
+  const canAdjust = allowAdjust && role === "SM";
+  const canCancel =
+    (allowCancel || allowAdjust) && (role === "SM" || role === "CASHIER");
+  const [totalCount, setTotalCount] = useState(0);
+  const [adjustModalOpen, setAdjustModalOpen] = useState(false);
+  const [reloadSignal, setReloadSignal] = useState(0);
+
+  if (!role && status === "loading") {
+    return (
+      <div>
+        <PageHeader title={title} subtitle="Memuat sesi..." />
+        <div
+          className="bg-[var(--card)] border border-[var(--line)] rounded-[20px] py-14 text-center text-[var(--mut)]"
+          style={{ boxShadow: "var(--sh)" }}
+        >
+          <Loader2
+            size={24}
+            className="animate-spin mx-auto mb-2 text-[var(--brand)]"
+          />
+          Memuat riwayat poin...
+        </div>
+      </div>
+    );
+  }
+
+  // GM: 3-level drill-down Kartu Brand -> Kartu Outlet -> Total Member + Top 10 + Tabel Riwayat (read-only)
+  if (role === "GM") {
+    return (
+      <GmDrilldownView
+        mode="ledger"
+        pageTitle={title}
+        renderOutletContent={({ brandId, branchId }) => (
+          <LedgerTableSection
+            key={`${brandId}-${branchId}`}
+            brandId={brandId}
+            branchId={branchId}
+            canCancel={false}
+          />
+        )}
+      />
+    );
+  }
+
+  // SM & CASHIER: tetap langsung melihat tabel outletnya sendiri
+  return (
+    <div>
+      <PageHeader
+        title={title}
+        subtitle={`${subtitle} (${totalCount} entri)`}
+        actions={
+          canAdjust ? (
+            <button
+              type="button"
+              onClick={() => setAdjustModalOpen(true)}
+              className="inline-flex items-center gap-2 bg-[#D97A06] text-white rounded-[12px] px-4 py-2.5 text-[14px] font-semibold cursor-pointer hover:opacity-95"
+            >
+              <SlidersHorizontal size={16} />
+              Koreksi poin (ADJUST)
+            </button>
+          ) : undefined
+        }
+      />
+
+      <LedgerTableSection
+        canCancel={canCancel}
+        onTotalCountChange={setTotalCount}
+        externalReloadSignal={reloadSignal}
+      />
+
+      {adjustModalOpen && (
+        <AdjustPointsModal
+          onClose={() => setAdjustModalOpen(false)}
+          onSuccess={() => setReloadSignal((n) => n + 1)}
+        />
       )}
     </div>
   );

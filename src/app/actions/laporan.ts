@@ -6,29 +6,39 @@ import {
   resolveBrandScope,
   resolveBranchScope,
 } from "@/lib/auth-guard";
+import {
+  DailyRepeatVisitSummary,
+  getOutletDailyRepeatVisits,
+  getOutletTodayRepeatVisitAlert,
+  getWibDayBounds,
+  toWibDateString,
+} from "@/lib/outlet-metrics";
 import { RewardCategory, Shift } from "@prisma/client";
+
+export interface LaporanRepeatVisitData {
+  branchId: string;
+  branchName: string;
+  today: DailyRepeatVisitSummary;
+  periodFrom: string;
+  periodTo: string;
+  periodDays: DailyRepeatVisitSummary[];
+  greenDaysCount: number;
+}
 
 function parseWibRange(from?: string, to?: string) {
   const now = new Date();
-  const todayStr = new Intl.DateTimeFormat("en-CA", {
-    timeZone: "Asia/Jakarta",
-  }).format(now);
+  const todayStr = toWibDateString(now);
 
   const defaultFromDate = new Date(now.getTime() - 6 * 24 * 60 * 60 * 1000);
-  const defaultFromStr = new Intl.DateTimeFormat("en-CA", {
-    timeZone: "Asia/Jakarta",
-  }).format(defaultFromDate);
+  const defaultFromStr = toWibDateString(defaultFromDate);
 
   const fromStr = from && /^\d{4}-\d{2}-\d{2}$/.test(from) ? from : defaultFromStr;
   const toStr = to && /^\d{4}-\d{2}-\d{2}$/.test(to) ? to : todayStr;
 
-  const [fy, fm, fd] = fromStr.split("-").map(Number);
-  const [ty, tm, td] = toStr.split("-").map(Number);
+  const { start: startDate } = getWibDayBounds(fromStr);
+  const { end: endDate } = getWibDayBounds(toStr);
 
-  const startDate = new Date(Date.UTC(fy, fm - 1, fd, 0, 0, 0) - 7 * 60 * 60 * 1000);
-  const endDate = new Date(Date.UTC(ty, tm - 1, td, 23, 59, 59, 999) - 7 * 60 * 60 * 1000);
-
-  return { fromStr, toStr, startDate, endDate };
+  return { todayStr, fromStr, toStr, startDate, endDate };
 }
 
 export async function getLaporanData(params: {
@@ -59,10 +69,11 @@ export async function getLaporanData(params: {
     ...(scopedBranchId ? { branchId: scopedBranchId } : {}),
   };
 
-  const { fromStr, toStr, startDate, endDate } = parseWibRange(
+  const { todayStr, fromStr, toStr, startDate, endDate } = parseWibRange(
     params.from,
     params.to
   );
+  const includesToday = fromStr <= todayStr && todayStr <= toStr;
 
   const validShifts: Shift[] = ["PAGI", "SIANG", "MALAM"];
   const shiftFilter =
@@ -88,8 +99,16 @@ export async function getLaporanData(params: {
     ...(shiftFilter ? { shift: shiftFilter } : {}),
   };
 
-  const [transactions, allPeriodTransactions, ledgerEntries, redemptions, brands, outlets] =
-    await Promise.all([
+  const [
+    transactions,
+    allPeriodTransactions,
+    ledgerEntries,
+    redemptions,
+    brands,
+    outlets,
+    periodRepeatResult,
+    extraTodayAlert,
+  ] = await Promise.all([
       prisma.transaction.findMany({
         where: txWhere,
         orderBy: { createdAt: "desc" },
@@ -169,7 +188,40 @@ export async function getLaporanData(params: {
             select: { id: true, name: true, brandId: true, isActive: true },
           })
         : Promise.resolve([]),
+      scopedBranchId
+        ? getOutletDailyRepeatVisits({
+            branchId: scopedBranchId,
+            from: fromStr,
+            to: toStr,
+          })
+        : Promise.resolve(null),
+      scopedBranchId && !includesToday
+        ? getOutletTodayRepeatVisitAlert(scopedBranchId)
+        : Promise.resolve(null),
     ]);
+
+  let repeatVisitReport: LaporanRepeatVisitData | null = null;
+  if (scopedBranchId && periodRepeatResult) {
+    const todaySummary =
+      periodRepeatResult.days.find((d) => d.date === todayStr) ??
+      extraTodayAlert ??
+      (await getOutletTodayRepeatVisitAlert(scopedBranchId));
+
+    const resolvedBranchName =
+      user.role === "SM"
+        ? user.branchName ?? "Outlet Saya"
+        : outlets.find((o) => o.id === scopedBranchId)?.name ?? "Outlet";
+
+    repeatVisitReport = {
+      branchId: scopedBranchId,
+      branchName: resolvedBranchName,
+      today: todaySummary,
+      periodFrom: fromStr,
+      periodTo: toStr,
+      periodDays: periodRepeatResult.days,
+      greenDaysCount: periodRepeatResult.greenDaysCount,
+    };
+  }
 
   const shiftSummary: Record<
     Shift,
@@ -285,5 +337,6 @@ export async function getLaporanData(params: {
     redemptions,
     redemptionShiftSummary,
     redemptionByItem,
+    repeatVisitReport,
   };
 }
