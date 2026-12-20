@@ -1014,7 +1014,16 @@ export function DashboardClient({ data }: { data: DashboardData }) {
       {/* Rekap Peringkat Outlet + Perbandingan Antar Brand & Outlet (Khusus GM) */}
       {isGM && (
         <>
-          <GmOutletRankingSummaryCard items={outletRankings} />
+          <GmOutletRankingSummaryCard
+            items={outletRankings}
+            selectedBranchId={scope.branchId !== "ALL" ? scope.branchId : undefined}
+            onSelectOutlet={(brandId, branchId) =>
+              handleScopeChange(brandId, branchId)
+            }
+            buildOutletHref={(brandId, branchId) =>
+              buildDashboardHref({ brandId, branchId })
+            }
+          />
           <section className="grid grid-cols-1 lg:grid-cols-2 gap-4 mt-4">
             <BrandComparisonCard items={brandComparisons} periodLabel={period.label} />
             <OutletComparisonCard items={outletComparisons} periodLabel={period.label} />
