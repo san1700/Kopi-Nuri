@@ -854,16 +854,22 @@ export function DashboardClient({ data }: { data: DashboardData }) {
         </div>
       </section>
 
-      {/* Top 5 Member + 5 Aktivitas Terbaru */}
-      <section className="grid grid-cols-1 lg:grid-cols-2 gap-4 mt-4">
-        <TopMembersCard members={topMembers} />
+      {/* Top 5 Member (GM: penuh tanpa 5 aktivitas terbaru; SM: 2 kolom bersama 5 aktivitas terbaru) */}
+      {isGM ? (
+        <section className="mt-4">
+          <TopMembersCard members={topMembers} layout="wide" />
+        </section>
+      ) : (
+        <section className="grid grid-cols-1 lg:grid-cols-2 gap-4 mt-4">
+          <TopMembersCard members={topMembers} />
 
-        <RecentActivitiesCard
-          activities={recentActivities}
-          role={role}
-          scopedBranchId={scope.branchId}
-        />
-      </section>
+          <RecentActivitiesCard
+            activities={recentActivities}
+            role={role}
+            scopedBranchId={scope.branchId}
+          />
+        </section>
+      )}
 
       {/* Rekap Peringkat Outlet + Perbandingan Antar Brand & Outlet (Khusus GM) */}
       {isGM && (

@@ -115,12 +115,15 @@ function getRunnerUpCardStyles(rank: number) {
 export function TopMembersCard({
   members,
   allMembersHref = "/admin/member",
+  layout = "compact",
 }: {
   members: TopMemberItem[];
   allMembersHref?: string;
+  layout?: "compact" | "wide";
 }) {
   const champion = members[0] ?? null;
   const runnersUp = members.slice(1);
+  const isWide = layout === "wide";
 
   return (
     <div
@@ -157,11 +160,17 @@ export function TopMembersCard({
           description="Daftarkan member dan catat transaksi pertama di kasir."
         />
       ) : (
-        <div className="flex-1 flex flex-col gap-2.5">
+        <div
+          className={`flex-1 ${
+            isWide && runnersUp.length > 0
+              ? "grid grid-cols-1 lg:grid-cols-[minmax(0,0.95fr)_minmax(0,1.45fr)] gap-3 items-stretch"
+              : "flex flex-col gap-2.5"
+          }`}
+        >
           {/* Kartu Hero Peringkat #1 */}
           <Link
             href={buildMemberDrilldownHref(champion)}
-            className="group relative overflow-hidden rounded-[18px] bg-gradient-to-br from-[#10331F] to-[#174A2E] border border-[#1E6B35] p-4 text-white transition-all hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand)]"
+            className="group relative overflow-hidden rounded-[18px] bg-gradient-to-br from-[#10331F] to-[#174A2E] border border-[#1E6B35] p-4 text-white transition-all hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand)] flex flex-col justify-between"
             aria-label={`Peringkat 1: ${champion.name}, Level Member ${champion.level}, Outlet ${champion.branchName || "-"}. Buka data member.`}
           >
             <div className="flex items-start justify-between gap-3 mb-3">
