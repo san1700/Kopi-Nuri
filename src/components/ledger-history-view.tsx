@@ -33,6 +33,10 @@ interface LedgerHistoryViewProps {
   allowAdjust?: boolean;
   allowCancel?: boolean;
   initialRole?: StaffRole;
+  initialSearch?: string;
+  initialType?: LedgerType | "ALL";
+  initialBrandId?: string;
+  initialBranchId?: string;
 }
 
 interface LedgerItem {
@@ -89,18 +93,22 @@ function LedgerTableSection({
   canCancel,
   onTotalCountChange,
   externalReloadSignal,
+  initialSearch,
+  initialType,
 }: {
   brandId?: string;
   branchId?: string;
   canCancel: boolean;
   onTotalCountChange?: (count: number) => void;
   externalReloadSignal?: number;
+  initialSearch?: string;
+  initialType?: LedgerType | "ALL";
 }) {
   const [items, setItems] = useState<LedgerItem[]>([]);
   const [loading, setLoading] = useState(true);
-  const [search, setSearch] = useState("");
-  const [debouncedSearch, setDebouncedSearch] = useState("");
-  const [type, setType] = useState<LedgerType | "ALL">("ALL");
+  const [search, setSearch] = useState(initialSearch ?? "");
+  const [debouncedSearch, setDebouncedSearch] = useState(initialSearch ?? "");
+  const [type, setType] = useState<LedgerType | "ALL">(initialType ?? "ALL");
   const [startDate, setStartDate] = useState("");
   const [endDate, setEndDate] = useState("");
   const [page, setPage] = useState(1);
@@ -499,6 +507,10 @@ export function LedgerHistoryView({
   allowAdjust = false,
   allowCancel = false,
   initialRole,
+  initialSearch,
+  initialType,
+  initialBrandId,
+  initialBranchId,
 }: LedgerHistoryViewProps) {
   const { data: session, status } = useSession();
   const role = initialRole ?? session?.user?.role;
@@ -533,12 +545,16 @@ export function LedgerHistoryView({
       <GmDrilldownView
         mode="ledger"
         pageTitle={title}
+        initialBrandId={initialBrandId}
+        initialBranchId={initialBranchId}
         renderOutletContent={({ brandId, branchId }) => (
           <LedgerTableSection
             key={`${brandId}-${branchId}`}
             brandId={brandId}
             branchId={branchId}
             canCancel={false}
+            initialSearch={initialSearch}
+            initialType={initialType}
           />
         )}
       />
@@ -569,6 +585,8 @@ export function LedgerHistoryView({
         canCancel={canCancel}
         onTotalCountChange={setTotalCount}
         externalReloadSignal={reloadSignal}
+        initialSearch={initialSearch}
+        initialType={initialType}
       />
 
       {adjustModalOpen && (

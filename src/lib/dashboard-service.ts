@@ -183,7 +183,7 @@ export async function fetchAdminDashboardData(
         note: true,
         createdAt: true,
         member: { select: { name: true, code: true } },
-        branch: { select: { name: true } },
+        branch: { select: { id: true, name: true, brandId: true } },
       },
     }),
     prisma.waMessageLog.groupBy({

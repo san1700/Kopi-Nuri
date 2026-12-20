@@ -105,9 +105,7 @@ export function GmDrilldownView({
   const [loadingBrands, setLoadingBrands] = useState(true);
 
   const [outletData, setOutletData] = useState<GmOutletCardsResult | null>(null);
-  const [loadingOutlets, setLoadingOutlets] = useState(
-    Boolean(initialBrandId)
-  );
+  const [loadingOutlets, setLoadingOutlets] = useState(Boolean(initialBrandId));
 
   const [outletSummary, setOutletSummary] =
     useState<OutletSummaryAndTop10 | null>(null);
@@ -160,7 +158,9 @@ export function GmDrilldownView({
         .catch((err: unknown) => {
           if (isMounted) {
             toast.error(
-              err instanceof Error ? err.message : "Gagal memuat ringkasan Outlet"
+              err instanceof Error
+                ? err.message
+                : "Gagal memuat ringkasan Outlet"
             );
           }
         })
