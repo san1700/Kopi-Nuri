@@ -1,0 +1,113 @@
+/**
+ * Helper murni untuk perhitungan, pengurutan, dan penentuan mode tampilan
+ * kartu perbandingan antar brand dan antar outlet di Dashboard GM.
+ */
+
+export type ComparisonMetric = "omzet" | "txCount" | "memberCount";
+export type ComparisonDisplayMode = "empty" | "spotlight" | "comparative";
+
+export interface ComparisonMetricsBase {
+  omzet: number;
+  txCount: number;
+  memberCount: number;
+  brandName?: string;
+  branchName?: string;
+}
+
+function toSafePositiveNumber(value: number): number {
+  if (!Number.isFinite(value) || value <= 0) return 0;
+  return value;
+}
+
+/**
+ * Menentukan mode kartu perbandingan berdasarkan jumlah entitas terlihat:
+ * 0 -> empty, 1 -> spotlight (fase pilot), >= 2 -> comparative.
+ */
+export function resolveComparisonDisplayMode(
+  visibleCount: number
+): ComparisonDisplayMode {
+  if (!Number.isFinite(visibleCount) || visibleCount <= 0) return "empty";
+  if (visibleCount === 1) return "spotlight";
+  return "comparative";
+}
+
+/**
+ * Menghitung rata-rata nominal belanja per transaksi secara aman (0 saat txCount <= 0).
+ */
+export function computeAvgBasket(omzet: number, txCount: number): number {
+  const safeOmzet = toSafePositiveNumber(omzet);
+  const safeTxCount = toSafePositiveNumber(txCount);
+  if (safeTxCount <= 0 || safeOmzet <= 0) return 0;
+  return Math.round(safeOmzet / safeTxCount);
+}
+
+/**
+ * Mengambil nilai numerik metrik perbandingan yang dipilih secara aman.
+ */
+export function getComparisonMetricValue(
+  item: ComparisonMetricsBase,
+  metric: ComparisonMetric
+): number {
+  switch (metric) {
+    case "txCount":
+      return toSafePositiveNumber(item.txCount);
+    case "memberCount":
+      return toSafePositiveNumber(item.memberCount);
+    case "omzet":
+    default:
+      return toSafePositiveNumber(item.omzet);
+  }
+}
+
+/**
+ * Menghitung total grup untuk suatu metrik perbandingan.
+ */
+export function computeComparisonTotal(
+  items: readonly ComparisonMetricsBase[],
+  metric: ComparisonMetric
+): number {
+  return items.reduce(
+    (sum, item) => sum + getComparisonMetricValue(item, metric),
+    0
+  );
+}
+
+/**
+ * Menghitung persentase kontribusi terhadap total grup (0–100, 1 desimal).
+ */
+export function computeSharePct(value: number, total: number): number {
+  const safeValue = toSafePositiveNumber(value);
+  const safeTotal = toSafePositiveNumber(total);
+  if (safeTotal <= 0 || safeValue <= 0) return 0;
+  const pct = (safeValue / safeTotal) * 100;
+  return Math.min(100, Number(pct.toFixed(1)));
+}
+
+const TIE_BREAK_ORDER: Record<ComparisonMetric, readonly ComparisonMetric[]> = {
+  omzet: ["omzet", "txCount", "memberCount"],
+  txCount: ["txCount", "omzet", "memberCount"],
+  memberCount: ["memberCount", "omzet", "txCount"],
+};
+
+function getItemSortLabel(item: ComparisonMetricsBase): string {
+  return item.branchName ?? item.brandName ?? "";
+}
+
+/**
+ * Mengurutkan item perbandingan secara menurun berdasarkan metrik terpilih
+ * tanpa memutasi array sumber.
+ */
+export function sortComparisonItems<T extends ComparisonMetricsBase>(
+  items: readonly T[],
+  metric: ComparisonMetric = "omzet"
+): T[] {
+  const order = TIE_BREAK_ORDER[metric];
+  return [...items].sort((a, b) => {
+    for (const key of order) {
+      const diff =
+        getComparisonMetricValue(b, key) - getComparisonMetricValue(a, key);
+      if (diff !== 0) return diff;
+    }
+    return getItemSortLabel(a).localeCompare(getItemSortLabel(b), "id");
+  });
+}
