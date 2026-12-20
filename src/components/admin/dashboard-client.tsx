@@ -2,6 +2,7 @@
 
 import React, { useMemo, useState } from "react";
 import Link from "next/link";
+import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { formatRupiah } from "@/lib/format";
 import {
@@ -79,6 +80,7 @@ export interface DashboardData {
     id: string;
     slug: string;
     name: string;
+    logoUrl: string | null;
     isActive: boolean;
     primaryColor: string;
   }>;
@@ -137,6 +139,7 @@ export interface DashboardData {
   brandComparisons?: Array<{
     brandId: string;
     brandName: string;
+    logoUrl?: string | null;
     isActive: boolean;
     memberCount: number;
     txCount: number;
@@ -395,7 +398,19 @@ export function DashboardClient({ data }: { data: DashboardData }) {
               ? `Brand aktif · ${count} outlet terdaftar`
               : `Tahap 2 (belum rilis) · ${count} outlet`,
             badge: b.isActive ? undefined : "Tahap 2",
-            icon: <Building2 size={16} />,
+            icon: b.logoUrl ? (
+              <span className="w-7 h-7 rounded-[8px] bg-white border border-[var(--line)] p-0.5 flex items-center justify-center overflow-hidden">
+                <Image
+                  src={b.logoUrl}
+                  alt={b.name}
+                  width={24}
+                  height={24}
+                  className="object-contain w-full h-full"
+                />
+              </span>
+            ) : (
+              <Building2 size={16} />
+            ),
           };
         }),
       ]

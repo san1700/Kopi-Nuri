@@ -11,6 +11,6 @@ export default auth(async (req) => {
 
 export const config = {
   matcher: [
-    "/((?!api/auth|api/member/auth|api/cron|api/wa|_next/static|_next/image|favicon.ico|logo.png|icon-192.png|icon-512.png|manifest.json|sw.js).*)",
+    "/((?!api/auth|api/member/auth|api/cron|api/wa|_next/static|_next/image|favicon.ico|logo.png|logos/.*|icon-192.png|icon-512.png|manifest.json|sw.js).*)",
   ],
 };

@@ -190,7 +190,14 @@ export async function fetchAdminDashboardData(
     user.role === "GM"
       ? prisma.brand.findMany({
           orderBy: { name: "asc" },
-          select: { id: true, slug: true, name: true, isActive: true, primaryColor: true },
+          select: {
+            id: true,
+            slug: true,
+            name: true,
+            logoUrl: true,
+            isActive: true,
+            primaryColor: true,
+          },
         })
       : Promise.resolve([]),
     user.role === "GM"
@@ -422,6 +429,7 @@ export async function fetchAdminDashboardData(
       return {
         brandId: b.id,
         brandName: b.name,
+        logoUrl: b.logoUrl,
         isActive: b.isActive,
         ...agg,
       };

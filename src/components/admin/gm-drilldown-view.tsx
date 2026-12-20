@@ -63,11 +63,11 @@ function BrandAvatar({
 }) {
   if (logoUrl) {
     return (
-      <div className="w-11 h-11 rounded-[12px] bg-white border border-[var(--line)] p-1 flex items-center justify-center shrink-0 overflow-hidden">
+      <div className="w-14 h-11 rounded-[12px] bg-white border border-[var(--line)] px-1.5 py-1 flex items-center justify-center shrink-0 overflow-hidden">
         <Image
           src={logoUrl}
           alt={name}
-          width={36}
+          width={48}
           height={36}
           className="object-contain w-full h-full"
         />

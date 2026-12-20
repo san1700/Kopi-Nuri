@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useMemo, useState } from "react";
+import Image from "next/image";
 import { ArrowUpRight, Building2, Check, Store } from "lucide-react";
 import { formatRupiah } from "@/lib/format";
 import {
@@ -19,6 +20,7 @@ import { EmptyState, StatusPill, SwitchToggle } from "@/components/ui/kopi-ui";
 export interface BrandComparisonItem {
   brandId: string;
   brandName: string;
+  logoUrl?: string | null;
   isActive: boolean;
   memberCount: number;
   txCount: number;
@@ -109,6 +111,7 @@ function ComparisonMetricSelector({
 function ModernSpotlightCard({
   name,
   subtitle,
+  logoUrl,
   isActive,
   inactiveLabel,
   omzet,
@@ -120,6 +123,7 @@ function ModernSpotlightCard({
 }: {
   name: string;
   subtitle?: string;
+  logoUrl?: string | null;
   isActive: boolean;
   inactiveLabel: string;
   omzet: number;
@@ -134,28 +138,41 @@ function ModernSpotlightCard({
   const heroContent = (
     <div className="flex flex-col justify-between gap-4">
       <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0">
-          <div className="flex flex-wrap items-center gap-2">
-            <span
-              className="text-[16px] font-bold tracking-[-0.015em] text-white truncate"
-              title={name}
-            >
-              {name}
+        <div className="flex items-center gap-3 min-w-0">
+          {logoUrl && (
+            <span className="w-11 h-10 rounded-[11px] bg-white border border-white/20 px-1.5 py-1 flex items-center justify-center shrink-0 overflow-hidden shadow-xs">
+              <Image
+                src={logoUrl}
+                alt={name}
+                width={36}
+                height={32}
+                className="object-contain w-full h-full"
+              />
             </span>
-            {!isActive && (
-              <span className="inline-flex items-center px-2 py-0.5 rounded-full bg-white/15 text-[#E8F3EB] text-[11px] font-semibold">
-                {inactiveLabel}
+          )}
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-2">
+              <span
+                className="text-[16px] font-bold tracking-[-0.015em] text-white truncate"
+                title={name}
+              >
+                {name}
               </span>
+              {!isActive && (
+                <span className="inline-flex items-center px-2 py-0.5 rounded-full bg-white/15 text-[#E8F3EB] text-[11px] font-semibold">
+                  {inactiveLabel}
+                </span>
+              )}
+            </div>
+            {subtitle && (
+              <div
+                className="text-[12px] font-medium text-[#B8D2C0] mt-0.5 truncate"
+                title={subtitle}
+              >
+                {subtitle}
+              </div>
             )}
           </div>
-          {subtitle && (
-            <div
-              className="text-[12px] font-medium text-[#B8D2C0] mt-0.5 truncate"
-              title={subtitle}
-            >
-              {subtitle}
-            </div>
-          )}
         </div>
 
         {onSelect && (
@@ -301,6 +318,7 @@ interface ComparativeEntityRow extends ComparisonMetricsBase {
   id: string;
   name: string;
   subtitle?: string;
+  logoUrl?: string | null;
   isActive: boolean;
   pointsEarned: number;
   isSelected?: boolean;
@@ -402,10 +420,21 @@ function ComparativeEntityList({
             <div className="space-y-2">
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0 flex-1">
-                  <div className="flex flex-wrap items-center gap-1.5">
+                  <div className="flex flex-wrap items-center gap-2">
                     <span className="text-[11px] font-bold tabular-nums px-1.5 py-0.5 rounded-[6px] bg-[var(--card)] border border-[var(--line)] text-[var(--mut)] shrink-0">
                       #{idx + 1}
                     </span>
+                    {row.logoUrl && (
+                      <span className="w-8 h-7 rounded-[7px] bg-white border border-[var(--line)] px-1 py-0.5 flex items-center justify-center shrink-0 overflow-hidden">
+                        <Image
+                          src={row.logoUrl}
+                          alt={row.name}
+                          width={26}
+                          height={22}
+                          className="object-contain w-full h-full"
+                        />
+                      </span>
+                    )}
                     <span
                       className="font-semibold text-[13.5px] text-[var(--ink)] truncate"
                       title={row.name}
@@ -527,6 +556,7 @@ export function BrandComparisonCard({
       visibleItems.map((b) => ({
         id: b.brandId,
         name: b.brandName,
+        logoUrl: b.logoUrl,
         isActive: b.isActive,
         memberCount: b.memberCount,
         txCount: b.txCount,
@@ -567,6 +597,7 @@ export function BrandComparisonCard({
         return (
           <ModernSpotlightCard
             name={b.brandName}
+            logoUrl={b.logoUrl}
             isActive={b.isActive}
             inactiveLabel="Tahap 2"
             omzet={b.omzet}
