@@ -7,7 +7,6 @@ import {
   Area,
   BarChart,
   Bar,
-  Cell,
   XAxis,
   YAxis,
   CartesianGrid,
@@ -565,9 +564,68 @@ function CustomComparisonTooltip({
   );
 }
 
+function formatCompactCount(value: number): string {
+  if (!Number.isFinite(value) || value <= 0) return "0";
+  if (value >= 1_000_000) {
+    return `${Number((value / 1_000_000).toFixed(1))}M`;
+  }
+  if (value >= 1_000) {
+    return `${Number((value / 1_000).toFixed(1))}K`;
+  }
+  return value.toLocaleString("id-ID");
+}
+
+function splitAxisLabel(label: string): [string, string?] {
+  const words = label.trim().split(/\s+/).filter(Boolean);
+  if (words.length <= 1) return [label.trim()];
+  if (words.length === 2) return [words[0], words[1]];
+  const splitIdx = Math.ceil(words.length / 2);
+  const first = words.slice(0, splitIdx).join(" ");
+  const second = words.slice(splitIdx).join(" ");
+  return [
+    first.length > 16 ? `${first.slice(0, 15)}…` : first,
+    second.length > 16 ? `${second.slice(0, 15)}…` : second,
+  ];
+}
+
+function ComparisonXAxisTick({
+  x = 0,
+  y = 0,
+  payload,
+}: {
+  x?: number;
+  y?: number;
+  payload?: { value?: string };
+}) {
+  const raw = payload?.value ?? "";
+  const [line1, line2] = splitAxisLabel(raw);
+  return (
+    <g transform={`translate(${x},${y})`}>
+      <text
+        x={0}
+        y={14}
+        textAnchor="middle"
+        fill="var(--mut)"
+        fontSize={12}
+        fontWeight={500}
+      >
+        <tspan x={0} dy={0}>
+          {line1}
+        </tspan>
+        {line2 && (
+          <tspan x={0} dy={15}>
+            {line2}
+          </tspan>
+        )}
+      </text>
+    </g>
+  );
+}
+
 /**
- * Grafik Bar Horizontal Perbandingan Brand / Outlet untuk GM:
- * metrik utama jumlah Transaksi Member (txCount), dengan nominal Rp & poin di tooltip.
+ * Grafik Batang Vertikal Berpasangan (Gaya Kapsul) Perbandingan Brand / Outlet untuk GM:
+ * menampilkan Transaksi Member (hijau cerah) & Member (hijau tua) berdiri sejajar per entitas,
+ * dengan detail Rp belanja & poin masuk pada tooltip.
  */
 export function BrandOutletComparisonChart({
   data,
@@ -576,54 +634,81 @@ export function BrandOutletComparisonChart({
   data: ComparisonChartDatum[];
   entityLabel: "Brand" | "Outlet";
 }) {
-  const chartHeight = Math.max(260, data.length * 42);
+  const needsHorizontalScroll = data.length > 7;
+  const minChartWidth = needsHorizontalScroll ? `${data.length * 88}px` : undefined;
+  const memberLegendLabel = `Member ${entityLabel}`;
 
   return (
-    <div style={{ height: chartHeight }} className="w-full min-w-0">
-      <ResponsiveContainer width="100%" height="100%">
-        <BarChart
-          data={data}
-          layout="vertical"
-          margin={{ top: 6, right: 24, left: 4, bottom: 6 }}
-          barCategoryGap={10}
+    <div className="w-full min-w-0">
+      <div
+        className="flex flex-wrap items-center gap-4 mb-2.5 text-[12px] font-medium text-[var(--mut)]"
+        aria-label={`Legenda grafik perbandingan ${entityLabel.toLowerCase()}`}
+      >
+        <span className="inline-flex items-center gap-2">
+          <span
+            aria-hidden="true"
+            className="w-2.5 h-2.5 rounded-full bg-[#14A44D] shrink-0"
+          />
+          <span>Transaksi Member</span>
+        </span>
+        <span className="inline-flex items-center gap-2">
+          <span
+            aria-hidden="true"
+            className="w-2.5 h-2.5 rounded-full bg-[#0B3B1E] shrink-0"
+          />
+          <span>{memberLegendLabel}</span>
+        </span>
+      </div>
+
+      <div className="w-full overflow-x-auto pb-1">
+        <div
+          style={{ height: 256, minWidth: minChartWidth }}
+          className="w-full min-w-0"
         >
-          <CartesianGrid strokeDasharray="4 5" horizontal={false} stroke="var(--line)" />
-          <XAxis
-            type="number"
-            allowDecimals={false}
-            tick={{ fontSize: 11, fill: "var(--mut)" }}
-            axisLine={false}
-            tickLine={false}
-          />
-          <YAxis
-            type="category"
-            dataKey="name"
-            width={150}
-            tick={{ fontSize: 12, fill: "var(--ink)", fontWeight: 500 }}
-            axisLine={false}
-            tickLine={false}
-          />
-          <Tooltip
-            cursor={{ fill: "var(--in)", opacity: 0.6 }}
-            content={<CustomComparisonTooltip entityLabel={entityLabel} />}
-          />
-          <Bar dataKey="txCount" radius={[0, 8, 8, 0]} maxBarSize={24}>
-            {data.map((entry) => (
-              <Cell
-                key={entry.id}
-                fill={
-                  entry.txCount > 0
-                    ? "var(--chart)"
-                    : entry.isActive
-                    ? "var(--olive)"
-                    : "#94A3B8"
-                }
-                fillOpacity={entry.txCount > 0 ? 1 : 0.35}
+          <ResponsiveContainer width="100%" height="100%">
+            <BarChart
+              data={data}
+              margin={{ top: 10, right: 12, left: -6, bottom: 26 }}
+              barGap={6}
+              barCategoryGap="24%"
+            >
+              <XAxis
+                dataKey="name"
+                interval={0}
+                axisLine={false}
+                tickLine={false}
+                tick={<ComparisonXAxisTick />}
               />
-            ))}
-          </Bar>
-        </BarChart>
-      </ResponsiveContainer>
+              <YAxis
+                width={42}
+                allowDecimals={false}
+                axisLine={false}
+                tickLine={false}
+                tick={{ fontSize: 12, fill: "var(--mut)" }}
+                tickFormatter={(v: number) => formatCompactCount(v)}
+              />
+              <Tooltip
+                cursor={{ fill: "rgba(30, 107, 53, 0.06)", radius: 12 }}
+                content={<CustomComparisonTooltip entityLabel={entityLabel} />}
+              />
+              <Bar
+                dataKey="txCount"
+                name="Transaksi Member"
+                fill="#14A44D"
+                radius={[12, 12, 12, 12]}
+                maxBarSize={22}
+              />
+              <Bar
+                dataKey="memberCount"
+                name={memberLegendLabel}
+                fill="#0B3B1E"
+                radius={[12, 12, 12, 12]}
+                maxBarSize={22}
+              />
+            </BarChart>
+          </ResponsiveContainer>
+        </div>
+      </div>
     </div>
   );
 }
