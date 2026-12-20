@@ -14,25 +14,22 @@ const TIER_STYLES: Record<
   { badge: string; dot: string; bar: string; ring: string }
 > = {
   Putih: {
-    badge:
-      "bg-white dark:bg-[#1E2E24] text-[#334155] dark:text-[#E2E8F0] border-[#CBD5E1] dark:border-[#475569]",
-    dot: "bg-[#94A3B8]",
-    bar: "bg-[#64748B] dark:bg-[#94A3B8]",
-    ring: "border-[#CBD5E1] dark:border-[#334155]",
+    badge: "bg-white text-[#334155] border-[#78879A]",
+    dot: "bg-[#64748B]",
+    bar: "bg-[#64748B]",
+    ring: "border-[#78879A]",
   },
   Silver: {
-    badge:
-      "bg-[#E2E8F0] dark:bg-[#334155] text-[#1E293B] dark:text-[#F8FAFC] border-[#94A3B8] dark:border-[#64748B]",
-    dot: "bg-[#64748B] dark:bg-[#CBD5E1]",
-    bar: "bg-[#475569] dark:bg-[#CBD5E1]",
-    ring: "border-[#94A3B8]/60 dark:border-[#64748B]",
+    badge: "bg-[#E2E8F0] text-[#1E293B] border-[#64748B]",
+    dot: "bg-[#475569]",
+    bar: "bg-[#475569]",
+    ring: "border-[#64748B]/70",
   },
   Gold: {
-    badge:
-      "bg-[#FEF3C7] dark:bg-[#78350F]/45 text-[#92400E] dark:text-[#FDE68A] border-[#F59E0B]/60 dark:border-[#F59E0B]/50",
-    dot: "bg-[#D97706] dark:bg-[#FBBF24]",
-    bar: "bg-[#D97706] dark:bg-[#FBBF24]",
-    ring: "border-[#F59E0B]/45",
+    badge: "bg-[#FEF3C7] text-[#92400E] border-[#B45309]/70",
+    dot: "bg-[#B45309]",
+    bar: "bg-[#B45309]",
+    ring: "border-[#B45309]/45",
   },
 };
 
@@ -53,7 +50,7 @@ export function OutletTierBadge({
     <span
       className={`inline-flex items-center rounded-full border whitespace-nowrap ${sizeClass} ${style.badge}`}
     >
-      <span className={`w-2 h-2 rounded-full shrink-0 ${style.dot}`} />
+      <span aria-hidden="true" className={`w-2 h-2 rounded-full shrink-0 ${style.dot}`} />
       <span>{tier}</span>
     </span>
   );
@@ -283,13 +280,13 @@ export function GmOutletRankingSummaryCard({
 
         <div className="flex flex-wrap items-center gap-3">
           <div className="flex flex-wrap items-center gap-1.5 text-[11.5px] tabular-nums">
-            <span className="px-2.5 py-1 rounded-full bg-[#FEF3C7] dark:bg-[#78350F]/45 text-[#92400E] dark:text-[#FDE68A] font-semibold">
+            <span className="px-2.5 py-1 rounded-full bg-[#FEF3C7] text-[#92400E] font-semibold">
               Gold: {counts.gold}
             </span>
-            <span className="px-2.5 py-1 rounded-full bg-[#E2E8F0] dark:bg-[#334155] text-[#1E293B] dark:text-[#F8FAFC] font-semibold">
+            <span className="px-2.5 py-1 rounded-full bg-[#E2E8F0] text-[#1E293B] font-semibold">
               Silver: {counts.silver}
             </span>
-            <span className="px-2.5 py-1 rounded-full bg-[var(--in)] border border-[var(--line)] text-[var(--ink)] font-semibold">
+            <span className="px-2.5 py-1 rounded-full bg-white border border-[#78879A] text-[#334155] font-semibold">
               Putih: {counts.putih}
             </span>
           </div>
@@ -302,15 +299,18 @@ export function GmOutletRankingSummaryCard({
             className="inline-flex items-center gap-2 text-[12px] font-medium text-[var(--mut)] hover:text-[var(--ink)] cursor-pointer select-none"
           >
             <span
+              aria-hidden="true"
               className={`relative inline-flex h-5 w-9 shrink-0 items-center rounded-full border transition-colors ${
                 onlyActive
                   ? "bg-[var(--brand)] border-[var(--brand)]"
-                  : "bg-[var(--in)] border-[var(--line)]"
+                  : "bg-[var(--in)] border-[#6E8074]"
               }`}
             >
               <span
-                className={`inline-block h-3.5 w-3.5 rounded-full bg-white shadow-xs transition-transform ${
-                  onlyActive ? "translate-x-4" : "translate-x-0.5"
+                className={`inline-block h-3.5 w-3.5 rounded-full shadow-xs transition-transform ${
+                  onlyActive
+                    ? "translate-x-4 bg-white"
+                    : "translate-x-0.5 bg-[#526358]"
                 }`}
               />
             </span>

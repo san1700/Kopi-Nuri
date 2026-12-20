@@ -58,9 +58,10 @@ export function StatCard({
             labelClassName || "text-[var(--mut)]"
           }`}
         >
-          <span className="truncate">{label}</span>
+          <span className="truncate" title={label}>{label}</span>
           {icon && (
             <span
+              aria-hidden="true"
               className={`w-8 h-8 rounded-[10px] border grid place-items-center shrink-0 ${
                 iconBoxClassName ||
                 "bg-[var(--in)] border-[var(--line)] text-[var(--brand)]"
@@ -75,6 +76,11 @@ export function StatCard({
             className={`text-[29px] font-bold tracking-[-0.025em] leading-[1.15] tabular-nums min-w-0 truncate ${
               valueClassName || "text-[var(--ink)]"
             }`}
+            title={
+              typeof value === "string" || typeof value === "number"
+                ? String(value)
+                : undefined
+            }
           >
             {value}
           </div>
@@ -160,6 +166,7 @@ export function DataTable({
             {columns.map((col, idx) => (
               <th
                 key={idx}
+                scope="col"
                 className={`text-left text-[12px] leading-4 font-semibold text-[var(--mut)] px-3.5 py-2.5 bg-[var(--bg)] ${
                   idx === 0 ? "rounded-l-[10px]" : ""
                 } ${idx === columns.length - 1 ? "rounded-r-[10px]" : ""}`}
@@ -225,6 +232,7 @@ export function SegmentedControl<T extends string>({
           <button
             key={opt.value}
             type="button"
+            aria-pressed={active}
             onClick={() => onChange(opt.value)}
             className={`px-4 py-[7px] rounded-[9px] text-[13px] font-semibold transition-colors cursor-pointer ${
               active
@@ -257,6 +265,7 @@ export function FilterChips<T extends string>({
           <button
             key={opt.value}
             type="button"
+            aria-pressed={active}
             onClick={() => onChange(opt.value)}
             className={`text-[12px] leading-4 font-medium px-3 py-1 rounded-full transition-colors cursor-pointer ${
               active

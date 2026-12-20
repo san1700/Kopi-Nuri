@@ -29,16 +29,16 @@ export interface OutletComparisonItem {
 
 function getHeatmapTone(value: number, maxValue: number): string {
   if (value <= 0 || maxValue <= 0) {
-    return "bg-[var(--bg)] text-[var(--mut)] border-[var(--line)]";
+    return "bg-[var(--bg)] text-[var(--mut)] border-[#7F9184]";
   }
   const ratio = value / maxValue;
   if (ratio <= 0.33) {
-    return "bg-[#166534]/[0.07] dark:bg-[#56C279]/[0.10] text-[var(--ink)] border-[#166534]/15 dark:border-[#56C279]/20";
+    return "bg-[#166534]/[0.07] text-[var(--ink)] border-[#166534]/25";
   }
   if (ratio <= 0.66) {
-    return "bg-[#166534]/[0.13] dark:bg-[#56C279]/[0.18] text-[var(--ink)] border-[#166534]/25 dark:border-[#56C279]/30";
+    return "bg-[#166534]/[0.13] text-[var(--ink)] border-[#166534]/35";
   }
-  return "bg-[#166534]/[0.21] dark:bg-[#56C279]/[0.26] text-[#10331F] dark:text-[#EDF2EE] border-[#166534]/35 dark:border-[#56C279]/40 font-semibold";
+  return "bg-[#166534]/[0.21] text-[#10331F] border-[#166534]/45 font-semibold";
 }
 
 function FilterToggle({
@@ -59,15 +59,16 @@ function FilterToggle({
       className="inline-flex items-center gap-2 text-[12px] font-medium text-[var(--mut)] hover:text-[var(--ink)] cursor-pointer select-none"
     >
       <span
+        aria-hidden="true"
         className={`relative inline-flex h-5 w-9 shrink-0 items-center rounded-full border transition-colors ${
           checked
             ? "bg-[var(--brand)] border-[var(--brand)]"
-            : "bg-[var(--in)] border-[var(--line)]"
+            : "bg-[var(--in)] border-[#6E8074]"
         }`}
       >
         <span
-          className={`inline-block h-3.5 w-3.5 rounded-full bg-white shadow-xs transition-transform ${
-            checked ? "translate-x-4" : "translate-x-0.5"
+          className={`inline-block h-3.5 w-3.5 rounded-full shadow-xs transition-transform ${
+            checked ? "translate-x-4 bg-white" : "translate-x-0.5 bg-[#526358]"
           }`}
         />
       </span>
@@ -124,11 +125,11 @@ export function BrandComparisonCard({
       {/* Legenda Grouped Bar */}
       <div className="flex flex-wrap items-center gap-4 text-[11.5px] font-medium text-[var(--mut)] mb-3 pb-2.5 border-b border-[var(--line)]">
         <span className="inline-flex items-center gap-1.5">
-          <span className="w-2.5 h-2.5 rounded-[3px] bg-[#166534] dark:bg-[#56C279]" />
+          <span aria-hidden="true" className="w-2.5 h-2.5 rounded-[3px] bg-[#166534]" />
           Omzet
         </span>
         <span className="inline-flex items-center gap-1.5">
-          <span className="w-2.5 h-2.5 rounded-[3px] bg-[var(--olive)]" />
+          <span aria-hidden="true" className="w-2.5 h-2.5 rounded-[3px] bg-[var(--olive)]" />
           Transaksi
         </span>
       </div>
@@ -173,7 +174,7 @@ export function BrandComparisonCard({
                     <span className="text-[var(--mut)]">Omzet</span>
                     <div className="h-2 rounded-full bg-[var(--bg)] border border-[var(--line)] overflow-hidden">
                       <div
-                        className="h-full rounded-full bg-[#166534] dark:bg-[#56C279] transition-all duration-300"
+                        className="h-full rounded-full bg-[#166534] transition-all duration-300"
                         style={{ width: `${omzetPct}%` }}
                       />
                     </div>
@@ -302,7 +303,7 @@ export function OutletComparisonCard({
                 {/* Sorted Horizontal Bar */}
                 <div className="h-2 rounded-full bg-[var(--bg)] border border-[var(--line)] overflow-hidden">
                   <div
-                    className="h-full rounded-full bg-[#143D29] dark:bg-[#56C279] transition-all duration-300"
+                    className="h-full rounded-full bg-[#143D29] transition-all duration-300"
                     style={{ width: `${omzetBarPct}%` }}
                   />
                 </div>
@@ -315,7 +316,7 @@ export function OutletComparisonCard({
                       maxMembers
                     )}`}
                   >
-                    <span className="text-[11px] opacity-80">Member</span>
+                    <span className="text-[11px] font-medium">Member</span>
                     <span className="font-semibold tabular-nums">
                       {o.memberCount.toLocaleString("id-ID")}
                     </span>
@@ -326,7 +327,7 @@ export function OutletComparisonCard({
                       maxTx
                     )}`}
                   >
-                    <span className="text-[11px] opacity-80">Transaksi</span>
+                    <span className="text-[11px] font-medium">Transaksi</span>
                     <span className="font-semibold tabular-nums">
                       {o.txCount.toLocaleString("id-ID")}
                     </span>
@@ -337,7 +338,7 @@ export function OutletComparisonCard({
                       maxOmzet
                     )}`}
                   >
-                    <span className="text-[11px] opacity-80">Omzet</span>
+                    <span className="text-[11px] font-medium">Omzet</span>
                     <span className="font-semibold tabular-nums truncate">
                       {o.omzet >= 1_000_000
                         ? `${(o.omzet / 1_000_000).toFixed(1).replace(".", ",")}jt`

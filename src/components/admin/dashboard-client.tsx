@@ -314,24 +314,24 @@ export function DashboardClient({ data }: { data: DashboardData }) {
       label: "Pagi",
       value: kpis.shiftSummary.PAGI.omzet,
       count: kpis.shiftSummary.PAGI.count,
-      colorClass: "bg-[#166534] dark:bg-[#56C279]",
-      dotClass: "bg-[#166534] dark:bg-[#56C279]",
+      colorClass: "bg-[#166534]",
+      dotClass: "bg-[#166534]",
     },
     {
       key: "SIANG",
       label: "Siang",
       value: kpis.shiftSummary.SIANG.omzet,
       count: kpis.shiftSummary.SIANG.count,
-      colorClass: "bg-[#9FA631] dark:bg-[#ACB53D]",
-      dotClass: "bg-[#9FA631] dark:bg-[#ACB53D]",
+      colorClass: "bg-[#9FA631]",
+      dotClass: "bg-[#9FA631]",
     },
     {
       key: "MALAM",
       label: "Malam",
       value: kpis.shiftSummary.MALAM.omzet,
       count: kpis.shiftSummary.MALAM.count,
-      colorClass: "bg-[#D97706] dark:bg-[#F59E0B]",
-      dotClass: "bg-[#D97706] dark:bg-[#F59E0B]",
+      colorClass: "bg-[#B45309]",
+      dotClass: "bg-[#B45309]",
     },
   ];
 
@@ -340,22 +340,22 @@ export function DashboardClient({ data }: { data: DashboardData }) {
       key: "SENT",
       label: "Terkirim",
       value: waSummary.SENT,
-      colorClass: "bg-[#166534] dark:bg-[#56C279]",
-      dotClass: "bg-[#166534] dark:bg-[#56C279]",
+      colorClass: "bg-[#166534]",
+      dotClass: "bg-[#166534]",
     },
     {
       key: "SKIPPED",
       label: "Dilewati (dry-run)",
       value: waSummary.SKIPPED,
-      colorClass: "bg-[#D97706] dark:bg-[#F59E0B]",
-      dotClass: "bg-[#D97706] dark:bg-[#F59E0B]",
+      colorClass: "bg-[#B45309]",
+      dotClass: "bg-[#B45309]",
     },
     {
       key: "FAILED",
       label: "Gagal kirim",
       value: waSummary.FAILED,
-      colorClass: "bg-[#DC2626] dark:bg-[#FF8599]",
-      dotClass: "bg-[#DC2626] dark:bg-[#FF8599]",
+      colorClass: "bg-[#B81F3D]",
+      dotClass: "bg-[#B81F3D]",
     },
   ];
   const waTotal7Days = waSummary.SENT + waSummary.SKIPPED + waSummary.FAILED;
@@ -628,7 +628,10 @@ export function DashboardClient({ data }: { data: DashboardData }) {
                 {shiftSegments.map((s) => (
                   <div key={s.key} className="min-w-0">
                     <div className="flex items-center gap-1 font-medium text-[var(--mut)]">
-                      <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${s.dotClass}`} />
+                      <span
+                        aria-hidden="true"
+                        className={`w-1.5 h-1.5 rounded-full shrink-0 ${s.dotClass}`}
+                      />
                       <span className="truncate">{s.label}</span>
                       <span className="tabular-nums">({s.count})</span>
                     </div>
@@ -756,7 +759,10 @@ export function DashboardClient({ data }: { data: DashboardData }) {
                   </span>
                 </div>
                 <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[var(--in)] border border-[var(--line)] text-[12px] font-medium text-[var(--ink)] tabular-nums">
-                  <span className="w-2.5 border-t-2 border-dashed border-[var(--olive)] inline-block" />
+                  <span
+                    aria-hidden="true"
+                    className="w-2.5 border-t-2 border-dashed border-[var(--olive)] inline-block"
+                  />
                   Rata-rata: {avgTxPerBucket.toLocaleString("id-ID")} tx
                 </span>
               </div>
@@ -837,7 +843,7 @@ export function DashboardClient({ data }: { data: DashboardData }) {
             <div className="divide-y divide-[var(--line)]">
               <div className="flex items-center justify-between py-2 text-[13px]">
                 <span className="inline-flex items-center gap-2 font-medium text-[var(--ink)]">
-                  <span className="w-2 h-2 rounded-full bg-[#166534] shrink-0" />
+                  <span aria-hidden="true" className="w-2 h-2 rounded-full bg-[#166534] shrink-0" />
                   Terkirim (7 hari)
                 </span>
                 <span className="text-[13px] font-semibold tabular-nums text-right min-w-[32px] text-[var(--brand)]">
@@ -846,7 +852,7 @@ export function DashboardClient({ data }: { data: DashboardData }) {
               </div>
               <div className="flex items-center justify-between py-2 text-[13px]">
                 <span className="inline-flex items-center gap-2 font-medium text-[var(--ink)]">
-                  <span className="w-2 h-2 rounded-full bg-[#D97706] shrink-0" />
+                  <span aria-hidden="true" className="w-2 h-2 rounded-full bg-[#B45309] shrink-0" />
                   Dilewati (dry-run)
                 </span>
                 <span className="text-[13px] font-semibold tabular-nums text-right min-w-[32px] text-[#B45309]">
@@ -855,7 +861,7 @@ export function DashboardClient({ data }: { data: DashboardData }) {
               </div>
               <div className="flex items-center justify-between py-2 text-[13px]">
                 <span className="inline-flex items-center gap-2 font-medium text-[var(--ink)]">
-                  <span className="w-2 h-2 rounded-full bg-[#DC2626] shrink-0" />
+                  <span aria-hidden="true" className="w-2 h-2 rounded-full bg-[#B81F3D] shrink-0" />
                   Gagal kirim
                 </span>
                 <span className="text-[13px] font-semibold tabular-nums text-right min-w-[32px] text-[var(--bad)]">
@@ -900,10 +906,10 @@ export function DashboardClient({ data }: { data: DashboardData }) {
               <table className="w-full text-left border-collapse">
                 <thead>
                   <tr className="border-b border-[var(--line)] text-[11.5px] font-medium text-[var(--mut)]">
-                    <th className="py-2 pr-2.5 w-8 font-medium">#</th>
-                    <th className="py-2 pr-3 font-medium">Member</th>
-                    <th className="py-2 pr-3 font-medium">Tier</th>
-                    <th className="py-2 text-right font-medium">Poin</th>
+                    <th scope="col" className="py-2 pr-2.5 w-8 font-medium">#</th>
+                    <th scope="col" className="py-2 pr-3 font-medium">Member</th>
+                    <th scope="col" className="py-2 pr-3 font-medium">Tier</th>
+                    <th scope="col" className="py-2 text-right font-medium">Poin</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-[var(--line)]">
@@ -915,7 +921,10 @@ export function DashboardClient({ data }: { data: DashboardData }) {
                         </span>
                       </td>
                       <td className="py-2.5 pr-3 align-middle min-w-0">
-                        <div className="text-[13px] font-semibold text-[var(--ink)] truncate max-w-[180px] sm:max-w-[220px]">
+                        <div
+                          className="text-[13px] font-semibold text-[var(--ink)] truncate max-w-[180px] sm:max-w-[220px]"
+                          title={m.name}
+                        >
                           {m.name}
                         </div>
                         <div className="text-[11px] font-normal text-[var(--mut)] tabular-nums">
@@ -969,7 +978,10 @@ export function DashboardClient({ data }: { data: DashboardData }) {
                     {getActivityIcon(act.type)}
                   </div>
                   <div className="min-w-0">
-                    <div className="text-[13px] font-medium text-[var(--ink)] truncate">
+                    <div
+                      className="text-[13px] font-medium text-[var(--ink)] truncate"
+                      title={`${act.member.name} — ${act.note || act.type}`}
+                    >
                       {act.member.name} — {act.note || act.type}
                     </div>
                     <small className="block text-[var(--mut)] text-[11px] font-normal tabular-nums mt-0.5">
