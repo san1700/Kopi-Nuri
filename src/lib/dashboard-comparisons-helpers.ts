@@ -198,3 +198,99 @@ export function formatCompactComparisonCenterValue(
   }
   return safe.toLocaleString("id-ID");
 }
+
+export interface MockBrandComparisonSeed {
+  brandId: string;
+  brandName: string;
+  logoUrl: string;
+  isActive: boolean;
+  memberCount: number;
+  txCount: number;
+  omzet: number;
+  pointsEarned: number;
+}
+
+export interface MockOutletComparisonSeed {
+  branchId: string;
+  branchName: string;
+  brandId: string;
+  brandName: string;
+  brandLogoUrl: string;
+  isActive: boolean;
+  memberCount: number;
+  txCount: number;
+  omzet: number;
+  pointsEarned: number;
+}
+
+export const MOCK_BRAND_COMPARISONS: readonly MockBrandComparisonSeed[] = [
+  {
+    brandId: "brand-kopi-nuri",
+    brandName: "Kopi Nuri Indonesia",
+    logoUrl: "/logo.png",
+    isActive: true,
+    memberCount: 540,
+    txCount: 820,
+    omzet: 60_000_000,
+    pointsEarned: 30_000,
+  },
+  {
+    brandId: "brand-bento-kopi",
+    brandName: "Bento Kopi Indonesia",
+    logoUrl: "/logos/bento-kopi.png",
+    isActive: true,
+    memberCount: 310,
+    txCount: 445,
+    omzet: 32_500_000,
+    pointsEarned: 16_250,
+  },
+  {
+    brandId: "brand-bento-kopi-plus",
+    brandName: "Bento Kopi Plus",
+    logoUrl: "/logos/bento-kopi-plus.png",
+    isActive: true,
+    memberCount: 165,
+    txCount: 230,
+    omzet: 17_500_000,
+    pointsEarned: 8_750,
+  },
+  {
+    brandId: "brand-koat-coffee",
+    brandName: "Koat Coffee",
+    logoUrl: "/logos/koat-coffee.png",
+    isActive: true,
+    memberCount: 95,
+    txCount: 138,
+    omzet: 10_000_000,
+    pointsEarned: 5_000,
+  },
+  {
+    brandId: "brand-koat-kopi",
+    brandName: "Koat Kopi",
+    logoUrl: "/logos/koat-kopi.png",
+    isActive: true,
+    memberCount: 48,
+    txCount: 72,
+    omzet: 5_000_000,
+    pointsEarned: 2_500,
+  },
+];
+
+export const MOCK_OUTLET_COMPARISONS: readonly MockOutletComparisonSeed[] = [
+  { branchId: "branch-pusat", branchName: "Kopi Nuri Concat", brandId: "brand-kopi-nuri", brandName: "Kopi Nuri Indonesia", brandLogoUrl: "/logo.png", isActive: true, memberCount: 168, txCount: 265, omzet: 22_500_000, pointsEarned: 11_250 },
+  { branchId: "branch-bento-kopi-bantul", branchName: "Bento Kopi Bantul", brandId: "brand-bento-kopi", brandName: "Bento Kopi Indonesia", brandLogoUrl: "/logos/bento-kopi.png", isActive: true, memberCount: 118, txCount: 185, omzet: 14_800_000, pointsEarned: 7_400 },
+  { branchId: "branch-kopi-nuri-seturan", branchName: "Kopi Nuri Seturan", brandId: "brand-kopi-nuri", brandName: "Kopi Nuri Indonesia", brandLogoUrl: "/logo.png", isActive: true, memberCount: 104, txCount: 162, omzet: 12_600_000, pointsEarned: 6_300 },
+  { branchId: "branch-bento-kopi-godean", branchName: "Bento Kopi Godean", brandId: "brand-bento-kopi", brandName: "Bento Kopi Indonesia", brandLogoUrl: "/logos/bento-kopi.png", isActive: true, memberCount: 92, txCount: 134, omzet: 10_400_000, pointsEarned: 5_200 },
+  { branchId: "branch-bento-plus-klojen", branchName: "Bento Kopi Plus Klojen Malang", brandId: "brand-bento-kopi-plus", brandName: "Bento Kopi Plus", brandLogoUrl: "/logos/bento-kopi-plus.png", isActive: true, memberCount: 88, txCount: 126, omzet: 9_800_000, pointsEarned: 4_900 },
+  { branchId: "branch-bento-kopi-jakal", branchName: "Bento Kopi Jakal", brandId: "brand-bento-kopi", brandName: "Bento Kopi Indonesia", brandLogoUrl: "/logos/bento-kopi.png", isActive: true, memberCount: 78, txCount: 112, omzet: 8_500_000, pointsEarned: 4_250 },
+  { branchId: "branch-kopi-nuri-semarang", branchName: "Kopi Nuri Semarang", brandId: "brand-kopi-nuri", brandName: "Kopi Nuri Indonesia", brandLogoUrl: "/logo.png", isActive: true, memberCount: 72, txCount: 105, omzet: 7_900_000, pointsEarned: 3_950 },
+  { branchId: "branch-kopi-nuri-malang", branchName: "Kopi Nuri Malang", brandId: "brand-kopi-nuri", brandName: "Kopi Nuri Indonesia", brandLogoUrl: "/logo.png", isActive: true, memberCount: 64, txCount: 94, omzet: 7_200_000, pointsEarned: 3_600 },
+  { branchId: "branch-koat-coffee-sawojajar", branchName: "Koat Coffee Sawojajar", brandId: "brand-koat-coffee", brandName: "Koat Coffee", brandLogoUrl: "/logos/koat-coffee.png", isActive: true, memberCount: 58, txCount: 86, omzet: 6_400_000, pointsEarned: 3_200 },
+  { branchId: "branch-bento-kopi-nologaten", branchName: "Bento Kopi Nologaten", brandId: "brand-bento-kopi", brandName: "Bento Kopi Indonesia", brandLogoUrl: "/logos/bento-kopi.png", isActive: true, memberCount: 54, txCount: 79, omzet: 5_800_000, pointsEarned: 2_900 },
+  { branchId: "branch-kopi-nuri-ums", branchName: "Kopi Nuri UMS", brandId: "brand-kopi-nuri", brandName: "Kopi Nuri Indonesia", brandLogoUrl: "/logo.png", isActive: true, memberCount: 49, txCount: 72, omzet: 5_100_000, pointsEarned: 2_550 },
+  { branchId: "branch-koat-kopi-uin-malang", branchName: "Koat Kopi UIN Malang", brandId: "brand-koat-kopi", brandName: "Koat Kopi", brandLogoUrl: "/logos/koat-kopi.png", isActive: true, memberCount: 44, txCount: 66, omzet: 4_400_000, pointsEarned: 2_200 },
+  { branchId: "branch-bento-kopi-sorowajan", branchName: "Bento Kopi Sorowajan", brandId: "brand-bento-kopi", brandName: "Bento Kopi Indonesia", brandLogoUrl: "/logos/bento-kopi.png", isActive: true, memberCount: 39, txCount: 54, omzet: 3_600_000, pointsEarned: 1_800 },
+  { branchId: "branch-kopi-nuri-sukoharjo", branchName: "Kopi Nuri Sukoharjo", brandId: "brand-kopi-nuri", brandName: "Kopi Nuri Indonesia", brandLogoUrl: "/logo.png", isActive: true, memberCount: 32, txCount: 44, omzet: 2_900_000, pointsEarned: 1_450 },
+  { branchId: "branch-bento-kopi-umy", branchName: "Bento Kopi UMY", brandId: "brand-bento-kopi", brandName: "Bento Kopi Indonesia", brandLogoUrl: "/logos/bento-kopi.png", isActive: true, memberCount: 28, txCount: 38, omzet: 2_100_000, pointsEarned: 1_050 },
+  { branchId: "branch-kopi-nuri-isi", branchName: "Kopi Nuri Isi", brandId: "brand-kopi-nuri", brandName: "Kopi Nuri Indonesia", brandLogoUrl: "/logo.png", isActive: true, memberCount: 22, txCount: 28, omzet: 1_500_000, pointsEarned: 750 },
+];

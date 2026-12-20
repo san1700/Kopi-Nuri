@@ -10,6 +10,8 @@ import {
   sliceOutletsByRankScope,
   computeBarRelativePct,
   formatCompactComparisonCenterValue,
+  MOCK_BRAND_COMPARISONS,
+  MOCK_OUTLET_COMPARISONS,
   type ComparisonMetric,
 } from "../src/lib/dashboard-comparisons-helpers";
 
@@ -190,6 +192,21 @@ function runTests() {
   assert.equal(formatCompactComparisonCenterValue("txCount", 42), "42 tx");
   assert.equal(formatCompactComparisonCenterValue("memberCount", 1250), "1.3K");
   console.log("✔ sliceOutletsByRankScope, computeBarRelativePct & center formatter lolos");
+
+  // 7. Mock preview datasets (5 brand & 16 outlet)
+  assert.equal(MOCK_BRAND_COMPARISONS.length, 5);
+  assert.equal(MOCK_OUTLET_COMPARISONS.length, 16);
+  const mockTop5Outlets = sliceOutletsByRankScope(
+    sortComparisonItems(MOCK_OUTLET_COMPARISONS, "omzet"),
+    "top5"
+  );
+  const mockBottom5Outlets = sliceOutletsByRankScope(
+    sortComparisonItems(MOCK_OUTLET_COMPARISONS, "omzet"),
+    "bottom5"
+  );
+  assert.equal(mockTop5Outlets[0].rank, 1);
+  assert.equal(mockBottom5Outlets[4].rank, 16);
+  console.log("✔ MOCK_BRAND_COMPARISONS & MOCK_OUTLET_COMPARISONS lolos");
 
   console.log("Semua pengujian helper perbandingan brand & outlet LULUS!");
 }
