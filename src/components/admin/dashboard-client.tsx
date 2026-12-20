@@ -887,26 +887,23 @@ export function DashboardClient({ data }: { data: DashboardData }) {
         </div>
       </section>
 
-      {/* Top 5 Member (GM: penuh tanpa 5 aktivitas terbaru; SM: 2 kolom bersama 5 aktivitas terbaru) */}
+      {/* Perbandingan Antar Brand & Outlet (di atas untuk GM), Top 5 Member, & Rekap Peringkat Outlet */}
       {isGM ? (
-        <section className="mt-4">
-          <TopMembersCard members={topMembers} layout="wide" />
-        </section>
-      ) : (
-        <section className="grid grid-cols-1 lg:grid-cols-2 gap-4 mt-4">
-          <TopMembersCard members={topMembers} />
-
-          <RecentActivitiesCard
-            activities={recentActivities}
-            role={role}
-            scopedBranchId={scope.branchId}
-          />
-        </section>
-      )}
-
-      {/* Rekap Peringkat Outlet + Perbandingan Antar Brand & Outlet (Khusus GM) */}
-      {isGM && (
         <>
+          <section className="grid grid-cols-1 lg:grid-cols-2 gap-4 mt-4 items-stretch">
+            <BrandComparisonCard items={brandComparisons} periodLabel={period.label} />
+            <OutletComparisonCard
+              items={outletComparisons}
+              periodLabel={period.label}
+              selectedBranchId={scope.branchId !== "ALL" ? scope.branchId : undefined}
+              onSelectOutlet={handleScopeChange}
+            />
+          </section>
+
+          <section className="mt-4">
+            <TopMembersCard members={topMembers} layout="wide" />
+          </section>
+
           <GmOutletRankingSummaryCard
             items={outletRankings}
             selectedBranchId={scope.branchId !== "ALL" ? scope.branchId : undefined}
@@ -917,16 +914,17 @@ export function DashboardClient({ data }: { data: DashboardData }) {
               buildDashboardHref({ brandId, branchId })
             }
           />
-          <section className="grid grid-cols-1 lg:grid-cols-2 gap-4 mt-4 items-stretch">
-            <BrandComparisonCard items={brandComparisons} periodLabel={period.label} />
-            <OutletComparisonCard
-              items={outletComparisons}
-              periodLabel={period.label}
-              selectedBranchId={scope.branchId !== "ALL" ? scope.branchId : undefined}
-              onSelectOutlet={handleScopeChange}
-            />
-          </section>
         </>
+      ) : (
+        <section className="grid grid-cols-1 lg:grid-cols-2 gap-4 mt-4">
+          <TopMembersCard members={topMembers} />
+
+          <RecentActivitiesCard
+            activities={recentActivities}
+            role={role}
+            scopedBranchId={scope.branchId}
+          />
+        </section>
       )}
     </div>
   );

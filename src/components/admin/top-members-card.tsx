@@ -4,6 +4,9 @@ import React from "react";
 import Link from "next/link";
 import { ArrowUpRight, Crown, MapPin, Trophy } from "lucide-react";
 import { EmptyState, StatusPill } from "@/components/ui/kopi-ui";
+import { getMemberInitials } from "@/lib/format";
+
+export { getMemberInitials };
 
 export interface TopMemberItem {
   id: string;
@@ -16,23 +19,6 @@ export interface TopMemberItem {
   brandName: string;
   branchId: string;
   branchName: string;
-}
-
-/**
- * Ambil inisial 2 huruf dari nama member untuk avatar leaderboard.
- */
-export function getMemberInitials(name: string): string {
-  const words = name
-    .trim()
-    .split(/\s+/)
-    .map((w) => w.replace(/[^a-zA-Z0-9]/g, ""))
-    .filter(Boolean);
-
-  if (words.length === 0) return "MB";
-  if (words.length === 1) {
-    return words[0].slice(0, 2).toUpperCase();
-  }
-  return `${words[0][0]}${words[1][0]}`.toUpperCase();
 }
 
 /**
@@ -159,14 +145,103 @@ export function TopMembersCard({
           title="Belum ada peringkat member"
           description="Daftarkan member dan catat transaksi pertama di kasir."
         />
-      ) : (
-        <div
-          className={`flex-1 ${
-            isWide && runnersUp.length > 0
-              ? "grid grid-cols-1 lg:grid-cols-[minmax(0,0.95fr)_minmax(0,1.45fr)] gap-3 items-stretch"
-              : "flex flex-col gap-2.5"
-          }`}
+      ) : isWide ? (
+        <ol
+          aria-label="Daftar peringkat Top 5 member"
+          className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3"
         >
+          {members.map((m, idx) => {
+            const rank = idx + 1;
+            const isFirst = rank === 1;
+            const styles = getRunnerUpCardStyles(rank);
+            const initials = getMemberInitials(m.name);
+
+            return (
+              <li key={m.id} className="min-w-0">
+                <Link
+                  href={buildMemberDrilldownHref(m)}
+                  className={`group h-full min-h-[168px] flex flex-col justify-between gap-3 rounded-[18px] border p-4 transition-all hover:shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand)] ${
+                    isFirst
+                      ? "bg-gradient-to-br from-[#10331F] to-[#174A2E] border-[#1E6B35] text-white"
+                      : styles.card
+                  }`}
+                  aria-label={`Peringkat ${rank}: ${m.name}, Level Member ${m.level}, Outlet ${m.branchName || "-"}. Buka data member.`}
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    {isFirst ? (
+                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#FEF3C7] text-[#78350F] border border-[#D97706]/50 text-[11px] font-bold tabular-nums">
+                        <Crown size={11} strokeWidth={2.2} aria-hidden="true" />
+                        <span>#1</span>
+                      </span>
+                    ) : (
+                      <span
+                        className={`inline-flex items-center justify-center h-6 min-w-[26px] px-2 rounded-full border text-[11px] font-bold tabular-nums ${styles.rankBadge}`}
+                      >
+                        #{rank}
+                      </span>
+                    )}
+                    <LevelPill level={m.level} onDark={isFirst} />
+                  </div>
+
+                  <div className="flex items-center justify-between gap-2">
+                    <span
+                      aria-hidden="true"
+                      className={`w-10 h-10 rounded-[12px] text-[13px] font-bold grid place-items-center shrink-0 tracking-tight ${
+                        isFirst
+                          ? "bg-[#E2F2E7] text-[#10331F] shadow-xs"
+                          : styles.avatar
+                      }`}
+                    >
+                      {initials}
+                    </span>
+                    <ArrowUpRight
+                      size={15}
+                      aria-hidden="true"
+                      className={`transition-all group-hover:translate-x-0.5 group-hover:-translate-y-0.5 shrink-0 ${
+                        isFirst
+                          ? "text-[#B8D2C0] group-hover:text-white"
+                          : "text-[var(--mut)] group-hover:text-[var(--brand)]"
+                      }`}
+                    />
+                  </div>
+
+                  <div className="min-w-0">
+                    <div
+                      className={`text-[14px] font-bold truncate transition-colors ${
+                        isFirst
+                          ? "text-white"
+                          : "text-[var(--ink)] group-hover:text-[var(--brand)]"
+                      }`}
+                      title={m.name}
+                    >
+                      {m.name}
+                    </div>
+                    <div
+                      className={`mt-1 flex items-center gap-1 text-[11.5px] min-w-0 ${
+                        isFirst ? "text-[#D5EAD9]" : "text-[var(--mut)]"
+                      }`}
+                      title={m.branchName || "Outlet belum ditentukan"}
+                    >
+                      <MapPin
+                        size={12}
+                        strokeWidth={1.8}
+                        className={`shrink-0 ${
+                          isFirst ? "text-[#A8D5B5]" : ""
+                        }`}
+                        aria-hidden="true"
+                      />
+                      <span className="truncate">
+                        {m.branchName || "Outlet belum ditentukan"}
+                      </span>
+                    </div>
+                  </div>
+                </Link>
+              </li>
+            );
+          })}
+        </ol>
+      ) : (
+        <div className="flex-1 flex flex-col gap-2.5">
           {/* Kartu Hero Peringkat #1 */}
           <Link
             href={buildMemberDrilldownHref(champion)}
