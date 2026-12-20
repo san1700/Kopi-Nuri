@@ -82,7 +82,7 @@ function RotateHeaderControls({
               onClick={() => onSelectIndex(idx)}
               aria-label={`${label} peringkat ${idx + 1}`}
               aria-pressed={active}
-              className={`h-1.5 rounded-full transition-all cursor-pointer ${
+              className={`h-1.5 rounded-full transition-all duration-300 cursor-pointer ${
                 active
                   ? "w-3.5 bg-[var(--brand)]"
                   : "w-1.5 bg-[var(--line)] hover:bg-[var(--mut)]"
@@ -137,7 +137,7 @@ function LevelMemberDarkPill({ level }: { level: string }) {
 }
 
 /**
- * Kartu Spotlight Top 5 SM (Store Manager) dengan rotasi otomatis & pause on hover.
+ * Kartu Spotlight Top 5 SM (Store Manager) dengan animasi geser horizontal halus & pause on hover.
  */
 export function RotatingTopSmCard({
   managers,
@@ -158,9 +158,7 @@ export function RotatingTopSmCard({
     paused
   );
 
-  const activeSm = sourceList[safeIndex] ?? null;
-  const rank = safeIndex + 1;
-  const isFirst = rank === 1;
+  const isInteractive = Boolean(onSelectOutlet && !previewMock);
 
   return (
     <div
@@ -211,138 +209,160 @@ export function RotatingTopSmCard({
         />
       </div>
 
-      {!activeSm ? (
+      {sourceList.length === 0 ? (
         <div className="flex-1 rounded-[14px] bg-[#F8FAFC] border border-[#E2E8F0] p-3 flex items-center justify-center text-center text-[12px] text-[var(--mut)]">
           Belum ada akun SM aktif pada filter ini.
         </div>
       ) : (
-        (() => {
-          const isInteractive = Boolean(onSelectOutlet && !previewMock);
-          const cardBody = (
-            <div
-              key={activeSm.id}
-              className="animate-in fade-in duration-300 flex flex-col justify-between gap-2.5 h-full"
-            >
-              <div className="flex items-center justify-between gap-2">
-                {isFirst ? (
-                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#FEF3C7] text-[#78350F] border border-[#D97706]/50 text-[11px] font-bold tabular-nums">
-                    <Crown size={11} strokeWidth={2.2} aria-hidden="true" />
-                    <span>#1</span>
-                  </span>
-                ) : (
-                  <span className="inline-flex items-center justify-center h-5 min-w-[26px] px-2 rounded-full bg-[var(--card)] border border-[var(--line)] text-[11px] font-bold text-[var(--mut)] tabular-nums">
-                    #{rank}
-                  </span>
-                )}
+        <div className="overflow-hidden rounded-[16px] flex-1">
+          <div
+            className="flex h-full transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none will-change-transform"
+            style={{ transform: `translate3d(-${safeIndex * 100}%, 0, 0)` }}
+          >
+            {sourceList.map((sm, idx) => {
+              const rank = idx + 1;
+              const isFirst = rank === 1;
+              const isVisible = idx === safeIndex;
 
-                <div className="flex items-center gap-1.5">
-                  <OutletTierBadge tier={activeSm.tier} />
-                  {isInteractive && (
-                    <ArrowUpRight
-                      size={14}
+              const slideInner = (
+                <div className="flex flex-col justify-between gap-2.5 h-full">
+                  <div className="flex items-center justify-between gap-2">
+                    {isFirst ? (
+                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#FEF3C7] text-[#78350F] border border-[#D97706]/50 text-[11px] font-bold tabular-nums">
+                        <Crown size={11} strokeWidth={2.2} aria-hidden="true" />
+                        <span>#1</span>
+                      </span>
+                    ) : (
+                      <span className="inline-flex items-center justify-center h-5 min-w-[26px] px-2 rounded-full bg-[var(--card)] border border-[var(--line)] text-[11px] font-bold text-[var(--mut)] tabular-nums">
+                        #{rank}
+                      </span>
+                    )}
+
+                    <div className="flex items-center gap-1.5">
+                      <OutletTierBadge tier={sm.tier} />
+                      {isInteractive && (
+                        <ArrowUpRight
+                          size={14}
+                          aria-hidden="true"
+                          className={`shrink-0 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5 ${
+                            isFirst ? "text-[#B8D2C0]" : "text-[var(--mut)]"
+                          }`}
+                        />
+                      )}
+                    </div>
+                  </div>
+
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <span
                       aria-hidden="true"
-                      className={`shrink-0 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5 ${
-                        isFirst ? "text-[#B8D2C0]" : "text-[var(--mut)]"
+                      className={`w-9 h-9 rounded-[11px] text-[12px] font-bold grid place-items-center shrink-0 tracking-tight ${
+                        isFirst
+                          ? "bg-[#E2F2E7] text-[#10331F]"
+                          : "bg-[var(--mint)] text-[var(--brand)] border border-[#B8DEC4]"
                       }`}
-                    />
+                    >
+                      {getMemberInitials(sm.name)}
+                    </span>
+                    <div className="min-w-0 flex-1">
+                      <div
+                        className={`text-[14px] font-bold truncate ${
+                          isFirst ? "text-white" : "text-[var(--ink)]"
+                        }`}
+                        title={sm.name}
+                      >
+                        {sm.name}
+                      </div>
+                      <div
+                        className={`mt-0.5 flex items-center gap-1 text-[11.5px] min-w-0 ${
+                          isFirst ? "text-[#D5EAD9]" : "text-[var(--mut)]"
+                        }`}
+                        title={sm.branchName}
+                      >
+                        <MapPin
+                          size={11.5}
+                          strokeWidth={1.8}
+                          className="shrink-0"
+                          aria-hidden="true"
+                        />
+                        <span className="truncate">{sm.branchName}</span>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div
+                    className={`flex items-center justify-between gap-2 pt-2 border-t text-[11.5px] tabular-nums ${
+                      isFirst
+                        ? "border-white/15 text-[#D5EAD9]"
+                        : "border-[var(--line)] text-[var(--mut)]"
+                    }`}
+                  >
+                    <span>
+                      Skor{" "}
+                      <strong
+                        className={
+                          isFirst
+                            ? "text-white font-semibold"
+                            : "text-[var(--ink)] font-semibold"
+                        }
+                      >
+                        {sm.totalScore}/{sm.maxTotalScore}
+                      </strong>
+                    </span>
+                    <span>
+                      <strong
+                        className={
+                          isFirst
+                            ? "text-white font-semibold"
+                            : "text-[var(--ink)] font-semibold"
+                        }
+                      >
+                        {sm.txCount.toLocaleString("id-ID")}
+                      </strong>{" "}
+                      tx
+                    </span>
+                  </div>
+                </div>
+              );
+
+              const cardStyle = `group h-full w-full rounded-[16px] border p-3.5 text-left transition-[opacity,transform,border-color,background-color] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+                isVisible ? "opacity-100 scale-100" : "opacity-60 scale-[0.98]"
+              } ${
+                isFirst
+                  ? "bg-gradient-to-br from-[#0D3B22] to-[#174A2E] border-[#1E6B35] text-white"
+                  : "bg-[#F8FAFC] border-[#DCE4DC] hover:bg-[var(--card)] hover:border-[var(--brand)]"
+              }`;
+
+              return (
+                <div
+                  key={sm.id}
+                  aria-hidden={!isVisible}
+                  className="w-full shrink-0 h-full"
+                >
+                  {isInteractive && onSelectOutlet ? (
+                    <button
+                      type="button"
+                      tabIndex={isVisible ? 0 : -1}
+                      onClick={() => onSelectOutlet(sm.brandId, sm.branchId)}
+                      className={`${cardStyle} cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand)]`}
+                      aria-label={`Peringkat ${rank} SM ${sm.name}, Outlet ${sm.branchName}, Peringkat Outlet ${sm.tier}. Filter dashboard ke outlet ini.`}
+                    >
+                      {slideInner}
+                    </button>
+                  ) : (
+                    <div className={cardStyle}>{slideInner}</div>
                   )}
                 </div>
-              </div>
-
-              <div className="flex items-center gap-2.5 min-w-0">
-                <span
-                  aria-hidden="true"
-                  className={`w-9 h-9 rounded-[11px] text-[12px] font-bold grid place-items-center shrink-0 tracking-tight ${
-                    isFirst
-                      ? "bg-[#E2F2E7] text-[#10331F]"
-                      : "bg-[var(--mint)] text-[var(--brand)] border border-[#B8DEC4]"
-                  }`}
-                >
-                  {getMemberInitials(activeSm.name)}
-                </span>
-                <div className="min-w-0 flex-1">
-                  <div
-                    className={`text-[14px] font-bold truncate ${
-                      isFirst ? "text-white" : "text-[var(--ink)]"
-                    }`}
-                    title={activeSm.name}
-                  >
-                    {activeSm.name}
-                  </div>
-                  <div
-                    className={`mt-0.5 flex items-center gap-1 text-[11.5px] min-w-0 ${
-                      isFirst ? "text-[#D5EAD9]" : "text-[var(--mut)]"
-                    }`}
-                    title={activeSm.branchName}
-                  >
-                    <MapPin
-                      size={11.5}
-                      strokeWidth={1.8}
-                      className="shrink-0"
-                      aria-hidden="true"
-                    />
-                    <span className="truncate">{activeSm.branchName}</span>
-                  </div>
-                </div>
-              </div>
-
-              <div
-                className={`flex items-center justify-between gap-2 pt-2 border-t text-[11.5px] tabular-nums ${
-                  isFirst
-                    ? "border-white/15 text-[#D5EAD9]"
-                    : "border-[var(--line)] text-[var(--mut)]"
-                }`}
-              >
-                <span>
-                  Skor{" "}
-                  <strong
-                    className={
-                      isFirst ? "text-white font-semibold" : "text-[var(--ink)] font-semibold"
-                    }
-                  >
-                    {activeSm.totalScore}/{activeSm.maxTotalScore}
-                  </strong>
-                </span>
-                <span>
-                  <strong
-                    className={
-                      isFirst ? "text-white font-semibold" : "text-[var(--ink)] font-semibold"
-                    }
-                  >
-                    {activeSm.txCount.toLocaleString("id-ID")}
-                  </strong>{" "}
-                  tx
-                </span>
-              </div>
-            </div>
-          );
-
-          const baseClass = `group flex-1 rounded-[16px] border p-3.5 transition-all text-left ${
-            isFirst
-              ? "bg-gradient-to-br from-[#0D3B22] to-[#174A2E] border-[#1E6B35] text-white"
-              : "bg-[#F8FAFC] border-[#DCE4DC] hover:bg-[var(--card)] hover:border-[var(--brand)]"
-          }`;
-
-          return isInteractive && onSelectOutlet ? (
-            <button
-              type="button"
-              onClick={() => onSelectOutlet(activeSm.brandId, activeSm.branchId)}
-              className={`${baseClass} w-full cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand)]`}
-              aria-label={`Peringkat ${rank} SM ${activeSm.name}, Outlet ${activeSm.branchName}, Peringkat Outlet ${activeSm.tier}. Filter dashboard ke outlet ini.`}
-            >
-              {cardBody}
-            </button>
-          ) : (
-            <div className={baseClass}>{cardBody}</div>
-          );
-        })()
+              );
+            })}
+          </div>
+        </div>
       )}
     </div>
   );
 }
 
 /**
- * Kartu Spotlight Top 5 Member dengan rotasi otomatis & pause on hover.
+ * Kartu Spotlight Top 5 Member dengan animasi geser horizontal halus & pause on hover.
  */
 export function RotatingTopMemberCard({
   members,
@@ -355,10 +375,6 @@ export function RotatingTopMemberCard({
     members.length,
     paused
   );
-
-  const activeMember = members[safeIndex] ?? null;
-  const rank = safeIndex + 1;
-  const isFirst = rank === 1;
 
   return (
     <div
@@ -392,106 +408,125 @@ export function RotatingTopMemberCard({
         />
       </div>
 
-      {!activeMember ? (
+      {members.length === 0 ? (
         <div className="flex-1 rounded-[14px] bg-[#F8FAFC] border border-[#E2E8F0] p-3 flex items-center justify-center text-center text-[12px] text-[var(--mut)]">
           Belum ada peringkat member.
         </div>
       ) : (
-        <Link
-          href={buildMemberDrilldownHref(activeMember)}
-          className={`group flex-1 rounded-[16px] border p-3.5 transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand)] ${
-            isFirst
-              ? "bg-gradient-to-br from-[#0D3B22] to-[#174A2E] border-[#1E6B35] text-white"
-              : "bg-[#F8FAFC] border-[#DCE4DC] hover:bg-[var(--card)] hover:border-[var(--brand)]"
-          }`}
-          aria-label={`Peringkat ${rank}: ${activeMember.name}, Level Member ${activeMember.level}, Outlet ${activeMember.branchName || "-"}. Buka data member.`}
-        >
+        <div className="overflow-hidden rounded-[16px] flex-1">
           <div
-            key={activeMember.id}
-            className="animate-in fade-in duration-300 flex flex-col justify-between gap-2.5 h-full"
+            className="flex h-full transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none will-change-transform"
+            style={{ transform: `translate3d(-${safeIndex * 100}%, 0, 0)` }}
           >
-            <div className="flex items-center justify-between gap-2">
-              {isFirst ? (
-                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#FEF3C7] text-[#78350F] border border-[#D97706]/50 text-[11px] font-bold tabular-nums">
-                  <Crown size={11} strokeWidth={2.2} aria-hidden="true" />
-                  <span>#1</span>
-                </span>
-              ) : (
-                <span className="inline-flex items-center justify-center h-5 min-w-[26px] px-2 rounded-full bg-[var(--card)] border border-[var(--line)] text-[11px] font-bold text-[var(--mut)] tabular-nums">
-                  #{rank}
-                </span>
-              )}
+            {members.map((m, idx) => {
+              const rank = idx + 1;
+              const isFirst = rank === 1;
+              const isVisible = idx === safeIndex;
 
-              <div className="flex items-center gap-1.5">
-                {isFirst ? (
-                  <LevelMemberDarkPill level={activeMember.level} />
-                ) : (
-                  <StatusPill
-                    variant={
-                      activeMember.level === "Platinum"
-                        ? "success"
-                        : activeMember.level === "Gold"
-                        ? "warn"
-                        : "neutral"
-                    }
+              return (
+                <div
+                  key={m.id}
+                  aria-hidden={!isVisible}
+                  className="w-full shrink-0 h-full"
+                >
+                  <Link
+                    href={buildMemberDrilldownHref(m)}
+                    tabIndex={isVisible ? 0 : -1}
+                    className={`group flex flex-col justify-between gap-2.5 h-full w-full rounded-[16px] border p-3.5 transition-[opacity,transform,border-color,background-color] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand)] ${
+                      isVisible ? "opacity-100 scale-100" : "opacity-60 scale-[0.98]"
+                    } ${
+                      isFirst
+                        ? "bg-gradient-to-br from-[#0D3B22] to-[#174A2E] border-[#1E6B35] text-white"
+                        : "bg-[#F8FAFC] border-[#DCE4DC] hover:bg-[var(--card)] hover:border-[var(--brand)]"
+                    }`}
+                    aria-label={`Peringkat ${rank}: ${m.name}, Level Member ${m.level}, Outlet ${m.branchName || "-"}. Buka data member.`}
                   >
-                    {activeMember.level}
-                  </StatusPill>
-                )}
-                <ArrowUpRight
-                  size={14}
-                  aria-hidden="true"
-                  className={`shrink-0 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5 ${
-                    isFirst
-                      ? "text-[#B8D2C0] group-hover:text-white"
-                      : "text-[var(--mut)] group-hover:text-[var(--brand)]"
-                  }`}
-                />
-              </div>
-            </div>
+                    <div className="flex items-center justify-between gap-2">
+                      {isFirst ? (
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#FEF3C7] text-[#78350F] border border-[#D97706]/50 text-[11px] font-bold tabular-nums">
+                          <Crown size={11} strokeWidth={2.2} aria-hidden="true" />
+                          <span>#1</span>
+                        </span>
+                      ) : (
+                        <span className="inline-flex items-center justify-center h-5 min-w-[26px] px-2 rounded-full bg-[var(--card)] border border-[var(--line)] text-[11px] font-bold text-[var(--mut)] tabular-nums">
+                          #{rank}
+                        </span>
+                      )}
 
-            <div className="flex items-center gap-2.5 min-w-0">
-              <span
-                aria-hidden="true"
-                className={`w-9 h-9 rounded-[11px] text-[12px] font-bold grid place-items-center shrink-0 tracking-tight ${
-                  isFirst
-                    ? "bg-[#E2F2E7] text-[#10331F]"
-                    : "bg-[#174A2E] text-white"
-                }`}
-              >
-                {getMemberInitials(activeMember.name)}
-              </span>
-              <div className="min-w-0 flex-1">
-                <div
-                  className={`text-[14px] font-bold truncate ${
-                    isFirst
-                      ? "text-white"
-                      : "text-[var(--ink)] group-hover:text-[var(--brand)]"
-                  }`}
-                  title={activeMember.name}
-                >
-                  {activeMember.name}
+                      <div className="flex items-center gap-1.5">
+                        {isFirst ? (
+                          <LevelMemberDarkPill level={m.level} />
+                        ) : (
+                          <StatusPill
+                            variant={
+                              m.level === "Platinum"
+                                ? "success"
+                                : m.level === "Gold"
+                                ? "warn"
+                                : "neutral"
+                            }
+                          >
+                            {m.level}
+                          </StatusPill>
+                        )}
+                        <ArrowUpRight
+                          size={14}
+                          aria-hidden="true"
+                          className={`shrink-0 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5 ${
+                            isFirst
+                              ? "text-[#B8D2C0] group-hover:text-white"
+                              : "text-[var(--mut)] group-hover:text-[var(--brand)]"
+                          }`}
+                        />
+                      </div>
+                    </div>
+
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <span
+                        aria-hidden="true"
+                        className={`w-9 h-9 rounded-[11px] text-[12px] font-bold grid place-items-center shrink-0 tracking-tight ${
+                          isFirst
+                            ? "bg-[#E2F2E7] text-[#10331F]"
+                            : "bg-[#174A2E] text-white"
+                        }`}
+                      >
+                        {getMemberInitials(m.name)}
+                      </span>
+                      <div className="min-w-0 flex-1">
+                        <div
+                          className={`text-[14px] font-bold truncate ${
+                            isFirst
+                              ? "text-white"
+                              : "text-[var(--ink)] group-hover:text-[var(--brand)]"
+                          }`}
+                          title={m.name}
+                        >
+                          {m.name}
+                        </div>
+                        <div
+                          className={`mt-0.5 flex items-center gap-1 text-[11.5px] min-w-0 ${
+                            isFirst ? "text-[#D5EAD9]" : "text-[var(--mut)]"
+                          }`}
+                          title={m.branchName || "Outlet belum ditentukan"}
+                        >
+                          <MapPin
+                            size={11.5}
+                            strokeWidth={1.8}
+                            className="shrink-0"
+                            aria-hidden="true"
+                          />
+                          <span className="truncate">
+                            {m.branchName || "Outlet belum ditentukan"}
+                          </span>
+                        </div>
+                      </div>
+                    </div>
+                  </Link>
                 </div>
-                <div
-                  className={`mt-0.5 flex items-center gap-1 text-[11.5px] min-w-0 ${
-                    isFirst ? "text-[#D5EAD9]" : "text-[var(--mut)]"
-                  }`}
-                  title={activeMember.branchName || "Outlet belum ditentukan"}
-                >
-                  <MapPin
-                    size={11.5}
-                    strokeWidth={1.8}
-                    className="shrink-0"
-                    aria-hidden="true"
-                  />
-                  <span className="truncate">
-                    {activeMember.branchName || "Outlet belum ditentukan"}
-                  </span>
-                </div>
-              </div>
-            </div>
+              );
+            })}
           </div>
-        </Link>
+        </div>
       )}
     </div>
   );
