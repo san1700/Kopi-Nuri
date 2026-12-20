@@ -427,9 +427,17 @@ export function GmDrilldownView({
               >
                 <div className="flex items-start justify-between gap-3">
                   <div className="flex items-center gap-3 min-w-0">
-                    <div className="w-10 h-10 rounded-[12px] bg-[var(--mint)] text-[var(--brand)] flex items-center justify-center shrink-0">
-                      <Store size={19} />
-                    </div>
+                    {outletData.brand.logoUrl ? (
+                      <BrandAvatar
+                        name={outletData.brand.name}
+                        logoUrl={outletData.brand.logoUrl}
+                        primaryColor={outletData.brand.primaryColor}
+                      />
+                    ) : (
+                      <div className="w-10 h-10 rounded-[12px] bg-[var(--mint)] text-[var(--brand)] flex items-center justify-center shrink-0">
+                        <Store size={19} />
+                      </div>
+                    )}
                     <div className="min-w-0">
                       <h3 className="font-bold text-[15px] text-[var(--ink)] truncate">
                         {outlet.name}

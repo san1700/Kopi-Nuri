@@ -354,6 +354,7 @@ export async function fetchAdminDashboardData(
         name: o.name,
         brandId: o.brandId,
         brandName: brandLookup.get(o.brandId)?.name ?? "-",
+        brandLogoUrl: brandLookup.get(o.brandId)?.logoUrl ?? null,
         isActive: o.isActive,
       }));
 
@@ -393,6 +394,7 @@ export async function fetchAdminDashboardData(
           branchName: o.name,
           brandId: o.brandId,
           brandName: brandLookup.get(o.brandId)?.name ?? "-",
+          brandLogoUrl: brandLookup.get(o.brandId)?.logoUrl ?? null,
           isActive: o.isActive,
           memberCount: memBranchMap.get(o.id) ?? 0,
           txCount: txAgg?._count._all ?? 0,

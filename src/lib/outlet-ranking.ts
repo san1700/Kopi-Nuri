@@ -43,6 +43,7 @@ export interface OutletMonthlyRanking extends OutletRankingBreakdown {
   branchName: string;
   brandId: string;
   brandName: string;
+  brandLogoUrl?: string | null;
   isActive: boolean;
   monthKey: string;
   monthLabel: string;
@@ -55,6 +56,7 @@ export interface OutletRankingBranchInput {
   name: string;
   brandId: string;
   brandName: string;
+  brandLogoUrl?: string | null;
   isActive: boolean;
 }
 
@@ -138,7 +140,7 @@ export async function getOutletMonthlyRanking(
         name: true,
         brandId: true,
         isActive: true,
-        brand: { select: { name: true } },
+        brand: { select: { name: true, logoUrl: true } },
       },
     }),
     getOutletDailyRepeatVisits({
@@ -165,6 +167,7 @@ export async function getOutletMonthlyRanking(
     branchName: branch?.name ?? "-",
     brandId: branch?.brandId ?? "",
     brandName: branch?.brand.name ?? "-",
+    brandLogoUrl: branch?.brand.logoUrl ?? null,
     isActive: branch?.isActive ?? false,
     monthKey: window.monthKey,
     monthLabel: window.monthLabel,
@@ -285,6 +288,7 @@ export async function getOutletsMonthlyRankings(params: {
       branchName: branch.name,
       brandId: branch.brandId,
       brandName: branch.brandName,
+      brandLogoUrl: branch.brandLogoUrl ?? null,
       isActive: branch.isActive,
       monthKey: window.monthKey,
       monthLabel: window.monthLabel,

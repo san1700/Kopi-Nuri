@@ -33,6 +33,7 @@ export interface OutletComparisonItem {
   branchName: string;
   brandId: string;
   brandName: string;
+  brandLogoUrl?: string | null;
   isActive: boolean;
   memberCount: number;
   txCount: number;
@@ -661,6 +662,7 @@ export function OutletComparisonCard({
         id: o.branchId,
         name: o.branchName,
         subtitle: o.brandName,
+        logoUrl: o.brandLogoUrl,
         isActive: o.isActive,
         memberCount: o.memberCount,
         txCount: o.txCount,
@@ -706,6 +708,7 @@ export function OutletComparisonCard({
           <ModernSpotlightCard
             name={o.branchName}
             subtitle={o.brandName}
+            logoUrl={o.brandLogoUrl}
             isActive={o.isActive}
             inactiveLabel="Nonaktif"
             omzet={o.omzet}

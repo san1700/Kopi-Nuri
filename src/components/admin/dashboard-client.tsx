@@ -151,6 +151,7 @@ export interface DashboardData {
     branchName: string;
     brandId: string;
     brandName: string;
+    brandLogoUrl?: string | null;
     isActive: boolean;
     memberCount: number;
     txCount: number;
@@ -336,6 +337,7 @@ export function DashboardClient({ data }: { data: DashboardData }) {
   const waTotal7Days = waSummary.SENT + waSummary.SKIPPED + waSummary.FAILED;
 
   const brandNameMap = new Map(brands.map((b) => [b.id, b.name]));
+  const brandLogoMap = new Map(brands.map((b) => [b.id, b.logoUrl]));
   const outletCountByBrand = new Map<string, number>();
   for (const o of outlets) {
     outletCountByBrand.set(o.brandId, (outletCountByBrand.get(o.brandId) ?? 0) + 1);
@@ -429,15 +431,31 @@ export function DashboardClient({ data }: { data: DashboardData }) {
               : `Pantau seluruh ${visibleOutlets.length} outlet lintas brand`,
           icon: <Store size={16} />,
         },
-        ...visibleOutlets.map((o) => ({
-          value: o.id,
-          title: o.name,
-          description: `${brandNameMap.get(o.brandId) ?? "Brand"} · ${
-            o.isActive ? "Outlet aktif" : "Pilot nonaktif"
-          }`,
-          badge: o.isActive ? undefined : "Nonaktif",
-          icon: <MapPin size={16} />,
-        })),
+        ...visibleOutlets.map((o) => {
+          const bName = brandNameMap.get(o.brandId) ?? "Brand";
+          const bLogo = brandLogoMap.get(o.brandId);
+          return {
+            value: o.id,
+            title: o.name,
+            description: `${bName} · ${
+              o.isActive ? "Outlet aktif" : "Pilot nonaktif"
+            }`,
+            badge: o.isActive ? undefined : "Nonaktif",
+            icon: bLogo ? (
+              <span className="w-7 h-7 rounded-[8px] bg-white border border-[var(--line)] p-0.5 flex items-center justify-center overflow-hidden">
+                <Image
+                  src={bLogo}
+                  alt={bName}
+                  width={24}
+                  height={24}
+                  className="object-contain w-full h-full"
+                />
+              </span>
+            ) : (
+              <MapPin size={16} />
+            ),
+          };
+        }),
       ]
     : [];
 

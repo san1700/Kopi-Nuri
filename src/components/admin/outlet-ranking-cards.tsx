@@ -2,6 +2,7 @@
 
 import React, { useMemo, useState } from "react";
 import Link from "next/link";
+import Image from "next/image";
 import {
   ArrowUpRight,
   Award,
@@ -582,19 +583,32 @@ export function GmOutletRankingSummaryCard({
                     )}
                   </div>
 
-                  <div className="min-w-0">
-                    <div className="truncate">
-                      <OutletDrilldownTrigger
-                        item={item}
-                        onSelectOutlet={onSelectOutlet}
-                        buildOutletHref={buildOutletHref}
-                      />
-                    </div>
-                    <div
-                      className="text-[12px] text-[var(--mut)] truncate mt-0.5"
-                      title={item.brandName}
-                    >
-                      {item.brandName}
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    {item.brandLogoUrl && (
+                      <span className="w-10 h-9 rounded-[10px] bg-white border border-[var(--line)] px-1 py-0.5 flex items-center justify-center shrink-0 overflow-hidden">
+                        <Image
+                          src={item.brandLogoUrl}
+                          alt={item.brandName}
+                          width={34}
+                          height={28}
+                          className="object-contain w-full h-full"
+                        />
+                      </span>
+                    )}
+                    <div className="min-w-0">
+                      <div className="truncate">
+                        <OutletDrilldownTrigger
+                          item={item}
+                          onSelectOutlet={onSelectOutlet}
+                          buildOutletHref={buildOutletHref}
+                        />
+                      </div>
+                      <div
+                        className="text-[12px] text-[var(--mut)] truncate mt-0.5"
+                        title={item.brandName}
+                      >
+                        {item.brandName}
+                      </div>
                     </div>
                   </div>
                 </div>
@@ -673,17 +687,30 @@ export function GmOutletRankingSummaryCard({
                     isInteractive ? "cursor-pointer hover:bg-[var(--in)]" : ""
                   }`}
                 >
-                  <div className="min-w-0">
-                    <OutletDrilldownTrigger
-                      item={item}
-                      onSelectOutlet={onSelectOutlet}
-                      buildOutletHref={buildOutletHref}
-                    />
-                    <div
-                      className="text-[11px] text-[var(--mut)] truncate"
-                      title={item.brandName}
-                    >
-                      {item.brandName}
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    {item.brandLogoUrl && (
+                      <span className="w-9 h-8 rounded-[8px] bg-white border border-[var(--line)] px-1 py-0.5 flex items-center justify-center shrink-0 overflow-hidden">
+                        <Image
+                          src={item.brandLogoUrl}
+                          alt={item.brandName}
+                          width={28}
+                          height={24}
+                          className="object-contain w-full h-full"
+                        />
+                      </span>
+                    )}
+                    <div className="min-w-0">
+                      <OutletDrilldownTrigger
+                        item={item}
+                        onSelectOutlet={onSelectOutlet}
+                        buildOutletHref={buildOutletHref}
+                      />
+                      <div
+                        className="text-[11px] text-[var(--mut)] truncate"
+                        title={item.brandName}
+                      >
+                        {item.brandName}
+                      </div>
                     </div>
                   </div>
                   <OutletTierBadge tier={item.tier} />
