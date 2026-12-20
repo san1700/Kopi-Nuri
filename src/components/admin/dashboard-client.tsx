@@ -23,6 +23,7 @@ import {
   Building2,
   MapPin,
   Calendar,
+  FileSpreadsheet,
 } from "lucide-react";
 import {
   ScopePopoverDropdown,
@@ -31,7 +32,6 @@ import {
 import {
   PageHeader,
   SegmentedControl,
-  StatCard,
   EmptyState,
 } from "@/components/ui/kopi-ui";
 import {
@@ -58,7 +58,12 @@ import {
   RecentActivitiesCard,
   type RecentActivityItem,
 } from "@/components/admin/recent-activities-card";
+import {
+  RotatingTopMemberCard,
+  RotatingTopSmCard,
+} from "@/components/admin/top-rotating-cards";
 import type { OutletMonthlyRanking } from "@/lib/outlet-ranking";
+import type { TopStoreManagerItem } from "@/lib/top-rotating-helpers";
 
 export interface DashboardData {
   role: "GM" | "SM" | "CASHIER";
@@ -160,6 +165,7 @@ export interface DashboardData {
   }>;
   smOutletRanking?: OutletMonthlyRanking | null;
   outletRankings?: OutletMonthlyRanking[];
+  topStoreManagers?: TopStoreManagerItem[];
 }
 
 const PERIOD_OPTIONS: Array<{ label: string; value: DashboardPeriodType }> = [
@@ -189,6 +195,7 @@ export function DashboardClient({ data }: { data: DashboardData }) {
     outletComparisons = [],
     smOutletRanking = null,
     outletRankings = [],
+    topStoreManagers = [],
   } = data;
 
   const isGM = role === "GM";
@@ -290,24 +297,24 @@ export function DashboardClient({ data }: { data: DashboardData }) {
       label: "Pagi",
       value: kpis.shiftSummary.PAGI.omzet,
       count: kpis.shiftSummary.PAGI.count,
-      colorClass: "bg-[#166534]",
-      dotClass: "bg-[#166534]",
+      colorClass: "bg-[#34D399]",
+      dotClass: "bg-[#34D399]",
     },
     {
       key: "SIANG",
       label: "Siang",
       value: kpis.shiftSummary.SIANG.omzet,
       count: kpis.shiftSummary.SIANG.count,
-      colorClass: "bg-[#9FA631]",
-      dotClass: "bg-[#9FA631]",
+      colorClass: "bg-[#FACC15]",
+      dotClass: "bg-[#FACC15]",
     },
     {
       key: "MALAM",
       label: "Malam",
       value: kpis.shiftSummary.MALAM.omzet,
       count: kpis.shiftSummary.MALAM.count,
-      colorClass: "bg-[#B45309]",
-      dotClass: "bg-[#B45309]",
+      colorClass: "bg-[#FB7185]",
+      dotClass: "bg-[#FB7185]",
     },
   ];
 
@@ -571,132 +578,260 @@ export function DashboardClient({ data }: { data: DashboardData }) {
         </div>
       </section>
 
-      {/* 4 StatCard */}
-      <section className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
-        <StatCard
-          label="Total member"
-          value={kpis.totalMembers.toLocaleString("id-ID")}
-          icon={<Users size={17} strokeWidth={1.75} />}
-          cardClassName="bg-gradient-to-br from-[#10331F] via-[#154528] to-[#1F5C2E] border-[#1E6B35]/40 text-white"
-          labelClassName="text-[#D4EBDC] text-[13px] font-medium"
-          iconBoxClassName="bg-white/10 border-white/15 text-[#E3F3E8]"
-          valueClassName="text-[29px] min-[1380px]:text-[29px] font-bold leading-[1.15] text-white"
-          subClassName="text-[#C3E2CD]"
-          sideVisual={
-            <MiniSparkline
-              data={memberTrend}
-              ariaLabel="Tren pertumbuhan member 7 hari terakhir"
-              strokeColor="#9FA631"
-              flatStrokeColor="#9FA631"
-            />
-          }
-          sub={
-            <div className="space-y-1.5">
-              <span
-                className={`inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold tabular-nums ${
-                  memberDelta.tone === "up"
-                    ? "bg-white/15 text-[#E8F6DF]"
-                    : memberDelta.tone === "down"
-                    ? "bg-[#F2495A]/20 text-[#FFD0D6]"
-                    : "bg-white/12 border border-white/15 text-[#E3F3E8]"
-                }`}
-              >
-                {memberDelta.label}
-              </span>
-              <div className="text-[11.5px] font-normal text-[#C3E2CD] tabular-nums">
-                +{kpis.newMembersInPeriod} pada periode ini · {kpis.activeMembers} aktif
+      {/* Bento Grid Metrik Utama: Kiri (Total member) + Tengah (3 Metrik) + Kanan (Top 5 SM & Member Rotating khusus GM) */}
+      <section className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
+        {/* Kolom Kiri: Total member */}
+        <div
+          className={`${
+            isGM ? "lg:col-span-4" : "lg:col-span-5"
+          } bg-[var(--card)] border border-[var(--line)] rounded-[20px] p-4 flex flex-col justify-between gap-4 min-w-0`}
+          style={{ boxShadow: "var(--sh)" }}
+        >
+          <div className="space-y-3">
+            <div className="flex items-start justify-between gap-2">
+              <div>
+                <span className="text-[13px] font-medium text-[var(--mut)]">
+                  Total member
+                </span>
+                <div className="flex flex-wrap items-baseline gap-2.5 mt-1.5">
+                  <span className="text-[31px] font-bold tracking-[-0.025em] leading-none text-[var(--ink)] tabular-nums">
+                    {kpis.totalMembers.toLocaleString("id-ID")}
+                  </span>
+                  <span
+                    className={`inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold tabular-nums ${
+                      memberDelta.tone === "up"
+                        ? "bg-[var(--mint)] text-[var(--brand)]"
+                        : memberDelta.tone === "down"
+                        ? "bg-[var(--badbg)] text-[var(--bad)]"
+                        : "bg-[var(--bg)] border border-[var(--line)] text-[var(--mut)]"
+                    }`}
+                  >
+                    {memberDelta.label}
+                  </span>
+                </div>
               </div>
-            </div>
-          }
-        />
 
-        <StatCard
-          label="Transaksi Member"
-          value={`${kpis.periodTransactionCount.toLocaleString("id-ID")} transaksi`}
-          icon={<Wallet size={17} strokeWidth={1.75} />}
-          labelClassName="text-[13px] font-medium text-[var(--mut)]"
-          valueClassName="text-[25px] min-[1380px]:text-[27px] font-bold leading-[1.15] text-[var(--ink)]"
-          sub={
-            <div className="mt-1 space-y-2">
-              <div className="flex items-center justify-between gap-2 text-[12.5px]">
-                <span className="text-[var(--mut)]">Total belanja</span>
-                <span className="font-bold text-[var(--ink)] tabular-nums">
-                  {formatRupiah(kpis.periodOmzet)}
+              <div className="flex items-center gap-2 shrink-0">
+                <MiniSparkline
+                  data={memberTrend}
+                  ariaLabel="Tren pertumbuhan member 7 hari terakhir"
+                  strokeColor="var(--chart)"
+                  flatStrokeColor="var(--chart)"
+                />
+                <span
+                  aria-hidden="true"
+                  className="w-9 h-9 rounded-full bg-[#F8FAFC] border border-[#E2E8F0] grid place-items-center text-[var(--brand)] shrink-0"
+                >
+                  <Users size={16} strokeWidth={1.8} />
                 </span>
               </div>
-              <HorizontalStackedBar
-                segments={shiftSegments}
-                heightClass="h-2"
-                ariaLabel="Proporsi transaksi member per shift Pagi, Siang, Malam"
-              />
-              <div className="grid grid-cols-3 gap-1.5 text-[11px] leading-tight">
-                {shiftSegments.map((s) => (
-                  <div key={s.key} className="min-w-0">
-                    <div className="flex items-center gap-1 font-medium text-[var(--mut)]">
-                      <span
-                        aria-hidden="true"
-                        className={`w-1.5 h-1.5 rounded-full shrink-0 ${s.dotClass}`}
-                      />
-                      <span className="truncate" title={s.label}>
-                        {s.label}
-                      </span>
-                      <span className="tabular-nums">({s.count})</span>
+            </div>
+
+            <div className="grid grid-cols-2 gap-2">
+              <Link
+                href="/admin/member"
+                className="inline-flex items-center justify-center gap-1.5 rounded-full bg-[#0D3B22] hover:bg-[#144E2F] text-white px-3 py-2 text-[12.5px] font-semibold transition-colors"
+              >
+                <Users size={13.5} aria-hidden="true" />
+                <span>Data member</span>
+              </Link>
+              <Link
+                href={laporanHref}
+                className="inline-flex items-center justify-center gap-1.5 rounded-full bg-[#F8FAFC] hover:bg-[var(--in)] border border-[#E2E8F0] text-[var(--ink)] px-3 py-2 text-[12.5px] font-semibold transition-colors"
+              >
+                <FileSpreadsheet size={13.5} aria-hidden="true" />
+                <span>Export laporan</span>
+              </Link>
+            </div>
+          </div>
+
+          <div className="rounded-[14px] bg-[#F8FAFC] border border-[#E2E8F0] p-3">
+            <div className="flex items-center justify-between gap-2 text-[11.5px] mb-2">
+              <span className="font-semibold text-[var(--ink)]">
+                Ringkasan member
+              </span>
+              <span className="text-[var(--mut)] tabular-nums">
+                {kpis.totalMembers.toLocaleString("id-ID")} terdaftar
+              </span>
+            </div>
+            <dl className="grid grid-cols-3 gap-2">
+              <div className="rounded-[10px] bg-[var(--card)] border border-[var(--line)] px-2.5 py-2 min-w-0">
+                <dt className="text-[11px] text-[var(--mut)] truncate">Aktif</dt>
+                <dd className="text-[14.5px] font-bold text-[var(--ink)] tabular-nums mt-0.5">
+                  {kpis.activeMembers.toLocaleString("id-ID")}
+                </dd>
+                <div className="text-[10.5px] font-medium text-[var(--brand)]">
+                  Terverifikasi
+                </div>
+              </div>
+              <div className="rounded-[10px] bg-[var(--card)] border border-[var(--line)] px-2.5 py-2 min-w-0">
+                <dt className="text-[11px] text-[var(--mut)] truncate">
+                  Periode ini
+                </dt>
+                <dd className="text-[14.5px] font-bold text-[var(--ink)] tabular-nums mt-0.5">
+                  +{kpis.newMembersInPeriod.toLocaleString("id-ID")}
+                </dd>
+                <div className="text-[10.5px] font-medium text-[var(--mut)] truncate">
+                  {period.label}
+                </div>
+              </div>
+              <div className="rounded-[10px] bg-[var(--card)] border border-[var(--line)] px-2.5 py-2 min-w-0">
+                <dt className="text-[11px] text-[var(--mut)] truncate">
+                  7 hari
+                </dt>
+                <dd className="text-[14.5px] font-bold text-[var(--ink)] tabular-nums mt-0.5">
+                  +{kpis.newMembersThisWeek.toLocaleString("id-ID")}
+                </dd>
+                <div className="text-[10.5px] font-medium text-[var(--mut)]">
+                  Terakhir
+                </div>
+              </div>
+            </dl>
+          </div>
+        </div>
+
+        {/* Kolom Tengah: Wadah 3 Metrik Utama (1 Kartu Panjang + 2 Kotak Bawah) */}
+        <div
+          className={`${
+            isGM ? "lg:col-span-5" : "lg:col-span-7"
+          } bg-[var(--card)] border border-[var(--line)] rounded-[20px] p-4 flex flex-col justify-between min-w-0`}
+          style={{ boxShadow: "var(--sh)" }}
+        >
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 h-full">
+            {/* Baris Atas (col-span-2): Transaksi Member Highlight #0D3B22 */}
+            <div className="sm:col-span-2 rounded-[16px] bg-gradient-to-br from-[#0D3B22] via-[#124628] to-[#175430] border border-[#1E6B35] p-4 text-white flex flex-col justify-between gap-3">
+              <div className="flex items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <span className="text-[13px] font-medium text-[#D5EAD9]">
+                    Transaksi Member
+                  </span>
+                  <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 mt-1">
+                    <div className="text-[26px] font-bold tracking-[-0.025em] leading-tight text-white tabular-nums">
+                      {kpis.periodTransactionCount.toLocaleString("id-ID")} transaksi
                     </div>
-                    <div
-                      className="text-[12px] font-semibold tabular-nums text-[var(--ink)] truncate mt-0.5"
-                      title={formatRupiah(s.value)}
-                    >
-                      {formatCompactRupiah(s.value)}
+                    <div className="text-[13px] font-semibold text-[#DDF3E4] tabular-nums">
+                      Total belanja {formatRupiah(kpis.periodOmzet)}
                     </div>
                   </div>
-                ))}
+                </div>
+                <span
+                  aria-hidden="true"
+                  className="w-9 h-9 rounded-full bg-white/12 border border-white/15 grid place-items-center text-white shrink-0"
+                >
+                  <Wallet size={16} strokeWidth={1.8} />
+                </span>
+              </div>
+
+              <div className="space-y-2">
+                <HorizontalStackedBar
+                  segments={shiftSegments}
+                  heightClass="h-2"
+                  trackClassName="bg-white/15"
+                  ariaLabel="Proporsi transaksi member per shift Pagi, Siang, Malam"
+                />
+                <div className="grid grid-cols-3 gap-2 text-[11px] leading-tight">
+                  {shiftSegments.map((s) => (
+                    <div key={s.key} className="min-w-0">
+                      <div className="flex items-center gap-1.5 font-medium text-[#C3E2CD]">
+                        <span
+                          aria-hidden="true"
+                          className={`w-2 h-2 rounded-full shrink-0 ${s.dotClass}`}
+                        />
+                        <span className="truncate" title={s.label}>
+                          {s.label} ({s.count})
+                        </span>
+                      </div>
+                      <div
+                        className="text-[12px] font-semibold tabular-nums text-white truncate mt-0.5 pl-3.5"
+                        title={formatRupiah(s.value)}
+                      >
+                        {formatCompactRupiah(s.value)}
+                      </div>
+                    </div>
+                  ))}
+                </div>
               </div>
             </div>
-          }
-        />
 
-        <StatCard
-          label="Poin beredar"
-          value={`${kpis.pointsCirculating.toLocaleString("id-ID")} poin`}
-          icon={<Coins size={17} strokeWidth={1.75} />}
-          labelClassName="text-[13px] font-medium text-[var(--mut)]"
-          valueClassName="text-[29px] min-[1380px]:text-[29px] font-bold leading-[1.15] text-[var(--ink)]"
-          sideVisual={
-            <MiniSparkline
-              data={pointsTrend}
-              ariaLabel="Tren akumulasi poin beredar 7 hari terakhir"
-              strokeColor="var(--chart)"
-            />
-          }
-          sub={
-            <span className="text-[11.5px] font-normal text-[var(--mut)]">
-              Akumulasi saldo seluruh member
-            </span>
-          }
-        />
+            {/* Baris Bawah Kiri: Poin beredar */}
+            <div className="rounded-[16px] bg-[#F8FAFC] border border-[#E2E8F0] p-3.5 flex flex-col justify-between gap-2.5 min-w-0">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[13px] font-medium text-[var(--mut)] truncate">
+                  Poin beredar
+                </span>
+                <span
+                  aria-hidden="true"
+                  className="w-8 h-8 rounded-full bg-[var(--card)] border border-[var(--line)] grid place-items-center text-[var(--brand)] shrink-0"
+                >
+                  <Coins size={15} strokeWidth={1.8} />
+                </span>
+              </div>
 
-        <StatCard
-          label="Poin ditukar"
-          value={`${kpis.pointsRedeemed.toLocaleString("id-ID")} poin`}
-          icon={<Gift size={17} strokeWidth={1.75} />}
-          labelClassName="text-[13px] font-medium text-[var(--mut)]"
-          valueClassName="text-[29px] min-[1380px]:text-[29px] font-bold leading-[1.15] text-[var(--ink)]"
-          sideVisual={
-            <MiniDonutGauge
-              percentage={redemptionRatePct}
-              ariaLabel={`Redemption rate ${redemptionRatePct.toFixed(1)}%`}
+              <div className="flex items-center justify-between gap-2 min-w-0">
+                <div className="text-[22px] font-bold tracking-[-0.02em] leading-tight text-[var(--ink)] tabular-nums truncate">
+                  {kpis.pointsCirculating.toLocaleString("id-ID")} poin
+                </div>
+                <div className="shrink-0">
+                  <MiniSparkline
+                    data={pointsTrend}
+                    ariaLabel="Tren akumulasi poin beredar 7 hari terakhir"
+                    strokeColor="var(--chart)"
+                  />
+                </div>
+              </div>
+
+              <div className="text-[11.5px] font-normal text-[var(--mut)]">
+                Akumulasi saldo seluruh member
+              </div>
+            </div>
+
+            {/* Baris Bawah Kanan: Poin ditukar */}
+            <div className="rounded-[16px] bg-[#F8FAFC] border border-[#E2E8F0] p-3.5 flex flex-col justify-between gap-2.5 min-w-0">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[13px] font-medium text-[var(--mut)] truncate">
+                  Poin ditukar
+                </span>
+                <span
+                  aria-hidden="true"
+                  className="w-8 h-8 rounded-full bg-[var(--card)] border border-[var(--line)] grid place-items-center text-[var(--brand)] shrink-0"
+                >
+                  <Gift size={15} strokeWidth={1.8} />
+                </span>
+              </div>
+
+              <div className="flex items-center justify-between gap-2 min-w-0">
+                <div className="text-[22px] font-bold tracking-[-0.02em] leading-tight text-[var(--ink)] tabular-nums truncate">
+                  {kpis.pointsRedeemed.toLocaleString("id-ID")} poin
+                </div>
+                <div className="shrink-0">
+                  <MiniDonutGauge
+                    percentage={redemptionRatePct}
+                    ariaLabel={`Redemption rate ${redemptionRatePct.toFixed(1)}%`}
+                  />
+                </div>
+              </div>
+
+              <div className="text-[11.5px] font-normal text-[var(--mut)] truncate">
+                Redemption rate{" "}
+                <span className="font-semibold text-[var(--ink)] tabular-nums">
+                  {redemptionRatePct.toFixed(1)}%
+                </span>{" "}
+                · {period.label}
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* Kolom Kanan (Khusus GM): Top 5 SM (atas) + Top 5 Member (bawah) bergantian */}
+        {isGM && (
+          <div className="lg:col-span-3 flex flex-col gap-3 min-w-0">
+            <RotatingTopSmCard
+              managers={topStoreManagers}
+              onSelectOutlet={handleScopeChange}
             />
-          }
-          sub={
-            <span className="text-[11.5px] font-normal text-[var(--mut)]">
-              Redemption rate{" "}
-              <span className="font-semibold text-[var(--ink)] tabular-nums">
-                {redemptionRatePct.toFixed(1)}%
-              </span>{" "}
-              · {period.label}
-            </span>
-          }
-        />
+            <RotatingTopMemberCard members={topMembers} />
+          </div>
+        )}
       </section>
 
       {/* Kartu Peringkat Outlet Bulanan (Khusus SM) */}
@@ -887,7 +1022,7 @@ export function DashboardClient({ data }: { data: DashboardData }) {
         </div>
       </section>
 
-      {/* Perbandingan Antar Brand & Outlet (di atas untuk GM), Top 5 Member, & Rekap Peringkat Outlet */}
+      {/* Perbandingan Antar Brand & Outlet & Rekap Peringkat Outlet (GM); Top 5 Member & Aktivitas Terbaru (SM) */}
       {isGM ? (
         <>
           <section className="grid grid-cols-1 lg:grid-cols-2 gap-4 mt-4 items-stretch">
@@ -898,10 +1033,6 @@ export function DashboardClient({ data }: { data: DashboardData }) {
               selectedBranchId={scope.branchId !== "ALL" ? scope.branchId : undefined}
               onSelectOutlet={handleScopeChange}
             />
-          </section>
-
-          <section className="mt-4">
-            <TopMembersCard members={topMembers} layout="wide" />
           </section>
 
           <GmOutletRankingSummaryCard

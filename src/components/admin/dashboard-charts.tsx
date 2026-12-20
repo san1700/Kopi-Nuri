@@ -181,10 +181,12 @@ export interface StackedSegment {
 export function HorizontalStackedBar({
   segments,
   heightClass = "h-2",
+  trackClassName = "bg-[var(--line)]/75",
   ariaLabel,
 }: {
   segments: StackedSegment[];
   heightClass?: string;
+  trackClassName?: string;
   ariaLabel: string;
 }) {
   const total = segments.reduce((sum, s) => sum + Math.max(0, s.value), 0);
@@ -194,7 +196,7 @@ export function HorizontalStackedBar({
     <div
       role="img"
       aria-label={ariaLabel}
-      className={`w-full ${heightClass} rounded-full bg-[var(--line)]/75 overflow-hidden flex`}
+      className={`w-full ${heightClass} rounded-full ${trackClassName} overflow-hidden flex`}
     >
       {total > 0 &&
         segments.map((seg, idx) => {

@@ -22,6 +22,10 @@ import {
   getOutletsMonthlyRankings,
   type OutletMonthlyRanking,
 } from "@/lib/outlet-ranking";
+import {
+  sortStoreManagers,
+  type TopStoreManagerItem,
+} from "@/lib/top-rotating-helpers";
 
 export interface AdminDashboardFilters {
   brandId?: string;
@@ -113,6 +117,7 @@ export async function fetchAdminDashboardData(
     brands,
     outlets,
     smOutletRanking,
+    smUsers,
   ] = await Promise.all([
     prisma.member.count({ where: scopeWhere }),
     prisma.member.count({ where: { ...scopeWhere, isActive: true } }),
@@ -209,6 +214,24 @@ export async function fetchAdminDashboardData(
     user.role === "SM" && scopedBranchId
       ? getOutletMonthlyRanking(scopedBranchId, referenceNow)
       : Promise.resolve<OutletMonthlyRanking | null>(null),
+    user.role === "GM"
+      ? prisma.user.findMany({
+          where: {
+            role: "SM",
+            isActive: true,
+            branchId: { not: null },
+            ...(scopedBrandId ? { brandId: scopedBrandId } : {}),
+            ...(scopedBranchId ? { branchId: scopedBranchId } : {}),
+          },
+          orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+          select: {
+            id: true,
+            name: true,
+            branchId: true,
+            brandId: true,
+          },
+        })
+      : Promise.resolve([]),
   ]);
 
   const shiftSummary: Record<Shift, { count: number; omzet: number; points: number }> = {
@@ -340,6 +363,7 @@ export async function fetchAdminDashboardData(
   }> = [];
 
   let outletRankings: OutletMonthlyRanking[] = [];
+  let topStoreManagers: TopStoreManagerItem[] = [];
 
   if (user.role === "GM") {
     const brandLookup = new Map(brands.map((b) => [b.id, b]));
@@ -436,6 +460,33 @@ export async function fetchAdminDashboardData(
         ...agg,
       };
     });
+
+    const rankingByBranch = new Map(outletRankings.map((r) => [r.branchId, r]));
+    const comparisonByBranch = new Map(
+      outletComparisons.map((o) => [o.branchId, o])
+    );
+
+    const activeManagers: TopStoreManagerItem[] = [];
+    for (const sm of smUsers) {
+      if (!sm.branchId) continue;
+      const ranking = rankingByBranch.get(sm.branchId);
+      const comp = comparisonByBranch.get(sm.branchId);
+      if (!ranking) continue;
+      activeManagers.push({
+        id: sm.id,
+        name: sm.name,
+        branchId: sm.branchId,
+        branchName: ranking.branchName,
+        brandId: ranking.brandId,
+        brandName: ranking.brandName,
+        totalScore: ranking.totalScore,
+        maxTotalScore: ranking.maxTotalScore,
+        tier: ranking.tier,
+        txCount: comp?.txCount ?? 0,
+        omzet: comp?.omzet ?? 0,
+      });
+    }
+    topStoreManagers = sortStoreManagers(activeManagers).slice(0, 5);
   }
 
   const periodSummary: DashboardPeriodSummary = {
@@ -486,5 +537,6 @@ export async function fetchAdminDashboardData(
     outletComparisons,
     smOutletRanking,
     outletRankings,
+    topStoreManagers,
   };
 }
