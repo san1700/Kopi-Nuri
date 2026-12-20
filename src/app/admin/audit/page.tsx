@@ -1,4 +1,4 @@
-import { auth } from "@/lib/auth";
+import { getVerifiedStaffSession } from "@/lib/auth-guard";
 import { redirect } from "next/navigation";
 import { getAuditLogs } from "@/app/actions/pengaturan";
 import { formatTanggalWaktu } from "@/lib/format";
@@ -18,8 +18,8 @@ export default async function AdminAuditPage({
 }: {
   searchParams: Promise<{ brandId?: string; branchId?: string; page?: string }>;
 }) {
-  const session = await auth();
-  if (!session?.user || session.user.role !== "GM") {
+  const staff = await getVerifiedStaffSession();
+  if (!staff || staff.role !== "GM") {
     redirect("/admin");
   }
 

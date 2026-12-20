@@ -478,7 +478,23 @@ export async function queryMembersList(
       orderBy: { createdAt: "desc" },
       skip,
       take: limit,
-      include: {
+      select: {
+        id: true,
+        brandId: true,
+        branchId: true,
+        code: true,
+        name: true,
+        phone: true,
+        email: true,
+        source: true,
+        segment: true,
+        isActive: true,
+        waOptIn: true,
+        waOptInAt: true,
+        termsAcceptedAt: true,
+        lastVisitAt: true,
+        lastWaSentAt: true,
+        createdAt: true,
         branch: { select: { id: true, name: true } },
         brand: {
           select: {

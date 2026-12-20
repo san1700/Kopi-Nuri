@@ -21,6 +21,11 @@ import {
   clearMemberSession,
 } from "@/lib/member-auth";
 import {
+  checkLoginRateLimit,
+  recordLoginFailure,
+  resetLoginAttempts,
+} from "@/lib/auth-rate-limit";
+import {
   completeMemberOnboarding,
   getOnboardingBrandAndBranches,
 } from "@/lib/member-onboarding";
@@ -50,6 +55,13 @@ export async function getActivePortalBrands() {
 }
 
 export async function logoutMember() {
+  const session = await getMemberAuthSession();
+  if (session?.status === "active") {
+    await prisma.member.updateMany({
+      where: { id: session.memberId },
+      data: { tokenVersion: { increment: 1 } },
+    });
+  }
   await clearMemberSession();
 }
 
@@ -477,6 +489,15 @@ export async function completeGoogleMemberOnboarding(formData: FormData) {
     };
   }
 
+  const onboardRateKey = `onboard:${session.brandId}:${session.email}`;
+  const rateCheck = await checkLoginRateLimit(onboardRateKey);
+  if (!rateCheck.allowed) {
+    return {
+      success: false as const,
+      error: "Terlalu banyak percobaan pendaftaran. Silakan tunggu beberapa menit lalu coba lagi.",
+    };
+  }
+
   const result = await completeMemberOnboarding({
     brandId: session.brandId,
     email: session.email,
@@ -489,8 +510,11 @@ export async function completeGoogleMemberOnboarding(formData: FormData) {
   });
 
   if (!result.success) {
+    await recordLoginFailure(onboardRateKey);
     return result;
   }
+
+  await resetLoginAttempts(onboardRateKey);
 
   await setMemberSession({
     status: "active",
@@ -498,6 +522,7 @@ export async function completeGoogleMemberOnboarding(formData: FormData) {
     memberCode: result.member.code,
     brandId: result.member.brandId,
     branchId: result.member.branchId,
+    tokenVersion: result.member.tokenVersion,
   });
 
   revalidatePath("/member");

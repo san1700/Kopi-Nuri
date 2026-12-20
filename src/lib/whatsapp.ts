@@ -1,6 +1,110 @@
+import dns from "node:dns/promises";
+import net from "node:net";
 import prisma from "@/lib/prisma";
 import { normalizePhone } from "@/lib/phone";
 import { WaStatus } from "@prisma/client";
+
+function isPrivateOrReservedIp(ip: string): boolean {
+  const normalized = ip.trim().toLowerCase();
+  // Handle IPv4-mapped IPv6 e.g. ::ffff:127.0.0.1 or hex ::ffff:7f00:1
+  if (normalized.startsWith("::ffff:")) {
+    const rest = normalized.slice(7);
+    if (net.isIPv4(rest)) return isPrivateOrReservedIp(rest);
+    return true;
+  }
+
+  if (net.isIPv4(normalized)) {
+    const parts = normalized.split(".").map(Number);
+    if (parts.length !== 4 || parts.some((n) => Number.isNaN(n))) return true;
+    const [a, b] = parts;
+    if (a === 0) return true; // 0.0.0.0/8
+    if (a === 10) return true; // 10.0.0.0/8
+    if (a === 100 && b >= 64 && b <= 127) return true; // 100.64.0.0/10 CGNAT
+    if (a === 127) return true; // 127.0.0.0/8 loopback
+    if (a === 169 && b === 254) return true; // 169.254.0.0/16 link-local / metadata
+    if (a === 172 && b >= 16 && b <= 31) return true; // 172.16.0.0/12
+    if (a === 192 && b === 0 && parts[2] === 0) return true; // 192.0.0.0/24
+    if (a === 192 && b === 168) return true; // 192.168.0.0/16
+    if (a === 198 && (b === 18 || b === 19)) return true; // 198.18.0.0/15 benchmark
+    if (a >= 224) return true; // multicast & reserved
+    return false;
+  }
+
+  if (net.isIPv6(normalized)) {
+    if (normalized === "::" || normalized === "::1") return true;
+    if (normalized.startsWith("fe8") || normalized.startsWith("fe9") || normalized.startsWith("fea") || normalized.startsWith("feb")) {
+      return true; // fe80::/10 link-local
+    }
+    if (normalized.startsWith("fc") || normalized.startsWith("fd")) {
+      return true; // fc00::/7 ULA
+    }
+    if (normalized.startsWith("ff")) {
+      return true; // multicast
+    }
+    return false;
+  }
+
+  return true;
+}
+
+/**
+ * Validasi keamanan URL WAGateway: hanya izinkan HTTPS publik (blokir localhost, IP privat, link-local, dan redirect).
+ */
+export async function validateSafeGatewayBaseUrl(rawUrl: string): Promise<string> {
+  const trimmed = rawUrl.trim();
+  let parsed: URL;
+  try {
+    parsed = new URL(trimmed);
+  } catch {
+    throw new Error("Base URL WAGateway tidak valid");
+  }
+
+  if (parsed.protocol !== "https:") {
+    throw new Error("Base URL WAGateway wajib menggunakan HTTPS");
+  }
+  if (parsed.username || parsed.password) {
+    throw new Error("Base URL WAGateway tidak boleh mengandung kredensial");
+  }
+
+  const host = parsed.hostname.toLowerCase();
+  if (
+    !host ||
+    host === "localhost" ||
+    host.endsWith(".localhost") ||
+    host.endsWith(".local") ||
+    host.endsWith(".internal")
+  ) {
+    throw new Error("Host Base URL WAGateway tidak diizinkan");
+  }
+
+  // Tolak IP literal secara langsung agar SSRF berbasis IP mentah selalu diblokir
+  if (net.isIP(host) !== 0) {
+    throw new Error("Base URL WAGateway harus berupa domain publik, bukan alamat IP");
+  }
+
+  const allowedEnv = process.env.WA_GATEWAY_ALLOWED_HOSTS?.trim();
+  if (allowedEnv) {
+    const allowed = allowedEnv
+      .split(",")
+      .map((h) => h.trim().toLowerCase())
+      .filter(Boolean);
+    if (allowed.length > 0 && !allowed.includes(host)) {
+      throw new Error("Host Base URL WAGateway tidak ada dalam daftar yang diizinkan");
+    }
+  }
+
+  const resolved = await dns.lookup(host, { all: true }).catch(() => null);
+  if (!resolved || resolved.length === 0) {
+    throw new Error("Domain Base URL WAGateway gagal di-resolve DNS");
+  }
+  for (const addr of resolved) {
+    if (isPrivateOrReservedIp(addr.address)) {
+      throw new Error("Domain Base URL WAGateway mengarah ke jaringan privat/internal");
+    }
+  }
+
+  return `${parsed.origin}${parsed.pathname}`.replace(/\/+$/, "");
+}
 
 export type WaProviderType = "gateway" | "meta";
 
@@ -148,7 +252,6 @@ async function sendViaGatewayDriver(params: {
     params.baseUrl ||
     process.env.WA_GATEWAY_URL ||
     "https://eatoreh-api.alifauzan.my.id/api/v1";
-  const baseUrl = rawBaseUrl.replace(/\/+$/, "");
 
   if (!apiKey) {
     return {
@@ -157,9 +260,22 @@ async function sendViaGatewayDriver(params: {
     };
   }
 
-  const endpoint = baseUrl.endsWith("/messages/send")
-    ? baseUrl
-    : `${baseUrl}/messages/send`;
+  let safeBaseUrl: string;
+  try {
+    safeBaseUrl = await validateSafeGatewayBaseUrl(rawBaseUrl);
+  } catch (err) {
+    return {
+      ok: false,
+      error:
+        err instanceof Error
+          ? err.message
+          : "Base URL WAGateway tidak lolos validasi keamanan",
+    };
+  }
+
+  const endpoint = safeBaseUrl.endsWith("/messages/send")
+    ? safeBaseUrl
+    : `${safeBaseUrl}/messages/send`;
 
   const deviceId = params.deviceId || process.env.WA_GATEWAY_DEVICE_ID || undefined;
   const toWithPlus = params.normalizedTo.startsWith("+")
@@ -168,6 +284,7 @@ async function sendViaGatewayDriver(params: {
 
   const response = await fetch(endpoint, {
     method: "POST",
+    redirect: "error",
     headers: {
       Authorization: `Bearer ${apiKey}`,
       "Content-Type": "application/json",

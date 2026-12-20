@@ -10,7 +10,7 @@ import {
 import {
   MEMBER_SESSION_COOKIE,
   MEMBER_SESSION_MAX_AGE,
-  MEMBER_SESSION_SECRET_STRING,
+  getMemberSessionSecretString,
   signMemberSessionToken,
   verifyMemberSessionToken,
   type ActiveMemberSession,
@@ -78,21 +78,30 @@ export async function getMemberAuthSession(): Promise<MemberSession | null> {
     return parsed;
   }
 
-  // Fallback untuk token member lama sebelum migrasi brandId
-  if (!parsed.brandId || !parsed.branchId) {
-    const m = await prisma.member.findUnique({
-      where: { id: parsed.memberId },
-      select: { brandId: true, branchId: true },
-    });
-    if (!m) return null;
-    return {
-      ...parsed,
-      brandId: m.brandId,
-      branchId: m.branchId,
-    };
+  // Selalu verifikasi status aktif dan tokenVersion member terhadap database
+  const m = await prisma.member.findUnique({
+    where: { id: parsed.memberId },
+    select: {
+      brandId: true,
+      branchId: true,
+      isActive: true,
+      tokenVersion: true,
+    },
+  });
+  if (!m || !m.isActive) return null;
+  if (
+    typeof parsed.tokenVersion !== "number" ||
+    parsed.tokenVersion !== m.tokenVersion
+  ) {
+    return null;
   }
 
-  return parsed;
+  return {
+    ...parsed,
+    brandId: m.brandId,
+    branchId: m.branchId,
+    tokenVersion: m.tokenVersion,
+  };
 }
 
 /**
@@ -167,7 +176,7 @@ function hashOtpCode(
   phone: string,
   otp: string
 ): string {
-  return createHmac("sha256", MEMBER_SESSION_SECRET_STRING)
+  return createHmac("sha256", getMemberSessionSecretString())
     .update(`${brandId}:${purpose}:${phone}:${otp.trim()}`)
     .digest("hex");
 }

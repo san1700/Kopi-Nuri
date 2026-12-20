@@ -170,6 +170,7 @@ export async function updateGmCredentials(
         ...(passwordChanged && newPasswordHash
           ? { passwordHash: newPasswordHash }
           : {}),
+        sessionVersion: { increment: 1 },
       },
     });
 

@@ -1,10 +1,49 @@
 import { randomBytes } from "crypto";
 import { SignJWT, jwtVerify } from "jose";
+import type { NextRequest } from "next/server";
 import prisma from "@/lib/prisma";
 import { getMemberSessionSecret } from "@/lib/member-session-token";
 
 export const GOOGLE_OAUTH_STATE_COOKIE = "kopi_nuri_google_oauth_state";
 const STATE_TTL_SECONDS = 60 * 10; // 10 menit
+
+/**
+ * Tentukan origin kanonis aplikasi untuk redirect_uri Google OAuth.
+ * Menghindari penggunaan header Host / X-Forwarded-Host yang bisa dimanipulasi di production.
+ */
+export function resolveCanonicalOAuthOrigin(req: NextRequest): string {
+  const rawCandidates = [
+    process.env.AUTH_URL?.trim(),
+    process.env.NEXTAUTH_URL?.trim(),
+    process.env.NEXT_PUBLIC_APP_URL?.trim(),
+    process.env.VERCEL_PROJECT_PRODUCTION_URL?.trim()
+      ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL.trim().replace(/^https?:\/\//i, "")}`
+      : undefined,
+    process.env.VERCEL_URL?.trim()
+      ? `https://${process.env.VERCEL_URL.trim().replace(/^https?:\/\//i, "")}`
+      : undefined,
+  ];
+
+  for (const candidate of rawCandidates) {
+    if (!candidate) continue;
+    try {
+      const parsed = new URL(candidate);
+      if (parsed.protocol === "https:" || parsed.protocol === "http:") {
+        return parsed.origin;
+      }
+    } catch {
+      // Lewati URL konfigurasi tidak valid
+    }
+  }
+
+  if (process.env.NODE_ENV !== "production") {
+    return req.nextUrl.origin;
+  }
+
+  throw new Error(
+    "Canonical origin OAuth belum dikonfigurasi (set AUTH_URL / NEXT_PUBLIC_APP_URL)"
+  );
+}
 
 export interface GoogleUserProfile {
   email: string;
@@ -21,6 +60,7 @@ export type ResolveGoogleMemberLoginResult =
         name: string;
         brandId: string;
         branchId: string;
+        tokenVersion: number;
       };
     }
   | {
@@ -232,6 +272,7 @@ export async function resolveGoogleMemberLogin(params: {
       brandId: true,
       branchId: true,
       isActive: true,
+      tokenVersion: true,
     },
   });
 
@@ -252,6 +293,7 @@ export async function resolveGoogleMemberLogin(params: {
         name: member.name,
         brandId: member.brandId,
         branchId: member.branchId,
+        tokenVersion: member.tokenVersion,
       },
     };
   }

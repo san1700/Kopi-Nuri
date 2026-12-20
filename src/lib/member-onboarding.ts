@@ -1,6 +1,5 @@
 import prisma from "@/lib/prisma";
 import { normalizePhone } from "@/lib/phone";
-import { maskEmailAddress } from "@/lib/email";
 import { getSettingNumber, SETTING_KEYS } from "@/lib/settings";
 import {
   MemberSegmentSchema,
@@ -56,6 +55,7 @@ export type CompleteMemberOnboardingResult =
         name: string;
         brandId: string;
         branchId: string;
+        tokenVersion: number;
       };
       bonusPoints: number;
     }
@@ -90,12 +90,8 @@ export async function getOnboardingBrandAndBranches(brandId: string) {
   });
 }
 
-function buildPhoneConflictError(existingEmail: string | null): string {
-  if (existingEmail) {
-    const masked = maskEmailAddress(existingEmail);
-    return `Nomor WA ini sudah terdaftar dengan akun lain (${masked}). Silakan masuk dengan akun Google tersebut, atau hubungi kasir/Store Manager jika ingin memindahkan nomor WA.`;
-  }
-  return "Nomor WA ini sudah terdaftar dengan akun lain. Silakan hubungi kasir/Store Manager jika ingin memindahkan nomor WA.";
+function buildPhoneConflictError(): string {
+  return "Nomor WA ini sudah terdaftar dengan akun lain. Silakan masuk dengan akun Google yang terhubung, atau hubungi kasir/Store Manager jika ingin memindahkan nomor WA.";
 }
 
 /**
@@ -176,6 +172,7 @@ export async function completeMemberOnboarding(
       brandId: true,
       branchId: true,
       isActive: true,
+      tokenVersion: true,
     },
   });
 
@@ -196,21 +193,22 @@ export async function completeMemberOnboarding(
         name: existingByEmail.name,
         brandId: existingByEmail.brandId,
         branchId: existingByEmail.branchId,
+        tokenVersion: existingByEmail.tokenVersion,
       },
       bonusPoints: 0,
     };
   }
 
-  // Tolak jika nomor WA sudah terdaftar atas akun lain di Brand yang sama (tanpa merge/overwrite)
+  // Tolak jika nomor WA sudah terdaftar atas akun lain di Brand yang sama (tanpa membocorkan email)
   const existingByPhone = await prisma.member.findUnique({
     where: { brandId_phone: { brandId, phone } },
-    select: { id: true, email: true },
+    select: { id: true },
   });
 
   if (existingByPhone) {
     return {
       success: false,
-      error: buildPhoneConflictError(existingByPhone.email),
+      error: buildPhoneConflictError(),
     };
   }
 
@@ -245,6 +243,7 @@ export async function completeMemberOnboarding(
         name: member.name,
         brandId: member.brandId,
         branchId: member.branchId,
+        tokenVersion: member.tokenVersion,
       },
       bonusPoints: signupBonus,
     };
@@ -253,13 +252,9 @@ export async function completeMemberOnboarding(
     if (error?.code === "P2002") {
       const target = error.meta?.target ?? [];
       if (target.includes("phone")) {
-        const racePhone = await prisma.member.findUnique({
-          where: { brandId_phone: { brandId, phone } },
-          select: { email: true },
-        });
         return {
           success: false,
-          error: buildPhoneConflictError(racePhone?.email ?? null),
+          error: buildPhoneConflictError(),
         };
       }
       if (target.includes("email")) {
@@ -272,6 +267,7 @@ export async function completeMemberOnboarding(
             brandId: true,
             branchId: true,
             isActive: true,
+            tokenVersion: true,
           },
         });
         if (raceEmail?.isActive) {
@@ -284,6 +280,7 @@ export async function completeMemberOnboarding(
               name: raceEmail.name,
               brandId: raceEmail.brandId,
               branchId: raceEmail.branchId,
+              tokenVersion: raceEmail.tokenVersion,
             },
             bonusPoints: 0,
           };

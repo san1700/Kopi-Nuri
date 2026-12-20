@@ -16,7 +16,16 @@ const SendMessageSchema = z.object({
     .trim()
     .min(1, "Pesan tidak boleh kosong")
     .max(2000, "Pesan maksimal 2.000 karakter"),
-  sessionId: z.string().trim().optional(),
+  sessionId: z.string().trim().max(100).optional(),
+});
+
+const EscalateSchema = z.object({
+  sessionId: z.string().trim().max(100).optional(),
+  reason: z
+    .string()
+    .trim()
+    .max(500, "Alasan eskalasi maksimal 500 karakter")
+    .optional(),
 });
 
 export async function getMemberChatDataAction() {
@@ -78,10 +87,15 @@ export async function escalateMemberChatAction(input?: {
       return { success: false as const, error: "Sesi berakhir. Silakan login ulang." };
     }
 
+    const parsed = EscalateSchema.safeParse(input ?? {});
+    if (!parsed.success) {
+      return { success: false as const, error: parsed.error.issues[0].message };
+    }
+
     const result = await escalateMemberChatToSm({
       memberId: session.memberId,
-      sessionId: input?.sessionId,
-      reason: input?.reason,
+      sessionId: parsed.data.sessionId,
+      reason: parsed.data.reason,
     });
 
     revalidatePath("/member/chat");

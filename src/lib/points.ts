@@ -307,17 +307,7 @@ export async function createTransaction(
   }
 
   return await prisma.$transaction(async (tx) => {
-    // 1. Cek idempotency key
-    if (idempotencyKey) {
-      const existing = await tx.transaction.findUnique({
-        where: { idempotencyKey },
-      });
-      if (existing) {
-        return { transaction: existing, pointsEarned: existing.pointsEarned };
-      }
-    }
-
-    // 2. Cek member & kasir secara paralel untuk memangkas latency
+    // 1. Cek member & kasir secara paralel untuk memangkas latency
     const [member, cashier] = await Promise.all([
       tx.member.findUnique({
         where: { id: memberId },
@@ -325,7 +315,13 @@ export async function createTransaction(
       }),
       tx.user.findUnique({
         where: { id: cashierId },
-        select: { id: true, role: true, brandId: true, branchId: true },
+        select: {
+          id: true,
+          role: true,
+          isActive: true,
+          brandId: true,
+          branchId: true,
+        },
       }),
     ]);
 
@@ -337,8 +333,8 @@ export async function createTransaction(
       throw new Error("Member sedang dinonaktifkan");
     }
 
-    if (!cashier) {
-      throw new Error("Kasir tidak valid");
+    if (!cashier || !cashier.isActive) {
+      throw new Error("Akun staf tidak valid atau sedang nonaktif");
     }
 
     if (cashier.role === "GM" || (cashier.role !== "SM" && cashier.role !== "CASHIER")) {
@@ -368,6 +364,26 @@ export async function createTransaction(
 
     if (!targetBranch || targetBranch.brandId !== member.brandId) {
       throw new Error("Outlet tidak sesuai dengan brand member");
+    }
+
+    // Cek idempotency key setelah validasi aktor, member, outlet, dan brand
+    if (idempotencyKey) {
+      const existing = await tx.transaction.findUnique({
+        where: { idempotencyKey },
+      });
+      if (existing) {
+        if (
+          existing.brandId !== member.brandId ||
+          existing.branchId !== resolvedBranchId ||
+          existing.memberId !== member.id ||
+          existing.cashierId !== cashier.id
+        ) {
+          throw new Error(
+            "Konflik idempotency key: transaksi tidak sesuai dengan outlet atau member saat ini"
+          );
+        }
+        return { transaction: existing, pointsEarned: existing.pointsEarned };
+      }
     }
 
     const pointsEarned = await calcEarnedPoints(amount, member.brandId, tx);
@@ -439,7 +455,13 @@ export async function executeVoidTransaction(params: VoidTransactionParams) {
     const [actor, txRecord] = await Promise.all([
       tx.user.findUnique({
         where: { id: params.actorId },
-        select: { id: true, role: true, branchId: true, brandId: true },
+        select: {
+          id: true,
+          role: true,
+          isActive: true,
+          branchId: true,
+          brandId: true,
+        },
       }),
       tx.transaction.findUnique({
         where: { id: params.transactionId },
@@ -449,9 +471,9 @@ export async function executeVoidTransaction(params: VoidTransactionParams) {
       }),
     ]);
 
-    if (!actor || actor.role !== "SM") {
+    if (!actor || !actor.isActive || actor.role !== "SM") {
       throw new Error(
-        "Akses ditolak: pembatalan transaksi hanya diperbolehkan untuk Store Manager (SM) outlet"
+        "Akses ditolak: pembatalan transaksi hanya diperbolehkan untuk Store Manager (SM) outlet yang aktif"
       );
     }
 
@@ -472,6 +494,9 @@ export async function executeVoidTransaction(params: VoidTransactionParams) {
     if (txRecord.isVoided) {
       throw new Error("Transaksi ini sudah dibatalkan (void) sebelumnya");
     }
+
+    // Kunci baris member sebelum membaca & memotong saldo agar tidak race dengan penukaran poin
+    await tx.$executeRaw`SELECT id FROM "Member" WHERE id = ${txRecord.memberId} FOR UPDATE`;
 
     const now = new Date();
     const updated = await tx.transaction.updateMany({

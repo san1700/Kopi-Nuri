@@ -6,6 +6,7 @@ export type StaffRole = "GM" | "SM" | "CASHIER";
 declare module "next-auth" {
   interface User extends DefaultUser {
     role: StaffRole;
+    sessionVersion?: number;
     brandId: string | null;
     branchId: string | null;
     brandName: string | null;
@@ -20,6 +21,7 @@ declare module "next-auth" {
       id: string;
       name: string;
       role: StaffRole;
+      sessionVersion?: number;
       brandId: string | null;
       branchId: string | null;
       brandName: string | null;
@@ -35,6 +37,7 @@ declare module "next-auth/jwt" {
   interface JWT extends DefaultJWT {
     id: string;
     role: StaffRole;
+    sessionVersion?: number;
     brandId: string | null;
     branchId: string | null;
     brandName: string | null;

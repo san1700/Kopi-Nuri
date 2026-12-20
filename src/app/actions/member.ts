@@ -45,10 +45,20 @@ export async function updateMember(id: string, data: MemberFormData) {
 export async function toggleMemberActive(id: string) {
   const user = await requireSM();
 
-  const member = await prisma.member.findUnique({
-    where: { id },
-    select: { isActive: true, brandId: true, branchId: true },
-  });
+  const [dbActor, member] = await Promise.all([
+    prisma.user.findUnique({
+      where: { id: user.id },
+      select: { id: true, role: true, isActive: true, branchId: true, brandId: true },
+    }),
+    prisma.member.findUnique({
+      where: { id },
+      select: { isActive: true, brandId: true, branchId: true },
+    }),
+  ]);
+
+  if (!dbActor || !dbActor.isActive || dbActor.role !== "SM") {
+    throw new Error("Akses ditolak: akun SM tidak aktif");
+  }
 
   if (!member) {
     throw new Error("Member tidak ditemukan");
@@ -60,6 +70,7 @@ export async function toggleMemberActive(id: string) {
     where: { id },
     data: {
       isActive: !member.isActive,
+      tokenVersion: { increment: 1 },
     },
   });
 

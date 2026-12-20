@@ -19,6 +19,7 @@ export const authConfig: NextAuthConfig = {
       if (user) {
         token.id = (user.id as string) ?? "";
         token.role = user.role;
+        token.sessionVersion = user.sessionVersion ?? 1;
         token.brandId = user.brandId ?? null;
         token.branchId = user.branchId ?? null;
         token.brandName = user.brandName ?? null;
@@ -33,6 +34,10 @@ export const authConfig: NextAuthConfig = {
       if (session.user) {
         session.user.id = token.id as string;
         session.user.role = token.role as StaffRole;
+        session.user.sessionVersion =
+          typeof token.sessionVersion === "number"
+            ? token.sessionVersion
+            : undefined;
         session.user.brandId = (token.brandId as string | null) ?? null;
         session.user.branchId = (token.branchId as string | null) ?? null;
         session.user.brandName = (token.brandName as string | null) ?? null;

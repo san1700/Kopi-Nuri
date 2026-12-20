@@ -1,15 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
-import { auth } from "@/lib/auth";
+import { getVerifiedStaffSession } from "@/lib/auth-guard";
+import { escapeCsv } from "@/lib/csv";
 import prisma from "@/lib/prisma";
 import { Shift } from "@prisma/client";
 
-function escapeCsv(val: string | number | null | undefined): string {
-  const str = val === null || val === undefined ? "" : String(val);
-  if (str.includes(",") || str.includes('"') || str.includes("\n")) {
-    return `"${str.replace(/"/g, '""')}"`;
-  }
-  return str;
-}
+const MAX_EXPORT_DAYS = 366;
+const MAX_EXPORT_ROWS = 10000;
+const MS_PER_DAY = 24 * 60 * 60 * 1000;
 
 function formatWibDateTime(date: Date): string {
   return new Intl.DateTimeFormat("id-ID", {
@@ -24,8 +21,7 @@ function formatWibDateTime(date: Date): string {
 }
 
 export async function GET(req: NextRequest) {
-  const session = await auth();
-  const user = session?.user;
+  const user = await getVerifiedStaffSession();
   if (!user) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
@@ -81,6 +77,17 @@ export async function GET(req: NextRequest) {
   const [fy, fm, fd] = fromStr.split("-").map(Number);
   const [ty, tm, td] = toStr.split("-").map(Number);
 
+  const daySpan =
+    Math.round(
+      (Date.UTC(ty, tm - 1, td) - Date.UTC(fy, fm - 1, fd)) / MS_PER_DAY
+    ) + 1;
+  if (!Number.isFinite(daySpan) || daySpan < 1 || daySpan > MAX_EXPORT_DAYS) {
+    return NextResponse.json(
+      { error: `Rentang tanggal ekspor maksimal ${MAX_EXPORT_DAYS} hari` },
+      { status: 400 }
+    );
+  }
+
   const startDate = new Date(
     Date.UTC(fy, fm - 1, fd, 0, 0, 0) - 7 * 60 * 60 * 1000
   );
@@ -104,6 +111,7 @@ export async function GET(req: NextRequest) {
         ...(shiftFilter ? { shift: shiftFilter } : {}),
       },
       orderBy: { createdAt: "desc" },
+      take: MAX_EXPORT_ROWS + 1,
       include: {
         branch: { select: { name: true } },
         member: { select: { code: true, name: true, phone: true } },
@@ -111,6 +119,15 @@ export async function GET(req: NextRequest) {
         voidedBy: { select: { name: true } },
       },
     });
+
+    if (transactions.length > MAX_EXPORT_ROWS) {
+      return NextResponse.json(
+        {
+          error: `Data melebihi batas ekspor (${MAX_EXPORT_ROWS} baris). Persempit rentang tanggal.`,
+        },
+        { status: 400 }
+      );
+    }
 
     lines.push(
       [
@@ -172,6 +189,7 @@ export async function GET(req: NextRequest) {
         ...(shiftFilter ? { transaction: { shift: shiftFilter } } : {}),
       },
       orderBy: { createdAt: "desc" },
+      take: MAX_EXPORT_ROWS + 1,
       include: {
         branch: { select: { name: true } },
         member: { select: { code: true, name: true } },
@@ -179,6 +197,15 @@ export async function GET(req: NextRequest) {
         createdBy: { select: { name: true } },
       },
     });
+
+    if (ledger.length > MAX_EXPORT_ROWS) {
+      return NextResponse.json(
+        {
+          error: `Data melebihi batas ekspor (${MAX_EXPORT_ROWS} baris). Persempit rentang tanggal.`,
+        },
+        { status: 400 }
+      );
+    }
 
     lines.push(
       [

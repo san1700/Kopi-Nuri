@@ -256,6 +256,77 @@ export async function updateRewardForActor(
   });
 }
 
+export async function toggleRewardActiveForActor(actorId: string, id: string) {
+  await assertGmActor(actorId);
+
+  return prisma.$transaction(async (tx) => {
+    const reward = await tx.reward.findUnique({
+      where: { id },
+      select: { isActive: true, brandId: true, name: true },
+    });
+    if (!reward) throw new Error("Reward tidak ditemukan");
+
+    const updated = await tx.reward.update({
+      where: { id },
+      data: { isActive: !reward.isActive },
+    });
+
+    await recordAuditLog(
+      {
+        brandId: reward.brandId,
+        actorId,
+        action: "REWARD_TOGGLE",
+        targetType: "Reward",
+        targetId: updated.id,
+        reason: `${updated.isActive ? "Aktifkan" : "Nonaktifkan"} reward "${reward.name}"`,
+      },
+      tx
+    );
+
+    return updated;
+  });
+}
+
+export async function deleteRewardForActor(actorId: string, id: string) {
+  await assertGmActor(actorId);
+
+  return prisma.$transaction(async (tx) => {
+    const reward = await tx.reward.findUnique({
+      where: { id },
+      select: { id: true, brandId: true, name: true },
+    });
+    if (!reward) throw new Error("Reward tidak ditemukan");
+
+    const [redemptionsCount, bundleItemsCount] = await Promise.all([
+      tx.redemption.count({ where: { rewardId: id } }),
+      tx.redemptionItem.count({ where: { rewardId: id } }),
+    ]);
+
+    if (redemptionsCount + bundleItemsCount > 0) {
+      throw new Error(
+        `Reward tidak dapat dihapus permanen karena sudah memiliki ${
+          redemptionsCount + bundleItemsCount
+        } riwayat penukaran. Silakan nonaktifkan reward ini.`
+      );
+    }
+
+    await tx.branchRewardStock.deleteMany({ where: { rewardId: id } });
+    await tx.reward.delete({ where: { id } });
+
+    await recordAuditLog(
+      {
+        brandId: reward.brandId,
+        actorId,
+        action: "REWARD_DELETE",
+        targetType: "Reward",
+        targetId: id,
+        reason: `Hapus reward "${reward.name}"`,
+      },
+      tx
+    );
+  });
+}
+
 /**
  * Ambil stok merchandise outlet beserta pengelompokan 3 jenis (Kaos, Topi, Tumbler)
  */
@@ -386,6 +457,16 @@ export async function updateOutletMerchStockForActor(
   }
   if (reward.brandId !== branch.brandId) {
     throw new Error("Merchandise bukan milik brand outlet tersebut");
+  }
+
+  const dbActor = await prisma.user.findUnique({
+    where: { id: user.id },
+    select: { id: true, role: true, branchId: true, brandId: true, isActive: true },
+  });
+  if (!dbActor || !dbActor.isActive || dbActor.role !== "SM" || !dbActor.branchId) {
+    throw new Error(
+      "Akses ditolak: akun Store Manager (SM) tidak aktif atau belum terikat ke outlet"
+    );
   }
 
   const saved = await prisma.$transaction(async (tx) => {

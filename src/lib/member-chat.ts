@@ -298,10 +298,19 @@ export async function updateOutletSmPhone(params: {
 }) {
   const normalizedSmPhone = normalizeSmPhoneInput(params.smPhone);
 
-  const branch = await prisma.branch.findUnique({
-    where: { id: params.branchId },
-    select: { id: true, name: true, brandId: true, smPhone: true },
-  });
+  const [actor, branch] = await Promise.all([
+    prisma.user.findUnique({
+      where: { id: params.actorId },
+      select: { id: true, role: true, isActive: true },
+    }),
+    prisma.branch.findUnique({
+      where: { id: params.branchId },
+      select: { id: true, name: true, brandId: true, smPhone: true },
+    }),
+  ]);
+  if (!actor || !actor.isActive || actor.role !== "GM") {
+    throw new Error("Akses ditolak: hanya GM aktif yang dapat mengatur nomor WA SM");
+  }
   if (!branch) {
     throw new Error("Outlet tidak ditemukan");
   }
@@ -398,10 +407,58 @@ async function performSessionEscalation(params: {
   waSender: MemberChatWaSender;
 }): Promise<{
   session: NonNullable<Awaited<ReturnType<typeof loadSessionWithMessages>>>;
+  alreadyEscalated: boolean;
   waResult: SendTemplateResult | null;
   warning: string | null;
 }> {
-  const smPhone = params.member.branch.smPhone?.trim() || null;
+  const cleanReason =
+    params.reason.trim().slice(0, 500) ||
+    "Member membutuhkan tindak lanjut Store Manager";
+
+  const oneHourAgo = new Date(Date.now() - 60 * 60 * 1000);
+  const recentEscalationCount = await prisma.memberChatSession.count({
+    where: {
+      memberId: params.member.id,
+      status: ChatSessionStatus.ESCALATED,
+      escalatedAt: { gte: oneHourAgo },
+    },
+  });
+  if (recentEscalationCount >= 3) {
+    throw new Error(
+      "Batas eskalasi ke Store Manager per jam tercapai (maksimal 3 kali). Silakan tunggu beberapa saat."
+    );
+  }
+
+  // Kunci transisi OPEN -> ESCALATED secara atomik sebelum mengirim WA agar tidak dobel
+  const claimed = await prisma.memberChatSession.updateMany({
+    where: {
+      id: params.sessionId,
+      memberId: params.member.id,
+      status: ChatSessionStatus.OPEN,
+    },
+    data: {
+      status: ChatSessionStatus.ESCALATED,
+      escalatedAt: new Date(),
+      escalationReason: cleanReason,
+    },
+  });
+
+  if (claimed.count !== 1) {
+    const existingSession = await loadSessionWithMessages(params.sessionId);
+    if (!existingSession) {
+      throw new Error("Sesi chat tidak ditemukan");
+    }
+    return {
+      session: existingSession,
+      alreadyEscalated: true,
+      waResult: null,
+      warning: null,
+    };
+  }
+
+  // Re-fetch Branch.smPhone & Brand WA config terbaru tepat sebelum kirim WA (anti stale snapshot race)
+  const freshMember = await loadActiveMemberForChat(params.member.id);
+  const smPhone = freshMember.branch.smPhone?.trim() || null;
 
   const currentMessages = await prisma.memberChatMessage.findMany({
     where: { sessionId: params.sessionId },
@@ -414,27 +471,27 @@ async function performSessionEscalation(params: {
 
   if (smPhone) {
     const body = buildSmEscalationMessage({
-      brandName: params.member.brand.name,
-      branchName: params.member.branch.name,
-      memberName: params.member.name,
-      memberCode: params.member.code,
-      memberPhone: params.member.phone,
-      reason: params.reason,
+      brandName: freshMember.brand.name,
+      branchName: freshMember.branch.name,
+      memberName: freshMember.name,
+      memberCode: freshMember.code,
+      memberPhone: freshMember.phone,
+      reason: cleanReason,
       messages: currentMessages,
     });
 
     waResult = await params.waSender(
       smPhone,
       "member_chat_escalation",
-      [params.member.name, params.member.branch.name],
+      [freshMember.name, freshMember.branch.name],
       {
-        memberId: params.member.id,
-        brandId: params.member.brand.id,
-        brandSlug: params.member.brand.slug,
-        provider: params.member.brand.waProvider,
-        baseUrl: params.member.brand.waBaseUrl,
-        deviceId: params.member.brand.waDeviceId,
-        dryRun: params.member.brand.waDryRun,
+        memberId: freshMember.id,
+        brandId: freshMember.brand.id,
+        brandSlug: freshMember.brand.slug,
+        provider: freshMember.brand.waProvider,
+        baseUrl: freshMember.brand.waBaseUrl,
+        deviceId: freshMember.brand.waDeviceId,
+        dryRun: freshMember.brand.waDryRun,
         customBody: body,
       }
     );
@@ -452,9 +509,6 @@ async function performSessionEscalation(params: {
     await tx.memberChatSession.update({
       where: { id: params.sessionId },
       data: {
-        status: ChatSessionStatus.ESCALATED,
-        escalatedAt: new Date(),
-        escalationReason: params.reason,
         escalatedToPhone: smPhone,
       },
     });
@@ -464,8 +518,8 @@ async function performSessionEscalation(params: {
         sessionId: params.sessionId,
         sender: ChatMessageSender.SYSTEM,
         content: smPhone
-          ? `Percakapan telah diteruskan ke Store Manager ${params.member.branch.name}. SM akan menghubungi Anda melalui WhatsApp.`
-          : `Percakapan ditandai perlu tindak lanjut Store Manager ${params.member.branch.name} (nomor WA SM belum diatur).`,
+          ? `Percakapan telah diteruskan ke Store Manager ${freshMember.branch.name}. SM akan menghubungi Anda melalui WhatsApp.`
+          : `Percakapan ditandai perlu tindak lanjut Store Manager ${freshMember.branch.name} (nomor WA SM belum diatur).`,
         needsEscalation: true,
       },
     });
@@ -478,6 +532,7 @@ async function performSessionEscalation(params: {
 
   return {
     session: updatedSession,
+    alreadyEscalated: false,
     waResult,
     warning,
   };
@@ -527,6 +582,28 @@ export async function getMemberChatState(memberId: string) {
 export async function startNewMemberChatSession(memberId: string) {
   const member = await loadActiveMemberForChat(memberId);
 
+  const oneHourAgo = new Date(Date.now() - 60 * 60 * 1000);
+  const recentSessions = await prisma.memberChatSession.findMany({
+    where: {
+      memberId: member.id,
+      createdAt: { gte: oneHourAgo },
+    },
+    orderBy: { createdAt: "desc" },
+    select: { createdAt: true },
+  });
+
+  if (recentSessions.length >= 5) {
+    throw new Error(
+      "Terlalu banyak sesi percakapan baru dalam 1 jam terakhir. Gunakan sesi yang ada atau coba lagi nanti."
+    );
+  }
+  if (
+    recentSessions[0] &&
+    Date.now() - recentSessions[0].createdAt.getTime() < 10 * 1000
+  ) {
+    throw new Error("Tunggu beberapa detik sebelum memulai sesi percakapan baru.");
+  }
+
   return prisma.memberChatSession.create({
     data: {
       brandId: member.brandId,
@@ -561,6 +638,29 @@ export async function sendMemberChatMessage(params: {
   }
 
   const member = await loadActiveMemberForChat(params.memberId);
+
+  const fiveMinAgo = new Date(Date.now() - 5 * 60 * 1000);
+  const recentMessages = await prisma.memberChatMessage.findMany({
+    where: {
+      sender: ChatMessageSender.MEMBER,
+      createdAt: { gte: fiveMinAgo },
+      session: { memberId: member.id },
+    },
+    orderBy: { createdAt: "desc" },
+    select: { createdAt: true },
+  });
+
+  if (recentMessages.length >= 15) {
+    throw new Error(
+      "Batas pengiriman pesan chat sementara tercapai (maksimal 15 pesan per 5 menit)."
+    );
+  }
+  if (
+    recentMessages[0] &&
+    Date.now() - recentMessages[0].createdAt.getTime() < 2000
+  ) {
+    throw new Error("Pesan terlalu cepat. Tunggu sebentar sebelum mengirim lagi.");
+  }
 
   let session = params.sessionId
     ? await prisma.memberChatSession.findFirst({
@@ -747,7 +847,7 @@ export async function escalateMemberChatToSm(params: {
 
   return {
     session: escalation.session,
-    alreadyEscalated: false,
+    alreadyEscalated: escalation.alreadyEscalated,
     waResult: escalation.waResult,
     warning: escalation.warning,
   };

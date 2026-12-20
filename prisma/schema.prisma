@@ -139,6 +139,7 @@ model User {
   passwordHash      String
   role              Role
   isActive          Boolean       @default(true)
+  sessionVersion    Int           @default(1)
   brandId           String?
   brand             Brand?        @relation(fields: [brandId], references: [id])
   branchId          String?
@@ -168,6 +169,7 @@ model Member {
   source       MemberSource   @default(SM)
   segment      MemberSegment?
   isActive     Boolean        @default(true)
+  tokenVersion Int            @default(1)
   waOptIn         Boolean        @default(false)
   waOptInAt       DateTime?
   termsAcceptedAt DateTime?

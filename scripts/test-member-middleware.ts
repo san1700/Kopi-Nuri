@@ -32,6 +32,7 @@ function assertNext(res: Response, message: string) {
 }
 
 async function main() {
+  process.env.AUTH_SECRET ||= "test-only-auth-secret-32-chars-minimum!";
   console.log("=== Pengujian Route Guard / Middleware Member & Staff ===");
 
   const onboardingToken = await signMemberSessionToken({

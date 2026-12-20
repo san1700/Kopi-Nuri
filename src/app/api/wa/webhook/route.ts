@@ -1,6 +1,78 @@
+import { createHash, createHmac, timingSafeEqual } from "crypto";
 import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
 import { normalizePhone } from "@/lib/phone";
+
+function safeSecretEqual(a: string, b: string): boolean {
+  const hashA = createHash("sha256").update(a, "utf8").digest();
+  const hashB = createHash("sha256").update(b, "utf8").digest();
+  return timingSafeEqual(hashA, hashB);
+}
+
+/**
+ * Verifikasi autentikasi request webhook WhatsApp (Meta HMAC SHA-256 atau WAGateway secret/HMAC).
+ */
+function verifyWebhookRequest(req: NextRequest, rawText: string): {
+  ok: boolean;
+  status: 401 | 503;
+  error?: string;
+} {
+  const metaSig = req.headers.get("x-hub-signature-256")?.trim();
+  if (metaSig) {
+    const appSecret =
+      process.env.WA_META_APP_SECRET?.trim() || process.env.WA_APP_SECRET?.trim();
+    if (!appSecret) {
+      return {
+        ok: false,
+        status: 503,
+        error: "WA_META_APP_SECRET belum dikonfigurasi",
+      };
+    }
+    const expectedSig =
+      "sha256=" + createHmac("sha256", appSecret).update(rawText, "utf8").digest("hex");
+    if (!safeSecretEqual(metaSig.toLowerCase(), expectedSig.toLowerCase())) {
+      return { ok: false, status: 401, error: "Unauthorized" };
+    }
+    return { ok: true, status: 401 };
+  }
+
+  const gwSecret =
+    process.env.WA_GATEWAY_WEBHOOK_SECRET?.trim() ||
+    process.env.WA_WEBHOOK_SECRET?.trim();
+  if (!gwSecret) {
+    return {
+      ok: false,
+      status: 503,
+      error: "WA_GATEWAY_WEBHOOK_SECRET belum dikonfigurasi",
+    };
+  }
+
+  const gwHmacHeader =
+    req.headers.get("x-webhook-signature")?.trim() ||
+    req.headers.get("x-signature-256")?.trim();
+  if (gwHmacHeader) {
+    const expectedHex = createHmac("sha256", gwSecret)
+      .update(rawText, "utf8")
+      .digest("hex");
+    const normalizedHeader = gwHmacHeader.replace(/^sha256=/i, "").toLowerCase();
+    if (safeSecretEqual(normalizedHeader, expectedHex.toLowerCase())) {
+      return { ok: true, status: 401 };
+    }
+    return { ok: false, status: 401, error: "Unauthorized" };
+  }
+
+  const authHeader = req.headers.get("authorization")?.trim();
+  const bearerToken = authHeader?.startsWith("Bearer ")
+    ? authHeader.slice(7).trim()
+    : null;
+  const headerSecret = req.headers.get("x-webhook-secret")?.trim() || bearerToken;
+
+  if (!headerSecret || !safeSecretEqual(headerSecret, gwSecret)) {
+    return { ok: false, status: 401, error: "Unauthorized" };
+  }
+
+  return { ok: true, status: 401 };
+}
 
 /**
  * Verifikasi webhook Meta WhatsApp Cloud API (jika memakai driver Meta)
@@ -10,10 +82,20 @@ export async function GET(req: NextRequest) {
   const token = req.nextUrl.searchParams.get("hub.verify_token");
   const challenge = req.nextUrl.searchParams.get("hub.challenge");
 
-  const expectedToken =
-    process.env.WA_WEBHOOK_VERIFY_TOKEN || "kopi-nuri-wa-verify-token";
+  const expectedToken = process.env.WA_WEBHOOK_VERIFY_TOKEN?.trim();
+  if (!expectedToken) {
+    return NextResponse.json(
+      { error: "WA_WEBHOOK_VERIFY_TOKEN belum dikonfigurasi" },
+      { status: 503 }
+    );
+  }
 
-  if (mode === "subscribe" && token === expectedToken && challenge) {
+  if (
+    mode === "subscribe" &&
+    token &&
+    safeSecretEqual(token, expectedToken) &&
+    challenge
+  ) {
     return new NextResponse(challenge, { status: 200 });
   }
 
@@ -59,7 +141,16 @@ interface GatewayWebhookPayload {
  */
 export async function POST(req: NextRequest) {
   try {
-    const rawBody = (await req.json()) as MetaWebhookPayload & GatewayWebhookPayload;
+    const rawText = await req.text();
+    const authCheck = verifyWebhookRequest(req, rawText);
+    if (!authCheck.ok) {
+      return NextResponse.json(
+        { error: authCheck.error || "Unauthorized" },
+        { status: authCheck.status }
+      );
+    }
+
+    const rawBody = JSON.parse(rawText) as MetaWebhookPayload & GatewayWebhookPayload;
     const optOutPhones: string[] = [];
 
     // 1. Cek payload Meta Cloud API

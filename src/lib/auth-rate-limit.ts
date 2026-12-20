@@ -1,10 +1,11 @@
+import { randomUUID } from "crypto";
 import prisma from "@/lib/prisma";
 
 const MAX_ATTEMPTS = 5;
 const LOCKOUT_MS = 15 * 60 * 1000; // 15 menit
 
 /**
- * Periksa apakah key login (mis. "staff:admin" atau "member:62812...") sedang terkunci
+ * Periksa apakah key login (mis. "staff:admin:<ip>" atau "onboard:...") sedang terkunci
  */
 export async function checkLoginRateLimit(
   key: string
@@ -24,9 +25,9 @@ export async function checkLoginRateLimit(
       };
     }
 
-    // Lockout sudah berakhir -> reset hitungan
-    await prisma.loginAttempt.update({
-      where: { key },
+    // Lockout sudah berakhir -> reset hanya jika lockedUntil belum diperpanjang oleh request paralel
+    await prisma.loginAttempt.updateMany({
+      where: { key, lockedUntil: { lte: now } },
       data: { count: 0, lockedUntil: null },
     });
     return { allowed: true };
@@ -34,8 +35,8 @@ export async function checkLoginRateLimit(
 
   if (record.count >= MAX_ATTEMPTS) {
     const lockedUntil = new Date(now.getTime() + LOCKOUT_MS);
-    await prisma.loginAttempt.update({
-      where: { key },
+    await prisma.loginAttempt.updateMany({
+      where: { key, count: { gte: MAX_ATTEMPTS }, lockedUntil: null },
       data: { lockedUntil },
     });
     return { allowed: false, remainingMs: LOCKOUT_MS };
@@ -45,20 +46,21 @@ export async function checkLoginRateLimit(
 }
 
 /**
- * Catat kegagalan login di database; kunci 15 menit jika mencapai 5 kali gagal
+ * Catat kegagalan login secara atomik (row lock FOR UPDATE) agar request paralel tidak kehilangan hitungan
  */
 export async function recordLoginFailure(key: string): Promise<void> {
   const now = new Date();
 
   await prisma.$transaction(async (tx) => {
-    const existing = await tx.loginAttempt.findUnique({ where: { key } });
+    await tx.$executeRaw`
+      INSERT INTO "LoginAttempt" ("id", "key", "count", "lockedUntil", "updatedAt")
+      VALUES (${randomUUID()}, ${key}, 0, NULL, ${now})
+      ON CONFLICT ("key") DO NOTHING
+    `;
+    await tx.$executeRaw`SELECT "id" FROM "LoginAttempt" WHERE "key" = ${key} FOR UPDATE`;
 
-    if (!existing) {
-      await tx.loginAttempt.create({
-        data: { key, count: 1, lockedUntil: null },
-      });
-      return;
-    }
+    const existing = await tx.loginAttempt.findUnique({ where: { key } });
+    if (!existing) return;
 
     // Jika sebelumnya terkunci tapi masa kunci sudah habis, mulai hitung ulang dari 1
     if (existing.lockedUntil && existing.lockedUntil <= now) {

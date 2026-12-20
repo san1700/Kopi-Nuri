@@ -7,6 +7,7 @@ import {
 import {
   GOOGLE_OAUTH_STATE_COOKIE,
   exchangeGoogleCodeForProfile,
+  resolveCanonicalOAuthOrigin,
   resolveGoogleMemberLogin,
   verifyGoogleOAuthState,
 } from "@/lib/member-google-oauth";
@@ -24,10 +25,11 @@ function redirectWithClearedState(url: URL) {
 }
 
 export async function GET(req: NextRequest) {
+  const origin = resolveCanonicalOAuthOrigin(req);
   const oauthError = req.nextUrl.searchParams.get("error");
   if (oauthError) {
     return redirectWithClearedState(
-      new URL("/member/login?error=google_cancelled", req.nextUrl)
+      new URL("/member/login?error=google_cancelled", origin)
     );
   }
 
@@ -38,19 +40,19 @@ export async function GET(req: NextRequest) {
 
   if (!code || !stateToken || !expectedNonce) {
     return redirectWithClearedState(
-      new URL("/member/login?error=invalid_state", req.nextUrl)
+      new URL("/member/login?error=invalid_state", origin)
     );
   }
 
   const verifiedState = await verifyGoogleOAuthState(stateToken, expectedNonce);
   if (!verifiedState) {
     return redirectWithClearedState(
-      new URL("/member/login?error=invalid_state", req.nextUrl)
+      new URL("/member/login?error=invalid_state", origin)
     );
   }
 
   try {
-    const redirectUri = `${req.nextUrl.origin}/api/member/auth/google/callback`;
+    const redirectUri = `${origin}/api/member/auth/google/callback`;
     const profile = await exchangeGoogleCodeForProfile({
       code,
       redirectUri,
@@ -64,7 +66,7 @@ export async function GET(req: NextRequest) {
 
     if (loginResult.outcome === "inactive") {
       return redirectWithClearedState(
-        new URL("/member/login?error=member_inactive", req.nextUrl)
+        new URL("/member/login?error=member_inactive", origin)
       );
     }
 
@@ -76,6 +78,7 @@ export async function GET(req: NextRequest) {
             memberCode: loginResult.member.code,
             brandId: loginResult.member.brandId,
             branchId: loginResult.member.branchId,
+            tokenVersion: loginResult.member.tokenVersion,
           })
         : await signMemberSessionToken({
             status: "onboarding",
@@ -89,7 +92,7 @@ export async function GET(req: NextRequest) {
         ? "/member/beranda"
         : "/member/lengkapi-profil";
 
-    const response = redirectWithClearedState(new URL(destination, req.nextUrl));
+    const response = redirectWithClearedState(new URL(destination, origin));
     response.cookies.set(MEMBER_SESSION_COOKIE, sessionToken, {
       httpOnly: true,
       secure: process.env.NODE_ENV === "production",
@@ -102,7 +105,7 @@ export async function GET(req: NextRequest) {
   } catch (err) {
     console.error("[Google OAuth Member Callback]", err);
     return redirectWithClearedState(
-      new URL("/member/login?error=google_auth_failed", req.nextUrl)
+      new URL("/member/login?error=google_auth_failed", origin)
     );
   }
 }

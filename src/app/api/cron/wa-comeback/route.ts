@@ -144,6 +144,46 @@ async function handleComebackCron(req: NextRequest) {
 
     for (let i = 0; i < candidates.length; i++) {
       const member = candidates[i];
+
+      // Verifikasi ulang status isActive, waOptIn, cooldown, dan config brand tepat sebelum kirim (anti-TOCTOU)
+      const [freshMember, freshBrand] = await Promise.all([
+        prisma.member.findUnique({
+          where: { id: member.id },
+          select: {
+            isActive: true,
+            waOptIn: true,
+            createdAt: true,
+            lastVisitAt: true,
+            lastWaSentAt: true,
+          },
+        }),
+        prisma.brand.findUnique({
+          where: { id: brand.id },
+          select: {
+            isActive: true,
+            waProvider: true,
+            waBaseUrl: true,
+            waDeviceId: true,
+            waDryRun: true,
+          },
+        }),
+      ]);
+
+      if (!freshMember || !freshMember.isActive || !freshMember.waOptIn) {
+        continue;
+      }
+      if (!freshBrand || !freshBrand.isActive) {
+        continue;
+      }
+      const freshBaseline = freshMember.lastVisitAt ?? freshMember.createdAt;
+      if (
+        freshBaseline > inactiveCutoff ||
+        (freshMember.lastWaSentAt && freshMember.lastWaSentAt >= freshBaseline) ||
+        (freshMember.lastWaSentAt && freshMember.lastWaSentAt >= cooldownCutoff)
+      ) {
+        continue;
+      }
+
       const balance = await getMemberBalance(member.id);
 
       const result = await sendTemplate(
@@ -154,10 +194,10 @@ async function handleComebackCron(req: NextRequest) {
           memberId: member.id,
           brandId: brand.id,
           brandSlug: brand.slug,
-          provider: brand.waProvider,
-          baseUrl: brand.waBaseUrl,
-          deviceId: brand.waDeviceId,
-          dryRun: brand.waDryRun,
+          provider: freshBrand.waProvider,
+          baseUrl: freshBrand.waBaseUrl,
+          deviceId: freshBrand.waDeviceId,
+          dryRun: freshBrand.waDryRun,
         }
       );
 

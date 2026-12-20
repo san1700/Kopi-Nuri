@@ -1,3 +1,4 @@
+import { randomInt } from "crypto";
 import prisma from "@/lib/prisma";
 import { getSettingNumber, SETTING_KEYS } from "@/lib/settings";
 import { recordAuditLog } from "@/lib/audit";
@@ -65,7 +66,7 @@ export async function getMemberTodayRedemptionStatus(
 export function generateVoucherCode(prefix = "KN-"): string {
   let result = prefix;
   for (let i = 0; i < 6; i++) {
-    const randomIndex = Math.floor(Math.random() * UNAMBIGUOUS_CHARS.length);
+    const randomIndex = randomInt(0, UNAMBIGUOUS_CHARS.length);
     result += UNAMBIGUOUS_CHARS[randomIndex];
   }
   return result;
@@ -222,7 +223,13 @@ export async function executeRedeemReward(params: ExecuteRedeemParams) {
         actorId
           ? tx.user.findUnique({
               where: { id: actorId },
-              select: { id: true, role: true, brandId: true, branchId: true },
+              select: {
+                id: true,
+                role: true,
+                isActive: true,
+                brandId: true,
+                branchId: true,
+              },
             })
           : Promise.resolve(null),
         tx.reward.findUnique({
@@ -240,7 +247,9 @@ export async function executeRedeemReward(params: ExecuteRedeemParams) {
       // Tentukan outlet penukaran & validasi kewenangan brand/outlet (tolak GM)
       let txBranchId = params.actorBranchId || member.branchId;
       if (actorId) {
-        if (!actor) throw new Error("Akun staf tidak valid");
+        if (!actor || !actor.isActive) {
+          throw new Error("Akun staf tidak valid atau sedang nonaktif");
+        }
         if (actor.role === "GM" || (actor.role !== "SM" && actor.role !== "CASHIER")) {
           throw new Error(
             "Akses ditolak: role GM tidak diperbolehkan melakukan penukaran reward"
@@ -812,7 +821,13 @@ export async function executeCancelRedemption(
     const [actor, redemption] = await Promise.all([
       tx.user.findUnique({
         where: { id: params.actorId },
-        select: { id: true, role: true, brandId: true, branchId: true },
+        select: {
+          id: true,
+          role: true,
+          isActive: true,
+          brandId: true,
+          branchId: true,
+        },
       }),
       tx.redemption.findUnique({
         where: { id: params.redemptionId },
@@ -823,9 +838,9 @@ export async function executeCancelRedemption(
       }),
     ]);
 
-    if (!actor || (actor.role !== "SM" && actor.role !== "CASHIER")) {
+    if (!actor || !actor.isActive || (actor.role !== "SM" && actor.role !== "CASHIER")) {
       throw new Error(
-        "Akses ditolak: pembatalan penukaran hanya diperbolehkan untuk Kasir atau Store Manager (SM) outlet"
+        "Akses ditolak: pembatalan penukaran hanya diperbolehkan untuk Kasir atau Store Manager (SM) outlet yang aktif"
       );
     }
 
@@ -1082,6 +1097,7 @@ export async function getVoucherDetailByCode(
           code: true,
           name: true,
           phone: true,
+          isActive: true,
         },
       },
       branch: {
@@ -1132,6 +1148,13 @@ export async function getVoucherDetailByCode(
     return {
       success: false,
       error: `Voucher dengan kode "${cleanCode}" tidak ditemukan`,
+    };
+  }
+
+  if (!voucher.member.isActive) {
+    return {
+      success: false,
+      error: "Member pemilik voucher ini sedang dinonaktifkan",
     };
   }
 
@@ -1191,11 +1214,18 @@ export async function executeValidateVoucher(
       const [actor, voucher] = await Promise.all([
         tx.user.findUnique({
           where: { id: params.actorId },
-          select: { id: true, role: true, brandId: true, branchId: true },
+          select: {
+            id: true,
+            role: true,
+            isActive: true,
+            brandId: true,
+            branchId: true,
+          },
         }),
         tx.redemption.findUnique({
           where: { voucherCode: cleanCode },
           include: {
+            member: { select: { id: true, isActive: true } },
             usedBy: { select: { name: true } },
             reward: true,
             items: {
@@ -1207,7 +1237,9 @@ export async function executeValidateVoucher(
         }),
       ]);
 
-      if (!actor) throw new Error("Akun staf tidak valid");
+      if (!actor || !actor.isActive) {
+        throw new Error("Akun staf tidak valid atau sedang nonaktif");
+      }
       if (actor.role === "GM" || (actor.role !== "SM" && actor.role !== "CASHIER")) {
         throw new Error(
           "Akses ditolak: role GM tidak diperbolehkan memvalidasi voucher"
@@ -1227,6 +1259,10 @@ export async function executeValidateVoucher(
 
       if (!voucher) {
         throw new Error(`Voucher dengan kode "${cleanCode}" tidak ditemukan`);
+      }
+
+      if (!voucher.member.isActive) {
+        throw new Error("Member pemilik voucher ini sedang dinonaktifkan");
       }
 
       if (voucher.brandId !== actor.brandId) {

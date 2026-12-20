@@ -1,14 +1,14 @@
-import { auth } from "@/lib/auth";
+import { getVerifiedStaffSession } from "@/lib/auth-guard";
 import { redirect } from "next/navigation";
 
 export const dynamic = "force-dynamic";
 
 export default async function Home() {
-  const session = await auth();
-  if (!session?.user) {
+  const staff = await getVerifiedStaffSession();
+  if (!staff) {
     redirect("/login");
   }
-  if (session.user.role === "GM" || session.user.role === "SM") {
+  if (staff.role === "GM" || staff.role === "SM") {
     redirect("/admin");
   }
   redirect("/kasir");

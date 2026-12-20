@@ -201,6 +201,8 @@ function formatWibFullDate(ymd: string): string {
   }).format(wibDateStartUtc(ymd));
 }
 
+const MAX_DASHBOARD_CUSTOM_DAYS = 731;
+
 /**
  * Resolusi filter periode terpadu (HARIAN | MINGGUAN | BULANAN | CUSTOM)
  * ke rentang Date UTC yang tepat mewakili 00:00:00–23:59:59.999 WIB.
@@ -244,6 +246,16 @@ export function resolveDashboardPeriod(
     toStr = validTo ?? validFrom ?? todayStr;
     if (fromStr > toStr) {
       [fromStr, toStr] = [toStr, fromStr];
+    }
+    const [rawFy, rawFm, rawFd] = fromStr.split("-").map(Number);
+    const [rawTy, rawTm, rawTd] = toStr.split("-").map(Number);
+    const rawDays =
+      Math.round(
+        (Date.UTC(rawTy, rawTm - 1, rawTd) - Date.UTC(rawFy, rawFm - 1, rawFd)) /
+          MS_PER_DAY
+      ) + 1;
+    if (rawDays > MAX_DASHBOARD_CUSTOM_DAYS) {
+      fromStr = shiftWibYmd(toStr, -(MAX_DASHBOARD_CUSTOM_DAYS - 1));
     }
     label =
       fromStr === toStr

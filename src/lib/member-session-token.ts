@@ -3,11 +3,18 @@ import { SignJWT, jwtVerify } from "jose";
 export const MEMBER_SESSION_COOKIE = "kopi_nuri_member_session";
 export const MEMBER_SESSION_MAX_AGE = 60 * 60 * 24 * 30; // 30 hari
 
-export const MEMBER_SESSION_SECRET_STRING =
-  process.env.AUTH_SECRET ?? "dev-secret-ganti-di-production-min-32-char";
+export function getMemberSessionSecretString(): string {
+  const secret = process.env.AUTH_SECRET?.trim();
+  if (!secret) {
+    throw new Error(
+      "Konfigurasi AUTH_SECRET belum diisi di environment variable"
+    );
+  }
+  return secret;
+}
 
 export function getMemberSessionSecret(): Uint8Array {
-  return new TextEncoder().encode(MEMBER_SESSION_SECRET_STRING);
+  return new TextEncoder().encode(getMemberSessionSecretString());
 }
 
 export interface ActiveMemberSession {
@@ -16,6 +23,7 @@ export interface ActiveMemberSession {
   memberCode: string;
   brandId: string;
   branchId: string;
+  tokenVersion?: number;
 }
 
 export interface OnboardingMemberSession {
@@ -76,10 +84,16 @@ export async function verifyMemberSessionToken(
     const memberCode = payload.memberCode;
     const brandId = payload.brandId;
     const branchId = payload.branchId;
+    const rawTokenVersion = payload.tokenVersion;
 
     if (typeof memberId !== "string" || !memberId || typeof memberCode !== "string") {
       return null;
     }
+
+    const tokenVersion =
+      typeof rawTokenVersion === "number" && Number.isInteger(rawTokenVersion)
+        ? rawTokenVersion
+        : undefined;
 
     return {
       status: "active",
@@ -87,6 +101,7 @@ export async function verifyMemberSessionToken(
       memberCode,
       brandId: typeof brandId === "string" ? brandId : "",
       branchId: typeof branchId === "string" ? branchId : "",
+      ...(tokenVersion !== undefined ? { tokenVersion } : {}),
     };
   } catch {
     return null;

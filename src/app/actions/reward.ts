@@ -7,11 +7,12 @@ import {
   requireSM,
   requireGM,
 } from "@/lib/auth-guard";
-import { recordAuditLog } from "@/lib/audit";
 import {
   createRewardForActor,
+  deleteRewardForActor,
   getOutletMerchStocksForStaff,
   listRewardsForStaff,
+  toggleRewardActiveForActor,
   updateOutletMerchStockForActor,
   updateRewardForActor,
   type RewardFormData,
@@ -83,27 +84,7 @@ export async function updateReward(id: string, data: RewardFormData) {
  */
 export async function toggleRewardActive(id: string) {
   const user = await requireGM();
-
-  const reward = await prisma.reward.findUnique({
-    where: { id },
-    select: { isActive: true, brandId: true, name: true },
-  });
-
-  if (!reward) throw new Error("Reward tidak ditemukan");
-
-  const updated = await prisma.reward.update({
-    where: { id },
-    data: { isActive: !reward.isActive },
-  });
-
-  await recordAuditLog({
-    brandId: reward.brandId,
-    actorId: user.id,
-    action: "REWARD_TOGGLE",
-    targetType: "Reward",
-    targetId: updated.id,
-    reason: `${updated.isActive ? "Aktifkan" : "Nonaktifkan"} reward "${reward.name}"`,
-  });
+  const updated = await toggleRewardActiveForActor(user.id, id);
 
   revalidatePath("/admin/reward");
   revalidatePath("/admin/stok-merch");
@@ -117,37 +98,7 @@ export async function toggleRewardActive(id: string) {
  */
 export async function deleteReward(id: string) {
   const user = await requireGM();
-
-  const reward = await prisma.reward.findUnique({
-    where: { id },
-    select: { id: true, brandId: true, name: true },
-  });
-  if (!reward) throw new Error("Reward tidak ditemukan");
-
-  const [redemptionsCount, bundleItemsCount] = await Promise.all([
-    prisma.redemption.count({ where: { rewardId: id } }),
-    prisma.redemptionItem.count({ where: { rewardId: id } }),
-  ]);
-
-  if (redemptionsCount + bundleItemsCount > 0) {
-    throw new Error(
-      `Reward tidak dapat dihapus permanen karena sudah memiliki ${
-        redemptionsCount + bundleItemsCount
-      } riwayat penukaran. Silakan nonaktifkan reward ini.`
-    );
-  }
-
-  await prisma.branchRewardStock.deleteMany({ where: { rewardId: id } });
-  await prisma.reward.delete({ where: { id } });
-
-  await recordAuditLog({
-    brandId: reward.brandId,
-    actorId: user.id,
-    action: "REWARD_DELETE",
-    targetType: "Reward",
-    targetId: id,
-    reason: `Hapus reward "${reward.name}"`,
-  });
+  await deleteRewardForActor(user.id, id);
 
   revalidatePath("/admin/reward");
   revalidatePath("/admin/stok-merch");

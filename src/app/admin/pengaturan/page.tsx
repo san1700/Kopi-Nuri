@@ -1,4 +1,4 @@
-import { auth } from "@/lib/auth";
+import { getVerifiedStaffSession } from "@/lib/auth-guard";
 import { redirect } from "next/navigation";
 import { getSettingsAndCashiers } from "@/app/actions/pengaturan";
 import { PengaturanClient } from "@/components/admin/pengaturan-client";
@@ -10,15 +10,15 @@ export default async function AdminPengaturanPage({
 }: {
   searchParams: Promise<{ brandId?: string }>;
 }) {
-  const session = await auth();
-  if (!session?.user || session.user.role !== "GM") {
+  const staff = await getVerifiedStaffSession();
+  if (!staff || staff.role !== "GM") {
     redirect("/admin");
   }
 
   const sp = await searchParams;
   const data = await getSettingsAndCashiers(sp.brandId);
-  const currentGm = data.users.find((u) => u.id === session.user.id);
-  const currentUsername = currentGm?.username ?? session.user.name ?? "gm";
+  const currentGm = data.users.find((u) => u.id === staff.id);
+  const currentUsername = currentGm?.username ?? staff.name ?? "gm";
   const rawEmbedUrl = process.env.WA_MANAGER_EMBED_URL?.trim() || "";
   const waManagerEmbedUrl = /^https?:\/\//i.test(rawEmbedUrl) ? rawEmbedUrl : null;
 

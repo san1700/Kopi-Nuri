@@ -61,10 +61,13 @@ export async function updateMemberProfileForMember(
 
   const current = await prisma.member.findUnique({
     where: { id: memberId },
-    select: { id: true, brandId: true, waOptIn: true },
+    select: { id: true, brandId: true, waOptIn: true, isActive: true },
   });
-  if (!current) {
-    return { success: false, error: "Member tidak ditemukan" };
+  if (!current || !current.isActive) {
+    return {
+      success: false,
+      error: "Akun member tidak ditemukan atau sedang dinonaktifkan",
+    };
   }
 
   // Cek keunikan nomor HP per Brand (kecuali member ini sendiri)
@@ -245,6 +248,14 @@ export async function createMemberBySM(
   user: AuthenticatedStaff,
   data: MemberFormData
 ) {
+  const dbActor = await prisma.user.findUnique({
+    where: { id: user.id },
+    select: { id: true, role: true, isActive: true, branchId: true },
+  });
+  if (!dbActor || !dbActor.isActive || dbActor.role !== "SM") {
+    throw new Error("Akses ditolak: akun Store Manager (SM) tidak aktif");
+  }
+
   const validated = parseMemberFormData(data);
   const normalizedPhone = normalizePhone(validated.phone);
   const normalizedEmail = validated.email.toLowerCase();
@@ -320,10 +331,20 @@ export async function updateMemberBySM(
   id: string,
   data: MemberFormData
 ) {
-  const existingMember = await prisma.member.findUnique({
-    where: { id },
-    select: { id: true, brandId: true, branchId: true },
-  });
+  const [dbActor, existingMember] = await Promise.all([
+    prisma.user.findUnique({
+      where: { id: user.id },
+      select: { id: true, role: true, isActive: true },
+    }),
+    prisma.member.findUnique({
+      where: { id },
+      select: { id: true, brandId: true, branchId: true, email: true },
+    }),
+  ]);
+
+  if (!dbActor || !dbActor.isActive || (dbActor.role !== "SM" && dbActor.role !== "GM")) {
+    throw new Error("Akses ditolak: akun staf tidak aktif");
+  }
 
   if (!existingMember) {
     throw new Error("Member tidak ditemukan");
@@ -378,6 +399,9 @@ export async function updateMemberBySM(
     );
   }
 
+  const emailChanged =
+    (existingMember.email?.trim().toLowerCase() ?? "") !== normalizedEmail;
+
   const updated = await prisma.member.update({
     where: { id },
     data: {
@@ -385,6 +409,7 @@ export async function updateMemberBySM(
       phone: normalizedPhone,
       email: normalizedEmail,
       waOptIn: validated.waOptIn,
+      ...(emailChanged ? { tokenVersion: { increment: 1 } } : {}),
     },
   });
 

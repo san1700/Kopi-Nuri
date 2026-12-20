@@ -1,7 +1,6 @@
 import assert from "node:assert/strict";
 import prisma from "../src/lib/prisma";
 import { completeMemberOnboarding } from "../src/lib/member-onboarding";
-import { maskEmailAddress } from "../src/lib/email";
 
 async function main() {
   console.log("=== Pengujian Ticket 02: Onboarding Member & Cek Nomor WA Bentrok ===");
@@ -76,7 +75,7 @@ async function main() {
     assert.equal(dbMemberA.ledger[0].type, "BONUS");
     assert.equal(dbMemberA.ledger[0].points, 10);
 
-    // 2. Tolak nomor WA bentrok di Brand yang sama dengan email ter-masking
+    // 2. Tolak nomor WA bentrok di Brand yang sama tanpa membocorkan email member lain
     const conflictRes = await completeMemberOnboarding({
       brandId: brandA.id,
       email: emailOtherSameBrand,
@@ -90,9 +89,10 @@ async function main() {
     });
 
     assert.equal(conflictRes.success, false);
-    assert(
-      conflictRes.error.includes(maskEmailAddress(emailA)),
-      `Pesan error harus menyertakan email ter-masking (${maskEmailAddress(emailA)}), aktual: ${conflictRes.error}`
+    assert.equal(
+      conflictRes.error.includes("@"),
+      false,
+      `Pesan error bentrok tidak boleh membocorkan email ter-masking, aktual: ${conflictRes.error}`
     );
     assert(
       conflictRes.error.includes("Nomor WA ini sudah terdaftar dengan akun lain"),

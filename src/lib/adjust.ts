@@ -30,10 +30,19 @@ export async function executeAdjustPoints(params: ExecuteAdjustParams) {
   }
 
   return await prisma.$transaction(async (tx) => {
+    // Kunci baris member untuk mencegah race condition saldo negatif
+    await tx.$executeRaw`SELECT id FROM "Member" WHERE id = ${memberId} FOR UPDATE`;
+
     const [actor, member] = await Promise.all([
       tx.user.findUnique({
         where: { id: actorId },
-        select: { id: true, role: true, brandId: true, branchId: true },
+        select: {
+          id: true,
+          role: true,
+          isActive: true,
+          brandId: true,
+          branchId: true,
+        },
       }),
       tx.member.findUnique({
         where: { id: memberId },
@@ -48,9 +57,9 @@ export async function executeAdjustPoints(params: ExecuteAdjustParams) {
       }),
     ]);
 
-    if (!actor || actor.role !== "SM") {
+    if (!actor || !actor.isActive || actor.role !== "SM") {
       throw new Error(
-        "Akses ditolak: koreksi poin hanya diperbolehkan untuk Store Manager (SM) outlet"
+        "Akses ditolak: koreksi poin hanya diperbolehkan untuk Store Manager (SM) outlet yang aktif"
       );
     }
 

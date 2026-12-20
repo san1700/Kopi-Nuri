@@ -1,11 +1,15 @@
-import { auth } from "@/lib/auth";
+import { getVerifiedStaffSession } from "@/lib/auth-guard";
+import { redirect } from "next/navigation";
 import { LedgerHistoryView } from "@/components/ledger-history-view";
 
 export const dynamic = "force-dynamic";
 
 export default async function AdminRiwayatPage() {
-  const session = await auth();
-  const role = session?.user?.role;
+  const staff = await getVerifiedStaffSession();
+  if (!staff || (staff.role !== "GM" && staff.role !== "SM")) {
+    redirect("/login");
+  }
+  const role = staff.role;
   const isSM = role === "SM";
 
   return (

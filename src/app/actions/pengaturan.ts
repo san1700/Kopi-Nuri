@@ -176,6 +176,14 @@ export async function updateSettings(raw: Record<string, string | number>) {
 
   const entries = Object.entries(settingFields);
   await prisma.$transaction(async (tx) => {
+    const dbActor = await tx.user.findUnique({
+      where: { id: user.id },
+      select: { isActive: true, role: true },
+    });
+    if (!dbActor || !dbActor.isActive || dbActor.role !== "GM") {
+      throw new Error("Akses ditolak: akun GM tidak aktif");
+    }
+
     for (const [key, val] of entries) {
       await tx.setting.upsert({
         where: { brandId_key: { brandId, key } },
@@ -358,26 +366,42 @@ export async function createCashier(formData: FormData) {
 
   const passwordHash = await hash(parsed.data.password, 10);
 
-  const created = await prisma.user.create({
-    data: {
-      name: parsed.data.name,
-      username,
-      passwordHash,
-      role: parsed.data.role,
-      isActive: true,
-      brandId: branch.brandId,
-      branchId: branch.id,
-    },
-  });
+  await prisma.$transaction(async (tx) => {
+    const dbActor = await tx.user.findUnique({
+      where: { id: actor.id },
+      select: { isActive: true, role: true, branchId: true },
+    });
+    if (!dbActor || !dbActor.isActive || (dbActor.role !== "GM" && dbActor.role !== "SM")) {
+      throw new Error("Akses ditolak: akun pengelola tidak aktif");
+    }
+    if (dbActor.role === "SM" && (parsed.data.role !== "CASHIER" || dbActor.branchId !== branch.id)) {
+      throw new Error("Akses ditolak: SM hanya dapat menambahkan kasir di outlet sendiri");
+    }
 
-  await recordAuditLog({
-    brandId: branch.brandId,
-    branchId: branch.id,
-    actorId: actor.id,
-    action: "STAFF_CREATE",
-    targetType: "User",
-    targetId: created.id,
-    reason: `Buat akun ${created.role} "${created.username}" di ${branch.name}`,
+    const created = await tx.user.create({
+      data: {
+        name: parsed.data.name,
+        username,
+        passwordHash,
+        role: parsed.data.role,
+        isActive: true,
+        brandId: branch.brandId,
+        branchId: branch.id,
+      },
+    });
+
+    await recordAuditLog(
+      {
+        brandId: branch.brandId,
+        branchId: branch.id,
+        actorId: actor.id,
+        action: "STAFF_CREATE",
+        targetType: "User",
+        targetId: created.id,
+        reason: `Buat akun ${created.role} "${created.username}" di ${branch.name}`,
+      },
+      tx
+    );
   });
 
   revalidatePath("/admin/pengaturan");
@@ -417,19 +441,43 @@ export async function toggleCashierStatus(userId: string) {
     }
   }
 
-  const updated = await prisma.user.update({
-    where: { id: userId },
-    data: { isActive: !targetUser.isActive },
-  });
+  const updated = await prisma.$transaction(async (tx) => {
+    const dbActor = await tx.user.findUnique({
+      where: { id: actor.id },
+      select: { isActive: true, role: true, branchId: true },
+    });
+    if (!dbActor || !dbActor.isActive || (dbActor.role !== "GM" && dbActor.role !== "SM")) {
+      throw new Error("Akses ditolak: akun pengelola tidak aktif");
+    }
+    if (
+      dbActor.role === "SM" &&
+      (targetUser.role !== "CASHIER" || dbActor.branchId !== targetUser.branchId)
+    ) {
+      throw new Error("Akses ditolak: Anda hanya dapat mengelola kasir di outlet sendiri");
+    }
 
-  await recordAuditLog({
-    brandId: targetUser.brandId,
-    branchId: targetUser.branchId,
-    actorId: actor.id,
-    action: "STAFF_TOGGLE",
-    targetType: "User",
-    targetId: targetUser.id,
-    reason: `${updated.isActive ? "Aktifkan" : "Nonaktifkan"} staf "${targetUser.username}"`,
+    const row = await tx.user.update({
+      where: { id: userId },
+      data: {
+        isActive: !targetUser.isActive,
+        sessionVersion: { increment: 1 },
+      },
+    });
+
+    await recordAuditLog(
+      {
+        brandId: targetUser.brandId,
+        branchId: targetUser.branchId,
+        actorId: actor.id,
+        action: "STAFF_TOGGLE",
+        targetType: "User",
+        targetId: targetUser.id,
+        reason: `${row.isActive ? "Aktifkan" : "Nonaktifkan"} staf "${targetUser.username}"`,
+      },
+      tx
+    );
+
+    return row;
   });
 
   revalidatePath("/admin/pengaturan");
@@ -478,19 +526,41 @@ export async function resetCashierPassword(formData: FormData) {
   }
 
   const passwordHash = await hash(parsed.data.newPassword, 10);
-  await prisma.user.update({
-    where: { id: targetUser.id },
-    data: { passwordHash },
-  });
+  await prisma.$transaction(async (tx) => {
+    const dbActor = await tx.user.findUnique({
+      where: { id: actor.id },
+      select: { isActive: true, role: true, branchId: true },
+    });
+    if (!dbActor || !dbActor.isActive || (dbActor.role !== "GM" && dbActor.role !== "SM")) {
+      throw new Error("Akses ditolak: akun pengelola tidak aktif");
+    }
+    if (
+      dbActor.role === "SM" &&
+      (targetUser.role !== "CASHIER" || dbActor.branchId !== targetUser.branchId)
+    ) {
+      throw new Error("Akses ditolak: Anda hanya dapat mereset password kasir di outlet sendiri");
+    }
 
-  await recordAuditLog({
-    brandId: targetUser.brandId,
-    branchId: targetUser.branchId,
-    actorId: actor.id,
-    action: "STAFF_PASSWORD_RESET",
-    targetType: "User",
-    targetId: targetUser.id,
-    reason: `Reset password staf "${targetUser.username}"`,
+    await tx.user.update({
+      where: { id: targetUser.id },
+      data: {
+        passwordHash,
+        sessionVersion: { increment: 1 },
+      },
+    });
+
+    await recordAuditLog(
+      {
+        brandId: targetUser.brandId,
+        branchId: targetUser.branchId,
+        actorId: actor.id,
+        action: "STAFF_PASSWORD_RESET",
+        targetType: "User",
+        targetId: targetUser.id,
+        reason: `Reset password staf "${targetUser.username}"`,
+      },
+      tx
+    );
   });
 
   revalidatePath("/admin/pengaturan");

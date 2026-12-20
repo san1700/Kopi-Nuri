@@ -4,13 +4,16 @@ import {
   buildGoogleAuthorizationUrl,
   createGoogleOAuthState,
   isGoogleOAuthConfigured,
+  resolveCanonicalOAuthOrigin,
   resolveMemberPortalBrand,
 } from "@/lib/member-google-oauth";
 
 export async function GET(req: NextRequest) {
+  const origin = resolveCanonicalOAuthOrigin(req);
+
   if (!isGoogleOAuthConfigured()) {
     return NextResponse.redirect(
-      new URL("/member/login?error=oauth_not_configured", req.nextUrl)
+      new URL("/member/login?error=oauth_not_configured", origin)
     );
   }
 
@@ -18,11 +21,11 @@ export async function GET(req: NextRequest) {
   const brand = await resolveMemberPortalBrand(brandIdParam);
   if (!brand) {
     return NextResponse.redirect(
-      new URL("/member/login?error=brand_unavailable", req.nextUrl)
+      new URL("/member/login?error=brand_unavailable", origin)
     );
   }
 
-  const redirectUri = `${req.nextUrl.origin}/api/member/auth/google/callback`;
+  const redirectUri = `${origin}/api/member/auth/google/callback`;
   const { state, nonce } = await createGoogleOAuthState(brand.id);
   const authUrl = buildGoogleAuthorizationUrl({ redirectUri, state });
 

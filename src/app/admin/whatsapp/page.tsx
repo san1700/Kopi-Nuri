@@ -1,4 +1,4 @@
-import { auth } from "@/lib/auth";
+import { getVerifiedStaffSession } from "@/lib/auth-guard";
 import { redirect } from "next/navigation";
 import { getWhatsappDashboardData } from "@/app/actions/whatsapp";
 import { WhatsappClient } from "@/components/admin/whatsapp-client";
@@ -10,8 +10,8 @@ export default async function AdminWhatsappPage({
 }: {
   searchParams: Promise<{ brandId?: string; status?: string; page?: string }>;
 }) {
-  const session = await auth();
-  if (!session?.user || session.user.role !== "GM") {
+  const staff = await getVerifiedStaffSession();
+  if (!staff || staff.role !== "GM") {
     redirect("/admin");
   }
 

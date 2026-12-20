@@ -114,6 +114,13 @@ export function MemberOnboardingForm({
   function handleSwitchGoogleAccount() {
     startSwitchTransition(async () => {
       await logoutMember();
+      if (typeof navigator !== "undefined" && navigator.serviceWorker?.controller) {
+        navigator.serviceWorker.controller.postMessage({ type: "CLEAR_MEMBER_CACHE" });
+      }
+      if (typeof caches !== "undefined") {
+        const keys = await caches.keys().catch(() => []);
+        await Promise.all(keys.map((k) => caches.delete(k))).catch(() => {});
+      }
       router.push("/member/login");
       router.refresh();
     });

@@ -10,6 +10,7 @@ import {
   resolveMetaCredentials,
   resolveWaProvider,
   sendTemplate,
+  validateSafeGatewayBaseUrl,
 } from "@/lib/whatsapp";
 import { getSettingNumber, SETTING_KEYS } from "@/lib/settings";
 import { WaStatus } from "@prisma/client";
@@ -185,24 +186,52 @@ export async function updateBrandWaConfig(input: {
     return { success: false, error: parsed.error.issues[0].message };
   }
 
-  const updated = await prisma.brand.update({
-    where: { id: parsed.data.brandId },
-    data: {
-      waProvider: parsed.data.waProvider,
-      waBaseUrl: parsed.data.waBaseUrl || null,
-      waDeviceId: parsed.data.waDeviceId || null,
-      waTemplateComeback: parsed.data.waTemplateComeback,
-      waDryRun: parsed.data.waDryRun,
-    },
-  });
+  let validatedBaseUrl: string | null = null;
+  if (parsed.data.waBaseUrl) {
+    try {
+      validatedBaseUrl = await validateSafeGatewayBaseUrl(parsed.data.waBaseUrl);
+    } catch (err) {
+      return {
+        success: false,
+        error:
+          err instanceof Error
+            ? err.message
+            : "Base URL WAGateway tidak valid",
+      };
+    }
+  }
 
-  await recordAuditLog({
-    brandId: updated.id,
-    actorId: actor.id,
-    action: "WA_CONFIG_UPDATE",
-    targetType: "Brand",
-    targetId: updated.id,
-    reason: `Update konfigurasi WA ${updated.name} (provider=${updated.waProvider}, dryRun=${updated.waDryRun})`,
+  await prisma.$transaction(async (tx) => {
+    const dbActor = await tx.user.findUnique({
+      where: { id: actor.id },
+      select: { id: true, role: true, isActive: true },
+    });
+    if (!dbActor || !dbActor.isActive || dbActor.role !== "GM") {
+      throw new Error("Akses ditolak: akun GM tidak aktif");
+    }
+
+    const updated = await tx.brand.update({
+      where: { id: parsed.data.brandId },
+      data: {
+        waProvider: parsed.data.waProvider,
+        waBaseUrl: validatedBaseUrl,
+        waDeviceId: parsed.data.waDeviceId || null,
+        waTemplateComeback: parsed.data.waTemplateComeback,
+        waDryRun: parsed.data.waDryRun,
+      },
+    });
+
+    await recordAuditLog(
+      {
+        brandId: updated.id,
+        actorId: actor.id,
+        action: "WA_CONFIG_UPDATE",
+        targetType: "Brand",
+        targetId: updated.id,
+        reason: `Update konfigurasi WA ${updated.name} (provider=${updated.waProvider}, dryRun=${updated.waDryRun})`,
+      },
+      tx
+    );
   });
 
   revalidatePath("/admin/whatsapp");
@@ -210,7 +239,18 @@ export async function updateBrandWaConfig(input: {
 }
 
 export async function sendTestWhatsapp(formData: FormData) {
-  await requireGM();
+  const actor = await requireGM();
+
+  const dbActor = await prisma.user.findUnique({
+    where: { id: actor.id },
+    select: { id: true, role: true, isActive: true },
+  });
+  if (!dbActor || !dbActor.isActive || dbActor.role !== "GM") {
+    return {
+      success: false,
+      error: "Akses ditolak: akun GM tidak aktif",
+    };
+  }
 
   const parsed = TestWhatsappSchema.safeParse({
     brandId: formData.get("brandId"),
