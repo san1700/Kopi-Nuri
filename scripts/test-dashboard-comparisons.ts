@@ -7,6 +7,9 @@ import {
   getComparisonMetricValue,
   computeComparisonTotal,
   filterVisibleOutletComparisons,
+  sliceOutletsByRankScope,
+  computeBarRelativePct,
+  formatCompactComparisonCenterValue,
   type ComparisonMetric,
 } from "../src/lib/dashboard-comparisons-helpers";
 
@@ -155,6 +158,38 @@ function runTests() {
     ["o-active", "o-inactive-1", "o-inactive-2"]
   );
   console.log("✔ filterVisibleOutletComparisons lolos");
+
+  // 6. sliceOutletsByRankScope, computeBarRelativePct, formatCompactComparisonCenterValue
+  const sixteen = Array.from({ length: 16 }, (_, i) => ({ id: `o-${i + 1}` }));
+  const top5 = sliceOutletsByRankScope(sixteen, "top5");
+  assert.equal(top5.length, 5);
+  assert.deepEqual(
+    top5.map((x) => x.rank),
+    [1, 2, 3, 4, 5]
+  );
+
+  const bottom5 = sliceOutletsByRankScope(sixteen, "bottom5");
+  assert.equal(bottom5.length, 5);
+  assert.deepEqual(
+    bottom5.map((x) => x.rank),
+    [12, 13, 14, 15, 16]
+  );
+
+  const allItems = sliceOutletsByRankScope(sixteen, "all");
+  assert.equal(allItems.length, 16);
+  assert.equal(allItems[15].rank, 16);
+
+  assert.equal(computeBarRelativePct(0, 100), 0);
+  assert.equal(computeBarRelativePct(50, 0), 0);
+  assert.equal(computeBarRelativePct(32_500_000, 32_500_000), 100);
+  assert.equal(computeBarRelativePct(16_250_000, 32_500_000), 50);
+
+  assert.equal(formatCompactComparisonCenterValue("omzet", 125_000_000), "Rp 125.0M");
+  assert.equal(formatCompactComparisonCenterValue("omzet", 50_000), "Rp 50K");
+  assert.equal(formatCompactComparisonCenterValue("omzet", 0), "Rp 0");
+  assert.equal(formatCompactComparisonCenterValue("txCount", 42), "42 tx");
+  assert.equal(formatCompactComparisonCenterValue("memberCount", 1250), "1.3K");
+  console.log("✔ sliceOutletsByRankScope, computeBarRelativePct & center formatter lolos");
 
   console.log("Semua pengujian helper perbandingan brand & outlet LULUS!");
 }
