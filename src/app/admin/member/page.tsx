@@ -410,20 +410,23 @@ function AdminMemberContent() {
   if (role === "GM") {
     return (
       <GmDrilldownView
-        key={`${initialBrandId ?? ""}-${initialBranchId ?? ""}`}
+        key={`${initialBrandId ?? ""}-${initialBranchId ?? ""}-${initialSearch}`}
         mode="member"
         pageTitle="Data member"
         initialBrandId={initialBrandId}
         initialBranchId={initialBranchId}
-        renderOutletContent={({ brandId, branchId }) => (
-          <MemberTableSection
-            key={`${brandId}-${branchId}-${initialSearch}`}
-            isSM={false}
-            brandId={brandId}
-            branchId={branchId}
-            initialSearch={initialSearch}
-          />
-        )}
+        renderOutletContent={({ brandId, branchId, isInitialDrilldown }) => {
+          const effectiveSearch = isInitialDrilldown ? initialSearch : "";
+          return (
+            <MemberTableSection
+              key={`${brandId}-${branchId}-${effectiveSearch}`}
+              isSM={false}
+              brandId={brandId}
+              branchId={branchId}
+              initialSearch={effectiveSearch}
+            />
+          );
+        }}
       />
     );
   }

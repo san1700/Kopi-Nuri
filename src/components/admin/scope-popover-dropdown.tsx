@@ -114,7 +114,7 @@ export function ScopePopoverDropdown({
                   }}
                   className={`group flex items-start gap-2.5 rounded-[11px] px-3 py-2.5 text-left transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand)]/35 ${
                     selected
-                      ? "bg-[var(--mint)]/70 dark:bg-[var(--mint)]"
+                      ? "bg-[var(--mint)]/70"
                       : "hover:bg-[var(--in)]"
                   }`}
                 >

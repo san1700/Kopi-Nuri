@@ -111,3 +111,22 @@ export function sortComparisonItems<T extends ComparisonMetricsBase>(
     return getItemSortLabel(a).localeCompare(getItemSortLabel(b), "id");
   });
 }
+
+/**
+ * Menyaring daftar outlet untuk kartu perbandingan sesuai saklar "Hanya outlet aktif",
+ * sambil tetap menampilkan outlet nonaktif apabila sedang dipilih (`selectedBranchId`).
+ */
+export function filterVisibleOutletComparisons<
+  T extends { branchId: string; isActive: boolean }
+>(
+  items: readonly T[],
+  onlyActive: boolean,
+  selectedBranchId?: string
+): T[] {
+  if (!onlyActive) return [...items];
+  return items.filter(
+    (o) =>
+      o.isActive ||
+      (selectedBranchId !== undefined && o.branchId === selectedBranchId)
+  );
+}

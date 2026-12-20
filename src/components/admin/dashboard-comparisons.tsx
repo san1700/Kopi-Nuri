@@ -7,13 +7,14 @@ import {
   computeAvgBasket,
   computeComparisonTotal,
   computeSharePct,
+  filterVisibleOutletComparisons,
   getComparisonMetricValue,
   resolveComparisonDisplayMode,
   sortComparisonItems,
   type ComparisonMetric,
   type ComparisonMetricsBase,
 } from "@/lib/dashboard-comparisons-helpers";
-import { EmptyState, StatusPill } from "@/components/ui/kopi-ui";
+import { EmptyState, StatusPill, SwitchToggle } from "@/components/ui/kopi-ui";
 
 export interface BrandComparisonItem {
   brandId: string;
@@ -66,42 +67,6 @@ function formatSharePctLabel(sharePct: number): string {
     minimumFractionDigits: 0,
     maximumFractionDigits: 1,
   });
-}
-
-function FilterToggle({
-  label,
-  checked,
-  onToggle,
-}: {
-  label: string;
-  checked: boolean;
-  onToggle: () => void;
-}) {
-  return (
-    <button
-      type="button"
-      role="switch"
-      aria-checked={checked}
-      onClick={onToggle}
-      className="inline-flex items-center gap-2 text-[12px] font-medium text-[var(--mut)] hover:text-[var(--ink)] cursor-pointer select-none"
-    >
-      <span
-        aria-hidden="true"
-        className={`relative inline-flex h-5 w-9 shrink-0 items-center rounded-full border transition-colors ${
-          checked
-            ? "bg-[var(--brand)] border-[var(--brand)]"
-            : "bg-[var(--in)] border-[#6E8074]"
-        }`}
-      >
-        <span
-          className={`inline-block h-3.5 w-3.5 rounded-full shadow-xs transition-transform ${
-            checked ? "translate-x-4 bg-white" : "translate-x-0.5 bg-[#526358]"
-          }`}
-        />
-      </span>
-      <span className="text-left leading-tight">{label}</span>
-    </button>
-  );
 }
 
 function ComparisonMetricSelector({
@@ -169,7 +134,7 @@ function SpotlightMetricsBody({
             </div>
           </div>
           <span className="text-[11.5px] font-semibold text-[var(--brand)] bg-[var(--mint)] px-2.5 py-1 rounded-full">
-            Pilot Spotlight
+            Sorotan Pilot
           </span>
         </div>
 
@@ -270,9 +235,210 @@ function ComparativeInlineMetrics({
   );
 }
 
+interface ComparativeEntityRow extends ComparisonMetricsBase {
+  id: string;
+  name: string;
+  subtitle?: string;
+  isActive: boolean;
+  pointsEarned: number;
+  isSelected?: boolean;
+  onSelect?: () => void;
+}
+
+function ComparisonCardShell({
+  icon,
+  title,
+  periodLabel,
+  toggleLabel,
+  toggleChecked,
+  onToggle,
+  children,
+}: {
+  icon: React.ReactNode;
+  title: string;
+  periodLabel?: string;
+  toggleLabel: string;
+  toggleChecked: boolean;
+  onToggle: () => void;
+  children: React.ReactNode;
+}) {
+  return (
+    <div
+      className="bg-[var(--card)] border border-[var(--line)] rounded-[20px] px-5 py-[18px] min-w-0 flex flex-col h-full"
+      style={{ boxShadow: "var(--sh)" }}
+    >
+      <div className="flex flex-wrap items-center justify-between gap-2.5 mb-3.5">
+        <h2 className="text-[16.5px] font-bold tracking-[-0.02em] text-[var(--ink)] flex items-center gap-2 min-w-0">
+          {icon}
+          <span className="truncate" title={title}>
+            {title}
+          </span>
+          {periodLabel && (
+            <span className="text-[11.5px] font-medium text-[var(--mut)] shrink-0">
+              · {periodLabel}
+            </span>
+          )}
+        </h2>
+        <SwitchToggle
+          label={toggleLabel}
+          checked={toggleChecked}
+          onToggle={onToggle}
+        />
+      </div>
+      {children}
+    </div>
+  );
+}
+
+function ComparativeEntityList({
+  rows,
+  metric,
+  onMetricChange,
+  selectorAriaLabel,
+  inactiveBadgeLabel,
+  alwaysShowStatusPill = false,
+  scrollable = false,
+}: {
+  rows: ComparativeEntityRow[];
+  metric: ComparisonMetric;
+  onMetricChange: (metric: ComparisonMetric) => void;
+  selectorAriaLabel: string;
+  inactiveBadgeLabel: string;
+  alwaysShowStatusPill?: boolean;
+  scrollable?: boolean;
+}) {
+  const groupTotal = computeComparisonTotal(rows, metric);
+  const metricLabel = getMetricLabel(metric);
+
+  return (
+    <div className="flex-1 flex flex-col">
+      <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-[var(--line)]">
+        <ComparisonMetricSelector
+          value={metric}
+          onChange={onMetricChange}
+          ariaLabel={selectorAriaLabel}
+        />
+        <span className="text-[12px] text-[var(--mut)] tabular-nums">
+          Total {metricLabel}:{" "}
+          <strong className="font-semibold text-[var(--ink)]">
+            {formatMetricValue(metric, groupTotal)}
+          </strong>
+        </span>
+      </div>
+
+      <ul
+        className={`divide-y divide-[var(--line)] ${
+          scrollable ? "max-h-[520px] overflow-y-auto pr-0.5" : ""
+        }`}
+      >
+        {rows.map((row, idx) => {
+          const metricValue = getComparisonMetricValue(row, metric);
+          const sharePct = computeSharePct(metricValue, groupTotal);
+          const sharePctLabel = formatSharePctLabel(sharePct);
+
+          const body = (
+            <div className="space-y-2">
+              <div className="flex items-start justify-between gap-3">
+                <div className="min-w-0 flex-1">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <span className="text-[11px] font-semibold tabular-nums px-1.5 py-0.5 rounded-[6px] bg-[var(--in)] text-[var(--mut)] shrink-0">
+                      #{idx + 1}
+                    </span>
+                    <span
+                      className="font-semibold text-[13.5px] text-[var(--ink)] truncate"
+                      title={row.name}
+                    >
+                      {row.name}
+                    </span>
+                    {(alwaysShowStatusPill || !row.isActive) && (
+                      <StatusPill variant={row.isActive ? "success" : "neutral"}>
+                        {row.isActive ? "Aktif" : inactiveBadgeLabel}
+                      </StatusPill>
+                    )}
+                  </div>
+                  {row.subtitle && (
+                    <div
+                      className="text-[12px] text-[var(--mut)] mt-0.5 truncate"
+                      title={row.subtitle}
+                    >
+                      {row.subtitle}
+                    </div>
+                  )}
+                </div>
+
+                <div className="text-right shrink-0 tabular-nums">
+                  <div>
+                    <span className="text-[13.5px] font-bold text-[var(--ink)]">
+                      {formatMetricValue(metric, metricValue)}
+                    </span>
+                    <span className="ml-1.5 text-[12px] font-semibold text-[var(--brand)]">
+                      {sharePctLabel}%
+                    </span>
+                  </div>
+                  {row.onSelect && (
+                    <div className="text-[11px] font-medium text-[var(--brand)] inline-flex items-center gap-0.5 mt-0.5">
+                      {row.isSelected ? (
+                        <>
+                          <Check size={11} aria-hidden="true" />
+                          <span>Terpilih</span>
+                        </>
+                      ) : (
+                        <>
+                          <span>Filter</span>
+                          <ArrowUpRight size={11} aria-hidden="true" />
+                        </>
+                      )}
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              <div
+                role="progressbar"
+                aria-valuenow={Math.round(sharePct)}
+                aria-valuemin={0}
+                aria-valuemax={100}
+                aria-label={`Kontribusi ${metricLabel} ${row.name}: ${sharePctLabel}%`}
+                className="h-2 w-full rounded-full bg-[var(--in)] overflow-hidden"
+              >
+                <div
+                  className="h-full rounded-full bg-[var(--brand)] transition-all duration-300"
+                  style={{ width: `${sharePct}%` }}
+                />
+              </div>
+
+              <ComparativeInlineMetrics item={row} activeMetric={metric} />
+            </div>
+          );
+
+          return (
+            <li key={row.id} className="py-1.5 first:pt-2 last:pb-0">
+              {row.onSelect ? (
+                <button
+                  type="button"
+                  onClick={row.onSelect}
+                  className={`w-full text-left rounded-[12px] px-2.5 py-2 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand)] ${
+                    row.isSelected
+                      ? "bg-[var(--mint)]/55"
+                      : "hover:bg-[var(--in)]/65"
+                  }`}
+                >
+                  {body}
+                </button>
+              ) : (
+                <div className="py-1.5">{body}</div>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+    </div>
+  );
+}
+
 /**
  * Perbandingan antar brand adaptif:
- * - 1 entitas terlihat -> Pilot Spotlight tanpa bar 100% semu
+ * - 1 entitas terlihat -> Sorotan Pilot tanpa bar 100% semu
  * - >= 2 entitas terlihat -> Mode Komparatif dengan pemilih metrik & Share-of-Total Bar
  */
 export function BrandComparisonCard({
@@ -295,41 +461,37 @@ export function BrandComparisonCard({
     () => items.filter((b) => !b.isActive).length,
     [items]
   );
-  const groupTotal = useMemo(
-    () => computeComparisonTotal(visibleItems, metric),
-    [visibleItems, metric]
+
+  const comparativeRows: ComparativeEntityRow[] = useMemo(
+    () =>
+      visibleItems.map((b) => ({
+        id: b.brandId,
+        name: b.brandName,
+        isActive: b.isActive,
+        memberCount: b.memberCount,
+        txCount: b.txCount,
+        omzet: b.omzet,
+        pointsEarned: b.pointsEarned,
+      })),
+    [visibleItems]
   );
-  const metricLabel = getMetricLabel(metric);
 
   return (
-    <div
-      className="bg-[var(--card)] border border-[var(--line)] rounded-[20px] px-5 py-[18px] min-w-0 flex flex-col h-full"
-      style={{ boxShadow: "var(--sh)" }}
-    >
-      <div className="flex flex-wrap items-center justify-between gap-2.5 mb-3.5">
-        <h2 className="text-[16.5px] font-bold tracking-[-0.02em] text-[var(--ink)] flex items-center gap-2 min-w-0">
-          <Building2
-            size={17}
-            strokeWidth={1.75}
-            className="text-[var(--brand)] shrink-0"
-            aria-hidden="true"
-          />
-          <span className="truncate" title="Perbandingan antar brand">
-            Perbandingan antar brand
-          </span>
-          {periodLabel && (
-            <span className="text-[11.5px] font-medium text-[var(--mut)] shrink-0">
-              · {periodLabel}
-            </span>
-          )}
-        </h2>
-        <FilterToggle
-          label="Sembunyikan brand non-aktif / Tahap 2"
-          checked={hideInactive}
-          onToggle={() => setHideInactive((v) => !v)}
+    <ComparisonCardShell
+      icon={
+        <Building2
+          size={17}
+          strokeWidth={1.75}
+          className="text-[var(--brand)] shrink-0"
+          aria-hidden="true"
         />
-      </div>
-
+      }
+      title="Perbandingan antar brand"
+      periodLabel={periodLabel}
+      toggleLabel="Sembunyikan brand non-aktif / Tahap 2"
+      toggleChecked={hideInactive}
+      onToggle={() => setHideInactive((v) => !v)}
+    >
       {mode === "empty" && (
         <div className="flex-1 flex items-center justify-center">
           <EmptyState
@@ -378,85 +540,24 @@ export function BrandComparisonCard({
       })()}
 
       {mode === "comparative" && (
-        <div className="flex-1 flex flex-col">
-          <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-[var(--line)]">
-            <ComparisonMetricSelector
-              value={metric}
-              onChange={setMetric}
-              ariaLabel="Urutkan perbandingan brand berdasarkan metrik"
-            />
-            <span className="text-[12px] text-[var(--mut)] tabular-nums">
-              Total {metricLabel}:{" "}
-              <strong className="font-semibold text-[var(--ink)]">
-                {formatMetricValue(metric, groupTotal)}
-              </strong>
-            </span>
-          </div>
-
-          <ul className="divide-y divide-[var(--line)]">
-            {visibleItems.map((b, idx) => {
-              const metricValue = getComparisonMetricValue(b, metric);
-              const sharePct = computeSharePct(metricValue, groupTotal);
-              const sharePctLabel = formatSharePctLabel(sharePct);
-
-              return (
-                <li key={b.brandId} className="py-3 first:pt-3 last:pb-0 space-y-2">
-                  <div className="flex items-start justify-between gap-3">
-                    <div className="flex items-center gap-2 min-w-0">
-                      <span className="text-[11px] font-semibold tabular-nums px-1.5 py-0.5 rounded-[6px] bg-[var(--in)] text-[var(--mut)] shrink-0">
-                        #{idx + 1}
-                      </span>
-                      <span
-                        className="font-semibold text-[13.5px] text-[var(--ink)] truncate"
-                        title={b.brandName}
-                      >
-                        {b.brandName}
-                      </span>
-                      <StatusPill variant={b.isActive ? "success" : "neutral"}>
-                        {b.isActive ? "Aktif" : "Tahap 2"}
-                      </StatusPill>
-                    </div>
-
-                    <div className="text-right shrink-0 tabular-nums">
-                      <span className="text-[13.5px] font-bold text-[var(--ink)]">
-                        {formatMetricValue(metric, metricValue)}
-                      </span>
-                      <span className="ml-1.5 text-[12px] font-semibold text-[var(--brand)]">
-                        {sharePctLabel}%
-                      </span>
-                    </div>
-                  </div>
-
-                  <div
-                    role="progressbar"
-                    aria-valuenow={Math.round(sharePct)}
-                    aria-valuemin={0}
-                    aria-valuemax={100}
-                    aria-label={`Kontribusi ${metricLabel} ${b.brandName}: ${sharePctLabel}%`}
-                    className="h-2 w-full rounded-full bg-[var(--in)] overflow-hidden"
-                  >
-                    <div
-                      className="h-full rounded-full bg-[var(--brand)] transition-all duration-300"
-                      style={{ width: `${sharePct}%` }}
-                    />
-                  </div>
-
-                  <ComparativeInlineMetrics item={b} activeMetric={metric} />
-                </li>
-              );
-            })}
-          </ul>
-        </div>
+        <ComparativeEntityList
+          rows={comparativeRows}
+          metric={metric}
+          onMetricChange={setMetric}
+          selectorAriaLabel="Urutkan perbandingan brand berdasarkan metrik"
+          inactiveBadgeLabel="Tahap 2"
+          alwaysShowStatusPill
+        />
       )}
-    </div>
+    </ComparisonCardShell>
   );
 }
 
 /**
  * Perbandingan antar outlet adaptif:
- * - 1 outlet terlihat -> Pilot Spotlight tanpa duplikasi Omzet / heatmap seragam
+ * - 1 outlet terlihat -> Sorotan Pilot tanpa duplikasi Omzet / heatmap seragam
  * - >= 2 outlet terlihat -> Share-of-Total Bar + pemilih metrik
- * - Outlet dapat diklik untuk memfilter scope Dashboard GM ke cabang terkait
+ * - Outlet dapat diklik untuk memfilter scope Dashboard GM ke outlet terkait
  */
 export function OutletComparisonCard({
   items,
@@ -473,53 +574,58 @@ export function OutletComparisonCard({
   const [metric, setMetric] = useState<ComparisonMetric>("omzet");
 
   const visibleItems = useMemo(() => {
-    const filtered = onlyActive ? items.filter((o) => o.isActive) : items;
+    const filtered = filterVisibleOutletComparisons(
+      items,
+      onlyActive,
+      selectedBranchId
+    );
     return sortComparisonItems(filtered, metric);
-  }, [items, onlyActive, metric]);
+  }, [items, onlyActive, selectedBranchId, metric]);
 
   const mode = resolveComparisonDisplayMode(visibleItems.length);
   const inactiveCount = useMemo(
     () => items.filter((o) => !o.isActive).length,
     [items]
   );
-  const groupTotal = useMemo(
-    () => computeComparisonTotal(visibleItems, metric),
-    [visibleItems, metric]
-  );
-  const metricLabel = getMetricLabel(metric);
   const titleText = `Perbandingan antar outlet (${visibleItems.length}${
     onlyActive && visibleItems.length !== items.length ? `/${items.length}` : ""
   })`;
 
-  return (
-    <div
-      className="bg-[var(--card)] border border-[var(--line)] rounded-[20px] px-5 py-[18px] min-w-0 flex flex-col h-full"
-      style={{ boxShadow: "var(--sh)" }}
-    >
-      <div className="flex flex-wrap items-center justify-between gap-2.5 mb-3.5">
-        <h2 className="text-[16.5px] font-bold tracking-[-0.02em] text-[var(--ink)] flex items-center gap-2 min-w-0">
-          <Store
-            size={17}
-            strokeWidth={1.75}
-            className="text-[var(--brand)] shrink-0"
-            aria-hidden="true"
-          />
-          <span className="truncate" title={titleText}>
-            {titleText}
-          </span>
-          {periodLabel && (
-            <span className="text-[11.5px] font-medium text-[var(--mut)] shrink-0">
-              · {periodLabel}
-            </span>
-          )}
-        </h2>
-        <FilterToggle
-          label="Hanya outlet aktif"
-          checked={onlyActive}
-          onToggle={() => setOnlyActive((v) => !v)}
-        />
-      </div>
+  const comparativeRows: ComparativeEntityRow[] = useMemo(
+    () =>
+      visibleItems.map((o) => ({
+        id: o.branchId,
+        name: o.branchName,
+        subtitle: o.brandName,
+        isActive: o.isActive,
+        memberCount: o.memberCount,
+        txCount: o.txCount,
+        omzet: o.omzet,
+        pointsEarned: o.pointsEarned,
+        isSelected: selectedBranchId === o.branchId,
+        onSelect: onSelectOutlet
+          ? () => onSelectOutlet(o.brandId, o.branchId)
+          : undefined,
+      })),
+    [visibleItems, selectedBranchId, onSelectOutlet]
+  );
 
+  return (
+    <ComparisonCardShell
+      icon={
+        <Store
+          size={17}
+          strokeWidth={1.75}
+          className="text-[var(--brand)] shrink-0"
+          aria-hidden="true"
+        />
+      }
+      title={titleText}
+      periodLabel={periodLabel}
+      toggleLabel="Hanya outlet aktif"
+      toggleChecked={onlyActive}
+      onToggle={() => setOnlyActive((v) => !v)}
+    >
       {mode === "empty" && (
         <div className="flex-1 flex items-center justify-center">
           <EmptyState
@@ -538,6 +644,28 @@ export function OutletComparisonCard({
             ? `${inactiveCount} outlet Tahap 2 berstatus nonaktif. Mode komparatif otomatis aktif saat ≥ 2 outlet beroperasi.`
             : "Menampilkan ringkasan outlet tunggal. Mode komparatif otomatis aktif saat ≥ 2 outlet ditampilkan.";
 
+        const headerMeta = (
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-2">
+              <span
+                className="font-semibold text-[15px] text-[var(--ink)] truncate"
+                title={o.branchName}
+              >
+                {o.branchName}
+              </span>
+              <StatusPill variant={o.isActive ? "success" : "neutral"}>
+                {o.isActive ? "Aktif" : "Nonaktif"}
+              </StatusPill>
+            </div>
+            <div
+              className="text-[12px] text-[var(--mut)] mt-0.5 truncate"
+              title={o.brandName}
+            >
+              {o.brandName}
+            </div>
+          </div>
+        );
+
         return (
           <div className="flex-1 flex flex-col justify-between gap-3">
             {onSelectOutlet ? (
@@ -550,22 +678,7 @@ export function OutletComparisonCard({
                     : "hover:bg-[var(--in)]/70"
                 }`}
               >
-                <div className="min-w-0">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span
-                      className="font-semibold text-[15px] text-[var(--ink)] truncate"
-                      title={o.branchName}
-                    >
-                      {o.branchName}
-                    </span>
-                    <StatusPill variant={o.isActive ? "success" : "neutral"}>
-                      {o.isActive ? "Aktif" : "Nonaktif"}
-                    </StatusPill>
-                  </div>
-                  <div className="text-[12px] text-[var(--mut)] mt-0.5 truncate" title={o.brandName}>
-                    {o.brandName}
-                  </div>
-                </div>
+                {headerMeta}
                 <span className="inline-flex items-center gap-1 text-[12px] font-semibold text-[var(--brand)] shrink-0">
                   {isSelected ? (
                     <>
@@ -582,22 +695,7 @@ export function OutletComparisonCard({
               </button>
             ) : (
               <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-[var(--line)]">
-                <div className="min-w-0">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span
-                      className="font-semibold text-[15px] text-[var(--ink)] truncate"
-                      title={o.branchName}
-                    >
-                      {o.branchName}
-                    </span>
-                    <StatusPill variant={o.isActive ? "success" : "neutral"}>
-                      {o.isActive ? "Aktif" : "Nonaktif"}
-                    </StatusPill>
-                  </div>
-                  <div className="text-[12px] text-[var(--mut)] mt-0.5 truncate" title={o.brandName}>
-                    {o.brandName}
-                  </div>
-                </div>
+                {headerMeta}
               </div>
             )}
 
@@ -613,122 +711,15 @@ export function OutletComparisonCard({
       })()}
 
       {mode === "comparative" && (
-        <div className="flex-1 flex flex-col">
-          <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-[var(--line)]">
-            <ComparisonMetricSelector
-              value={metric}
-              onChange={setMetric}
-              ariaLabel="Urutkan perbandingan outlet berdasarkan metrik"
-            />
-            <span className="text-[12px] text-[var(--mut)] tabular-nums">
-              Total {metricLabel}:{" "}
-              <strong className="font-semibold text-[var(--ink)]">
-                {formatMetricValue(metric, groupTotal)}
-              </strong>
-            </span>
-          </div>
-
-          <ul className="divide-y divide-[var(--line)] max-h-[520px] overflow-y-auto pr-0.5">
-            {visibleItems.map((o, idx) => {
-              const metricValue = getComparisonMetricValue(o, metric);
-              const sharePct = computeSharePct(metricValue, groupTotal);
-              const sharePctLabel = formatSharePctLabel(sharePct);
-              const isSelected = selectedBranchId === o.branchId;
-
-              const inner = (
-                <div className="space-y-2">
-                  <div className="flex items-start justify-between gap-3">
-                    <div className="min-w-0 flex-1">
-                      <div className="flex flex-wrap items-center gap-1.5">
-                        <span className="text-[11px] font-semibold tabular-nums px-1.5 py-0.5 rounded-[6px] bg-[var(--in)] text-[var(--mut)] shrink-0">
-                          #{idx + 1}
-                        </span>
-                        <span
-                          className="font-semibold text-[13.5px] text-[var(--ink)] truncate"
-                          title={o.branchName}
-                        >
-                          {o.branchName}
-                        </span>
-                        {!o.isActive && (
-                          <StatusPill variant="neutral">Nonaktif</StatusPill>
-                        )}
-                      </div>
-                      <div
-                        className="text-[12px] text-[var(--mut)] mt-0.5 truncate"
-                        title={o.brandName}
-                      >
-                        {o.brandName}
-                      </div>
-                    </div>
-
-                    <div className="text-right shrink-0 tabular-nums">
-                      <div>
-                        <span className="text-[13.5px] font-bold text-[var(--ink)]">
-                          {formatMetricValue(metric, metricValue)}
-                        </span>
-                        <span className="ml-1.5 text-[12px] font-semibold text-[var(--brand)]">
-                          {sharePctLabel}%
-                        </span>
-                      </div>
-                      {onSelectOutlet && (
-                        <div className="text-[11px] font-medium text-[var(--brand)] inline-flex items-center gap-0.5 mt-0.5">
-                          {isSelected ? (
-                            <>
-                              <Check size={11} aria-hidden="true" />
-                              <span>Terpilih</span>
-                            </>
-                          ) : (
-                            <>
-                              <span>Filter</span>
-                              <ArrowUpRight size={11} aria-hidden="true" />
-                            </>
-                          )}
-                        </div>
-                      )}
-                    </div>
-                  </div>
-
-                  <div
-                    role="progressbar"
-                    aria-valuenow={Math.round(sharePct)}
-                    aria-valuemin={0}
-                    aria-valuemax={100}
-                    aria-label={`Kontribusi ${metricLabel} ${o.branchName}: ${sharePctLabel}%`}
-                    className="h-2 w-full rounded-full bg-[var(--in)] overflow-hidden"
-                  >
-                    <div
-                      className="h-full rounded-full bg-[var(--brand)] transition-all duration-300"
-                      style={{ width: `${sharePct}%` }}
-                    />
-                  </div>
-
-                  <ComparativeInlineMetrics item={o} activeMetric={metric} />
-                </div>
-              );
-
-              return (
-                <li key={o.branchId} className="py-1.5 first:pt-2 last:pb-0">
-                  {onSelectOutlet ? (
-                    <button
-                      type="button"
-                      onClick={() => onSelectOutlet(o.brandId, o.branchId)}
-                      className={`w-full text-left rounded-[12px] px-2.5 py-2 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand)] ${
-                        isSelected
-                          ? "bg-[var(--mint)]/55"
-                          : "hover:bg-[var(--in)]/65"
-                      }`}
-                    >
-                      {inner}
-                    </button>
-                  ) : (
-                    <div className="px-1 py-1.5">{inner}</div>
-                  )}
-                </li>
-              );
-            })}
-          </ul>
-        </div>
+        <ComparativeEntityList
+          rows={comparativeRows}
+          metric={metric}
+          onMetricChange={setMetric}
+          selectorAriaLabel="Urutkan perbandingan outlet berdasarkan metrik"
+          inactiveBadgeLabel="Nonaktif"
+          scrollable
+        />
       )}
-    </div>
+    </ComparisonCardShell>
   );
 }

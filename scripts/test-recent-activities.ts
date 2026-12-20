@@ -141,7 +141,6 @@ function runUnitTests() {
   // 8. Link riwayat
   const gmHref = buildActivityHistoryHref(
     {
-      type: "EARN",
       member: { name: "Budi", code: "MBR-000001" },
       branch: { id: "br-1", name: "Kopi Nuri Concat", brandId: "brand-1" },
     },
@@ -154,7 +153,6 @@ function runUnitTests() {
 
   const gmHrefFallback = buildActivityHistoryHref(
     {
-      type: "BONUS",
       member: { name: "Budi", code: "MBR-000001" },
       branch: { name: "Kopi Nuri Concat" },
     },
@@ -164,7 +162,6 @@ function runUnitTests() {
 
   const smHref = buildActivityHistoryHref(
     {
-      type: "REDEEM",
       member: { name: "Sari", code: "MBR-000002" },
       branch: { id: "br-1", name: "Kopi Nuri Concat", brandId: "brand-1" },
     },

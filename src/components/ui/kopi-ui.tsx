@@ -281,3 +281,39 @@ export function FilterChips<T extends string>({
   );
 }
 
+export function SwitchToggle({
+  label,
+  checked,
+  onToggle,
+}: {
+  label: string;
+  checked: boolean;
+  onToggle: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={checked}
+      onClick={onToggle}
+      className="inline-flex items-center gap-2 text-[12px] font-medium text-[var(--mut)] hover:text-[var(--ink)] cursor-pointer select-none"
+    >
+      <span
+        aria-hidden="true"
+        className={`relative inline-flex h-5 w-9 shrink-0 items-center rounded-full border transition-colors ${
+          checked
+            ? "bg-[var(--brand)] border-[var(--brand)]"
+            : "bg-[var(--in)] border-[#6E8074]"
+        }`}
+      >
+        <span
+          className={`inline-block h-3.5 w-3.5 rounded-full shadow-xs transition-transform ${
+            checked ? "translate-x-4 bg-white" : "translate-x-0.5 bg-[#526358]"
+          }`}
+        />
+      </span>
+      <span className="text-left leading-tight">{label}</span>
+    </button>
+  );
+}
+

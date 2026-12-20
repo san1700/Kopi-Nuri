@@ -1,12 +1,15 @@
+import {
+  OUTLET_RANKING_MAX_TOTAL_SCORE,
+  OUTLET_RANKING_SILVER_THRESHOLD,
+  REPEAT_VISIT_DAILY_TARGET,
+} from "@/lib/outlet-constants";
 import type {
   OutletMonthlyRanking,
   OutletRankingTier,
 } from "@/lib/outlet-ranking";
 
-export const DEFAULT_REPEAT_DAILY_MEMBER_TARGET = 5;
-export const OUTLET_RANKING_SILVER_THRESHOLD = 100;
-export const OUTLET_RANKING_GOLD_THRESHOLD = 150;
-export const OUTLET_RANKING_DEFAULT_MAX_TOTAL_SCORE = 150;
+export { OUTLET_RANKING_SILVER_THRESHOLD };
+export const OUTLET_RANKING_GOLD_THRESHOLD = OUTLET_RANKING_MAX_TOTAL_SCORE;
 
 export interface OutletRankingSummaryPartition {
   activeItems: OutletMonthlyRanking[];
@@ -77,7 +80,7 @@ export function computeStackedScoreSegments(params: {
     Number.isFinite(params.maxTotalScore) &&
     params.maxTotalScore > 0
       ? params.maxTotalScore
-      : OUTLET_RANKING_DEFAULT_MAX_TOTAL_SCORE;
+      : OUTLET_RANKING_MAX_TOTAL_SCORE;
 
   const safeRepeat = sanitizeNonNegative(params.repeatScore);
   const safeNewMember = sanitizeNonNegative(params.newMemberScore);
@@ -119,15 +122,23 @@ export function resolveRepeatDailyTarget(
   ) {
     return Math.floor(firstTarget);
   }
-  return DEFAULT_REPEAT_DAILY_MEMBER_TARGET;
+  return REPEAT_VISIT_DAILY_TARGET;
 }
 
 /**
  * Menyaring daftar rekap outlet sesuai saklar "Hanya outlet aktif".
+ * Jika `selectedBranchId` menunjuk ke outlet nonaktif yang sedang dibuka,
+ * outlet tersebut tetap disertakan agar tampilan tidak kosong.
  */
 export function filterVisibleOutletRankings(
   items: OutletMonthlyRanking[],
-  onlyActive: boolean
+  onlyActive: boolean,
+  selectedBranchId?: string
 ): OutletMonthlyRanking[] {
-  return onlyActive ? items.filter((item) => item.isActive) : items;
+  if (!onlyActive) return items;
+  return items.filter(
+    (item) =>
+      item.isActive ||
+      (selectedBranchId !== undefined && item.branchId === selectedBranchId)
+  );
 }

@@ -1,9 +1,19 @@
 import prisma from "@/lib/prisma";
-import { getSettingNumber, SETTING_KEYS, type SettingsClient } from "@/lib/settings";
+import {
+  DEFAULT_BRAND_SETTINGS_MAP,
+  getSettingNumber,
+  SETTING_KEYS,
+  type SettingsClient,
+} from "@/lib/settings";
 import { recordAuditLog } from "@/lib/audit";
 import { Prisma, Shift, Transaction } from "@prisma/client";
 
 export type MemberLevel = "Silver" | "Gold" | "Platinum";
+
+export const DEFAULT_LEVEL_THRESHOLDS = {
+  goldMin: Number(DEFAULT_BRAND_SETTINGS_MAP[SETTING_KEYS.LEVEL_GOLD_MIN]),
+  platinumMin: Number(DEFAULT_BRAND_SETTINGS_MAP[SETTING_KEYS.LEVEL_PLATINUM_MIN]),
+} as const;
 
 export interface LevelInfo {
   level: MemberLevel;
@@ -77,6 +87,65 @@ export interface BrandTopMemberEntry {
   name: string;
 }
 
+export interface ScopedTopMemberEntry {
+  id: string;
+  code: string;
+  name: string;
+  totalEarned: number;
+  balance: number;
+  level: MemberLevel;
+  brandId: string;
+  brandName: string;
+  branchId: string;
+  branchName: string;
+}
+
+export interface GetScopedTopMembersParams {
+  brandId?: string;
+  branchId?: string;
+  limit?: number;
+}
+
+interface MemberScopeFilter {
+  brandId?: string;
+  branchId?: string;
+}
+
+async function queryEarnedMemberGroups(
+  scope: MemberScopeFilter,
+  take: number
+) {
+  return prisma.pointLedger.groupBy({
+    by: ["memberId"],
+    where: {
+      ...(scope.brandId && !scope.branchId ? { brandId: scope.brandId } : {}),
+      member: {
+        ...(scope.brandId ? { brandId: scope.brandId } : {}),
+        ...(scope.branchId ? { branchId: scope.branchId } : {}),
+        isActive: true,
+      },
+      ...TOTAL_EARNED_LEDGER_WHERE,
+    },
+    _sum: { points: true },
+    orderBy: [{ _sum: { points: "desc" } }, { memberId: "asc" }],
+    take,
+  });
+}
+
+async function getBrandsLevelThresholdMap(brandIds: readonly string[]) {
+  const uniqueBrandIds = Array.from(new Set(brandIds));
+  const entries = await Promise.all(
+    uniqueBrandIds.map(async (bId) => {
+      const [goldMin, platinumMin] = await Promise.all([
+        getSettingNumber(SETTING_KEYS.LEVEL_GOLD_MIN, bId),
+        getSettingNumber(SETTING_KEYS.LEVEL_PLATINUM_MIN, bId),
+      ]);
+      return [bId, { goldMin, platinumMin }] as const;
+    })
+  );
+  return new Map(entries);
+}
+
 /**
  * Ambil Top N member aktif per brand berdasarkan akumulasi poin perolehan
  * (totalEarned: EARN valid + BONUS + ADJUST positif).
@@ -88,21 +157,7 @@ export async function getTopMembersByBrand(
 ): Promise<BrandTopMemberEntry[]> {
   if (!brandId || limit <= 0) return [];
 
-  const earnedGroups = await prisma.pointLedger.groupBy({
-    by: ["memberId"],
-    where: {
-      brandId,
-      member: {
-        brandId,
-        isActive: true,
-      },
-      ...TOTAL_EARNED_LEDGER_WHERE,
-    },
-    _sum: { points: true },
-    orderBy: [{ _sum: { points: "desc" } }, { memberId: "asc" }],
-    take: limit,
-  });
-
+  const earnedGroups = await queryEarnedMemberGroups({ brandId }, limit);
   const rankedMemberIds = earnedGroups.map((g) => g.memberId);
 
   const memberNames =
@@ -150,6 +205,133 @@ export async function getTopMembersByBrand(
   }
 
   return result;
+}
+
+/**
+ * Ambil daftar Top N member aktif dalam scope Brand/Outlet berdasarkan
+ * Perolehan Poin (TOTAL_EARNED_LEDGER_WHERE), lengkap dengan Saldo Poin dan
+ * Level Member sesuai konfigurasi ambang batas masing-masing Brand.
+ */
+export async function getScopedTopMembersByEarned(
+  params: GetScopedTopMembersParams = {}
+): Promise<ScopedTopMemberEntry[]> {
+  const limit = params.limit ?? 5;
+  if (limit <= 0) return [];
+
+  const scopeWhere: MemberScopeFilter = {
+    ...(params.brandId ? { brandId: params.brandId } : {}),
+    ...(params.branchId ? { branchId: params.branchId } : {}),
+  };
+
+  const earnedGroups = await queryEarnedMemberGroups(
+    scopeWhere,
+    Math.max(limit * 10, 50)
+  );
+
+  const earnedMap = new Map<string, number>();
+  for (const g of earnedGroups) {
+    earnedMap.set(g.memberId, g._sum.points ?? 0);
+  }
+  const earnedCandidateIds = earnedGroups.map((g) => g.memberId);
+
+  const memberSelect = {
+    id: true,
+    code: true,
+    name: true,
+    brandId: true,
+    branchId: true,
+    createdAt: true,
+    brand: { select: { name: true } },
+    branch: { select: { name: true } },
+  } as const;
+
+  const fallbackMembers =
+    earnedCandidateIds.length < limit
+      ? await prisma.member.findMany({
+          where: {
+            ...scopeWhere,
+            isActive: true,
+            ...(earnedCandidateIds.length > 0
+              ? { id: { notIn: earnedCandidateIds } }
+              : {}),
+          },
+          orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+          take: limit - earnedCandidateIds.length,
+          select: memberSelect,
+        })
+      : [];
+
+  const allCandidateIds = Array.from(
+    new Set([...earnedCandidateIds, ...fallbackMembers.map((m) => m.id)])
+  );
+
+  if (allCandidateIds.length === 0) return [];
+
+  const [earnedMembersData, candidateBalanceGroups] = await Promise.all([
+    earnedCandidateIds.length > 0
+      ? prisma.member.findMany({
+          where: { id: { in: earnedCandidateIds }, isActive: true },
+          select: memberSelect,
+        })
+      : Promise.resolve([]),
+    prisma.pointLedger.groupBy({
+      by: ["memberId"],
+      where: { memberId: { in: allCandidateIds } },
+      _sum: { points: true },
+    }),
+  ]);
+
+  const balanceMap = new Map(
+    candidateBalanceGroups.map((g) => [g.memberId, g._sum.points ?? 0])
+  );
+  const candidateMap = new Map(
+    [...earnedMembersData, ...fallbackMembers].map((m) => [m.id, m])
+  );
+  const allCandidates = Array.from(candidateMap.values());
+  const thresholdMap = await getBrandsLevelThresholdMap(
+    allCandidates.map((m) => m.brandId)
+  );
+
+  return allCandidates
+    .map((info) => {
+      const totalEarned = earnedMap.get(info.id) ?? 0;
+      const balance = balanceMap.get(info.id) ?? 0;
+      const thresholds =
+        thresholdMap.get(info.brandId) ?? DEFAULT_LEVEL_THRESHOLDS;
+      const level = resolveLevelFromThresholds(totalEarned, thresholds);
+      return {
+        id: info.id,
+        code: info.code,
+        name: info.name,
+        totalEarned,
+        balance,
+        level,
+        brandId: info.brandId,
+        brandName: info.brand.name,
+        branchId: info.branchId,
+        branchName: info.branch.name,
+        createdAtMs: info.createdAt.getTime(),
+      };
+    })
+    .sort((a, b) => {
+      if (b.totalEarned !== a.totalEarned) return b.totalEarned - a.totalEarned;
+      if (b.balance !== a.balance) return b.balance - a.balance;
+      if (a.createdAtMs !== b.createdAtMs) return a.createdAtMs - b.createdAtMs;
+      return a.id.localeCompare(b.id);
+    })
+    .slice(0, limit)
+    .map((entry) => ({
+      id: entry.id,
+      code: entry.code,
+      name: entry.name,
+      totalEarned: entry.totalEarned,
+      balance: entry.balance,
+      level: entry.level,
+      brandId: entry.brandId,
+      brandName: entry.brandName,
+      branchId: entry.branchId,
+      branchName: entry.branchName,
+    }));
 }
 
 /**
@@ -221,7 +403,7 @@ export async function getMemberLevelInfo(
       level: "Silver",
       totalEarned: 0,
       nextLevel: "Gold",
-      pointsToNextLevel: 500,
+      pointsToNextLevel: DEFAULT_LEVEL_THRESHOLDS.goldMin,
       progressPercent: 0,
     };
   }

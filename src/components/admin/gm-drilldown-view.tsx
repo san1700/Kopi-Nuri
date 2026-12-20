@@ -36,11 +36,13 @@ interface GmDrilldownViewProps {
   pageTitle: string;
   initialBrandId?: string | null;
   initialBranchId?: string | null;
+  onOutletReset?: () => void;
   renderOutletContent: (ctx: {
     brandId: string;
     brandName: string;
     branchId: string;
     branchName: string;
+    isInitialDrilldown: boolean;
   }) => React.ReactNode;
 }
 
@@ -92,6 +94,7 @@ export function GmDrilldownView({
   pageTitle,
   initialBrandId = null,
   initialBranchId = null,
+  onOutletReset,
   renderOutletContent,
 }: GmDrilldownViewProps) {
   const [selectedBrandId, setSelectedBrandId] = useState<string | null>(
@@ -99,6 +102,9 @@ export function GmDrilldownView({
   );
   const [selectedBranchId, setSelectedBranchId] = useState<string | null>(
     initialBranchId
+  );
+  const [isInitialSession, setIsInitialSession] = useState(
+    Boolean(initialBranchId)
   );
 
   const [brandCards, setBrandCards] = useState<GmBrandCard[]>([]);
@@ -111,8 +117,69 @@ export function GmDrilldownView({
     useState<OutletSummaryAndTop10 | null>(null);
   const [loadingSummary, setLoadingSummary] = useState(Boolean(initialBranchId));
 
+  const loadOutletCards = useCallback(
+    (brandId: string, isCancelled?: () => boolean) => {
+      getGmOutletCardsByBrand(brandId)
+        .then((res) => {
+          if (!isCancelled?.()) {
+            setOutletData(res);
+          }
+        })
+        .catch((err: unknown) => {
+          if (!isCancelled?.()) {
+            toast.error(
+              err instanceof Error ? err.message : "Gagal memuat daftar Outlet"
+            );
+          }
+        })
+        .finally(() => {
+          if (!isCancelled?.()) {
+            setLoadingOutlets(false);
+          }
+        });
+    },
+    []
+  );
+
+  const loadOutletSummary = useCallback(
+    (
+      branchId: string,
+      options?: {
+        isCancelled?: () => boolean;
+        syncBrandIfMissing?: boolean;
+      }
+    ) => {
+      getOutletSummaryAndTop10(branchId)
+        .then((res) => {
+          if (!options?.isCancelled?.()) {
+            setOutletSummary(res);
+            if (options?.syncBrandIfMissing && res.brand?.id) {
+              setSelectedBrandId(res.brand.id);
+            }
+          }
+        })
+        .catch((err: unknown) => {
+          if (!options?.isCancelled?.()) {
+            toast.error(
+              err instanceof Error
+                ? err.message
+                : "Gagal memuat ringkasan Outlet"
+            );
+          }
+        })
+        .finally(() => {
+          if (!options?.isCancelled?.()) {
+            setLoadingSummary(false);
+          }
+        });
+    },
+    []
+  );
+
   useEffect(() => {
     let isMounted = true;
+    const isCancelled = () => !isMounted;
+
     getGmBrandCards()
       .then((cards) => {
         if (isMounted) setBrandCards(cards);
@@ -129,98 +196,61 @@ export function GmDrilldownView({
       });
 
     if (initialBrandId) {
-      getGmOutletCardsByBrand(initialBrandId)
-        .then((res) => {
-          if (isMounted) setOutletData(res);
-        })
-        .catch((err: unknown) => {
-          if (isMounted) {
-            toast.error(
-              err instanceof Error ? err.message : "Gagal memuat daftar Outlet"
-            );
-          }
-        })
-        .finally(() => {
-          if (isMounted) setLoadingOutlets(false);
-        });
+      loadOutletCards(initialBrandId, isCancelled);
     }
 
     if (initialBranchId) {
-      getOutletSummaryAndTop10(initialBranchId)
-        .then((res) => {
-          if (isMounted) {
-            setOutletSummary(res);
-            if (!initialBrandId && res.brand?.id) {
-              setSelectedBrandId(res.brand.id);
-            }
-          }
-        })
-        .catch((err: unknown) => {
-          if (isMounted) {
-            toast.error(
-              err instanceof Error
-                ? err.message
-                : "Gagal memuat ringkasan Outlet"
-            );
-          }
-        })
-        .finally(() => {
-          if (isMounted) setLoadingSummary(false);
-        });
+      loadOutletSummary(initialBranchId, {
+        isCancelled,
+        syncBrandIfMissing: !initialBrandId,
+      });
     }
 
     return () => {
       isMounted = false;
     };
-  }, [initialBrandId, initialBranchId]);
+  }, [initialBrandId, initialBranchId, loadOutletCards, loadOutletSummary]);
 
-  const handleSelectBrand = useCallback((brandId: string) => {
-    setSelectedBrandId(brandId);
-    setSelectedBranchId(null);
-    setOutletSummary(null);
-    setLoadingOutlets(true);
-    getGmOutletCardsByBrand(brandId)
-      .then((res) => {
-        setOutletData(res);
-      })
-      .catch((err: unknown) => {
-        toast.error(
-          err instanceof Error ? err.message : "Gagal memuat daftar Outlet"
-        );
-      })
-      .finally(() => {
-        setLoadingOutlets(false);
-      });
-  }, []);
+  const clearInitialDrilldownSession = useCallback(() => {
+    setIsInitialSession(false);
+    onOutletReset?.();
+  }, [onOutletReset]);
 
-  const handleSelectOutlet = useCallback((branchId: string) => {
-    setSelectedBranchId(branchId);
-    setLoadingSummary(true);
-    getOutletSummaryAndTop10(branchId)
-      .then((res) => {
-        setOutletSummary(res);
-      })
-      .catch((err: unknown) => {
-        toast.error(
-          err instanceof Error ? err.message : "Gagal memuat ringkasan Outlet"
-        );
-      })
-      .finally(() => {
-        setLoadingSummary(false);
-      });
-  }, []);
+  const handleSelectBrand = useCallback(
+    (brandId: string) => {
+      clearInitialDrilldownSession();
+      setSelectedBrandId(brandId);
+      setSelectedBranchId(null);
+      setOutletSummary(null);
+      setLoadingOutlets(true);
+      loadOutletCards(brandId);
+    },
+    [clearInitialDrilldownSession, loadOutletCards]
+  );
+
+  const handleSelectOutlet = useCallback(
+    (branchId: string) => {
+      clearInitialDrilldownSession();
+      setSelectedBranchId(branchId);
+      setLoadingSummary(true);
+      loadOutletSummary(branchId);
+    },
+    [clearInitialDrilldownSession, loadOutletSummary]
+  );
 
   const handleBackToBrands = useCallback(() => {
+    clearInitialDrilldownSession();
     setSelectedBrandId(null);
     setSelectedBranchId(null);
     setOutletData(null);
     setOutletSummary(null);
-  }, []);
+  }, [clearInitialDrilldownSession]);
 
   const handleBackToOutlets = useCallback(() => {
+    clearInitialDrilldownSession();
     setSelectedBranchId(null);
     setOutletSummary(null);
-  }, []);
+  }, [clearInitialDrilldownSession]);
 
   // =========================================================================
   // LEVEL 1: KARTU-KARTU BRAND
@@ -626,6 +656,8 @@ export function GmDrilldownView({
         brandName: activeBrandName,
         branchId: selectedBranchId,
         branchName: activeBranchName,
+        isInitialDrilldown:
+          isInitialSession && selectedBranchId === initialBranchId,
       })}
     </div>
   );

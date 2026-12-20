@@ -21,7 +21,12 @@ import {
   partitionOutletRankings,
   resolveRepeatDailyTarget,
 } from "@/lib/outlet-ranking-summary";
-import { DataTable, EmptyState, StatusPill } from "@/components/ui/kopi-ui";
+import {
+  DataTable,
+  EmptyState,
+  StatusPill,
+  SwitchToggle,
+} from "@/components/ui/kopi-ui";
 
 const TIER_STYLES: Record<
   OutletRankingTier,
@@ -172,7 +177,10 @@ export function SmOutletRankingCard({
                 className="text-[var(--brand)] shrink-0"
                 aria-hidden="true"
               />
-              <span className="text-[13px] font-semibold text-[var(--ink)] truncate">
+              <span
+                className="text-[13px] font-semibold text-[var(--ink)] truncate"
+                title="Hari Hijau Kunjungan Ulang"
+              >
                 Hari Hijau Kunjungan Ulang
               </span>
             </div>
@@ -221,10 +229,13 @@ export function SmOutletRankingCard({
             <div className="flex items-center gap-2 min-w-0">
               <UserPlus
                 size={16}
-                className="text-[var(--olive)] shrink-0"
+                className="text-[#727912] shrink-0"
                 aria-hidden="true"
               />
-              <span className="text-[13px] font-semibold text-[var(--ink)] truncate">
+              <span
+                className="text-[13px] font-semibold text-[var(--ink)] truncate"
+                title="Member Baru Bulan Ini"
+              >
                 Member Baru Bulan Ini
               </span>
             </div>
@@ -251,7 +262,7 @@ export function SmOutletRankingCard({
             className="h-2 rounded-full bg-[var(--bg)] border border-[var(--line)] overflow-hidden"
           >
             <div
-              className="h-full rounded-full bg-[var(--olive)] transition-all duration-300"
+              className="h-full rounded-full bg-[#727912] transition-all duration-300"
               style={{ width: `${newMemberPct}%` }}
             />
           </div>
@@ -290,7 +301,7 @@ function StackedOutletScoreBar({ item }: { item: OutletMonthlyRanking }) {
       )}
       {segments.newMemberPct > 0 && (
         <div
-          className="h-full bg-[#9FA631] transition-all duration-300 shrink-0"
+          className="h-full bg-[#727912] transition-all duration-300 shrink-0"
           style={{ width: `${segments.newMemberPct}%` }}
         />
       )}
@@ -362,9 +373,54 @@ function OutletDrilldownTrigger({
   }
 
   return (
-    <span className="text-[13px] font-semibold text-[var(--ink)] truncate">
+    <span
+      className="text-[13px] font-semibold text-[var(--ink)] truncate"
+      title={item.branchName}
+    >
       {item.branchName}
     </span>
+  );
+}
+
+function OutletActiveStatusPill({ isActive }: { isActive: boolean }) {
+  return (
+    <StatusPill variant={isActive ? "success" : "neutral"}>
+      {isActive ? "Aktif" : "Nonaktif"}
+    </StatusPill>
+  );
+}
+
+function OutletTotalScoreSummary({
+  item,
+  compactLabels = false,
+}: {
+  item: OutletMonthlyRanking;
+  compactLabels?: boolean;
+}) {
+  const segments = computeStackedScoreSegments({
+    repeatScore: item.repeatScore,
+    newMemberScore: item.newMemberScore,
+    maxTotalScore: item.maxTotalScore,
+  });
+
+  return (
+    <div className="space-y-1.5">
+      <div className="flex items-center justify-between gap-2 text-[13px] font-bold text-[var(--ink)] tabular-nums">
+        <span>
+          {item.totalScore}{" "}
+          <span className="text-[11.5px] font-normal text-[var(--mut)]">
+            / {item.maxTotalScore}
+          </span>
+        </span>
+        <span className="text-[11px] font-medium text-[var(--mut)]">
+          {compactLabels
+            ? `${item.repeatScore} + ${item.newMemberScore}`
+            : `${item.repeatScore} hijau + ${item.newMemberScore} baru`}{" "}
+          ({Math.round(segments.totalPct)}%)
+        </span>
+      </div>
+      <StackedOutletScoreBar item={item} />
+    </div>
   );
 }
 
@@ -391,8 +447,8 @@ export function GmOutletRankingSummaryCard({
   );
 
   const visibleItems = useMemo(
-    () => filterVisibleOutletRankings(items, onlyActive),
-    [items, onlyActive]
+    () => filterVisibleOutletRankings(items, onlyActive, selectedBranchId),
+    [items, onlyActive, selectedBranchId]
   );
 
   const repeatDailyTarget = useMemo(
@@ -455,31 +511,11 @@ export function GmOutletRankingSummaryCard({
             </span>
           </div>
 
-          <button
-            type="button"
-            role="switch"
-            aria-checked={onlyActive}
-            onClick={() => setOnlyActive((v) => !v)}
-            className="inline-flex items-center gap-2 text-[12px] font-medium text-[var(--mut)] hover:text-[var(--ink)] cursor-pointer select-none"
-          >
-            <span
-              aria-hidden="true"
-              className={`relative inline-flex h-5 w-9 shrink-0 items-center rounded-full border transition-colors ${
-                onlyActive
-                  ? "bg-[var(--brand)] border-[var(--brand)]"
-                  : "bg-[var(--in)] border-[#6E8074]"
-              }`}
-            >
-              <span
-                className={`inline-block h-3.5 w-3.5 rounded-full shadow-xs transition-transform ${
-                  onlyActive
-                    ? "translate-x-4 bg-white"
-                    : "translate-x-0.5 bg-[#526358]"
-                }`}
-              />
-            </span>
-            <span>Hanya outlet aktif</span>
-          </button>
+          <SwitchToggle
+            label="Hanya outlet aktif"
+            checked={onlyActive}
+            onToggle={() => setOnlyActive((v) => !v)}
+          />
         </div>
       </div>
 
@@ -496,7 +532,7 @@ export function GmOutletRankingSummaryCard({
           <span className="inline-flex items-center gap-1.5">
             <span
               aria-hidden="true"
-              className="w-2.5 h-2.5 rounded-xs bg-[#9FA631] shrink-0"
+              className="w-2.5 h-2.5 rounded-xs bg-[#727912] shrink-0"
             />
             <span>Member Baru (maks 75)</span>
           </span>
@@ -520,11 +556,6 @@ export function GmOutletRankingSummaryCard({
           />
         ) : (
           visibleItems.map((item, idx) => {
-            const segments = computeStackedScoreSegments({
-              repeatScore: item.repeatScore,
-              newMemberScore: item.newMemberScore,
-              maxTotalScore: item.maxTotalScore,
-            });
             const isSelected = selectedBranchId === item.branchId;
 
             return (
@@ -557,9 +588,7 @@ export function GmOutletRankingSummaryCard({
                       <span className="text-[11.5px] text-[var(--mut)]">
                         {item.brandName}
                       </span>
-                      {!item.isActive && (
-                        <StatusPill variant="neutral">Nonaktif</StatusPill>
-                      )}
+                      {!item.isActive && <OutletActiveStatusPill isActive={false} />}
                     </div>
                   </div>
                   <OutletTierBadge tier={item.tier} />
@@ -584,21 +613,7 @@ export function GmOutletRankingSummaryCard({
                   </div>
                 </div>
 
-                <div className="space-y-1.5">
-                  <div className="flex items-center justify-between gap-2 text-[12.5px] tabular-nums">
-                    <span className="font-bold text-[var(--ink)]">
-                      {item.totalScore}{" "}
-                      <span className="text-[11.5px] font-normal text-[var(--mut)]">
-                        / {item.maxTotalScore}
-                      </span>
-                    </span>
-                    <span className="text-[11px] text-[var(--mut)]">
-                      {item.repeatScore} hijau + {item.newMemberScore} baru (
-                      {Math.round(segments.totalPct)}%)
-                    </span>
-                  </div>
-                  <StackedOutletScoreBar item={item} />
-                </div>
+                <OutletTotalScoreSummary item={item} />
               </div>
             );
           })
@@ -630,11 +645,6 @@ export function GmOutletRankingSummaryCard({
           }
         >
           {visibleItems.map((item, idx) => {
-            const segments = computeStackedScoreSegments({
-              repeatScore: item.repeatScore,
-              newMemberScore: item.newMemberScore,
-              maxTotalScore: item.maxTotalScore,
-            });
             const isSelected = selectedBranchId === item.branchId;
 
             return (
@@ -661,11 +671,7 @@ export function GmOutletRankingSummaryCard({
                       onSelectOutlet={onSelectOutlet}
                       buildOutletHref={buildOutletHref}
                     />
-                    <StatusPill
-                      variant={item.isActive ? "success" : "neutral"}
-                    >
-                      {item.isActive ? "Aktif" : "Nonaktif"}
-                    </StatusPill>
+                    <OutletActiveStatusPill isActive={item.isActive} />
                   </div>
                   <div className="text-[11.5px] text-[var(--mut)]">
                     {item.brandName}
@@ -685,21 +691,7 @@ export function GmOutletRankingSummaryCard({
                   </span>
                 </td>
                 <td className="px-3.5 py-2.5 align-middle min-w-[185px]">
-                  <div className="flex items-center justify-between gap-2 text-[13px] font-bold text-[var(--ink)] tabular-nums">
-                    <span>
-                      {item.totalScore}{" "}
-                      <span className="text-[11.5px] font-normal text-[var(--mut)]">
-                        / {item.maxTotalScore}
-                      </span>
-                    </span>
-                    <span className="text-[11px] font-medium text-[var(--mut)]">
-                      {item.repeatScore} + {item.newMemberScore} (
-                      {Math.round(segments.totalPct)}%)
-                    </span>
-                  </div>
-                  <div className="mt-1.5">
-                    <StackedOutletScoreBar item={item} />
-                  </div>
+                  <OutletTotalScoreSummary item={item} compactLabels />
                 </td>
               </tr>
             );
@@ -755,7 +747,10 @@ export function GmOutletRankingSummaryCard({
                       onSelectOutlet={onSelectOutlet}
                       buildOutletHref={buildOutletHref}
                     />
-                    <div className="text-[11px] text-[var(--mut)] truncate">
+                    <div
+                      className="text-[11px] text-[var(--mut)] truncate"
+                      title={`${item.brandName} · Skor ${item.totalScore}/${item.maxTotalScore}`}
+                    >
                       {item.brandName} · Skor {item.totalScore}/
                       {item.maxTotalScore}
                     </div>

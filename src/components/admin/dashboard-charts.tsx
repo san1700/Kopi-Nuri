@@ -195,7 +195,7 @@ export function HorizontalStackedBar({
     <div
       role="img"
       aria-label={ariaLabel}
-      className={`w-full ${heightClass} rounded-full bg-[var(--line)]/75 dark:bg-white/10 overflow-hidden flex`}
+      className={`w-full ${heightClass} rounded-full bg-[var(--line)]/75 overflow-hidden flex`}
     >
       {total > 0 &&
         segments.map((seg, idx) => {

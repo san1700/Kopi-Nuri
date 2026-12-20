@@ -1,6 +1,13 @@
 import prisma from "@/lib/prisma";
 import {
+  OUTLET_NEW_MEMBER_MONTHLY_TARGET,
+  OUTLET_RANKING_MAX_INDICATOR_SCORE,
+  OUTLET_RANKING_MAX_TOTAL_SCORE,
+  OUTLET_RANKING_SILVER_THRESHOLD,
+  OUTLET_REPEAT_GREEN_DAYS_TARGET,
   REPEAT_VISIT_DAILY_TARGET,
+} from "@/lib/outlet-constants";
+import {
   classifyRepeatVisitAlert,
   computeDailyRepeatVisitsFromTransactions,
   getOutletDailyRepeatVisits,
@@ -11,10 +18,12 @@ import {
 
 export type OutletRankingTier = "Putih" | "Silver" | "Gold";
 
-export const OUTLET_RANKING_MAX_INDICATOR_SCORE = 75;
-export const OUTLET_RANKING_MAX_TOTAL_SCORE = 150;
-export const OUTLET_NEW_MEMBER_MONTHLY_TARGET = 50;
-export const OUTLET_REPEAT_GREEN_DAYS_TARGET = 30;
+export {
+  OUTLET_RANKING_MAX_INDICATOR_SCORE,
+  OUTLET_RANKING_MAX_TOTAL_SCORE,
+  OUTLET_NEW_MEMBER_MONTHLY_TARGET,
+  OUTLET_REPEAT_GREEN_DAYS_TARGET,
+};
 
 export interface OutletRankingBreakdown {
   greenDaysCount: number;
@@ -55,7 +64,7 @@ export interface OutletRankingBranchInput {
  */
 export function classifyOutletRankingTier(totalScore: number): OutletRankingTier {
   if (totalScore >= OUTLET_RANKING_MAX_TOTAL_SCORE) return "Gold";
-  if (totalScore >= 100) return "Silver";
+  if (totalScore >= OUTLET_RANKING_SILVER_THRESHOLD) return "Silver";
   return "Putih";
 }
 

@@ -212,6 +212,18 @@ function runTests() {
   assert.equal(onlyActiveFiltered.length, 3);
   assert.ok(onlyActiveFiltered.every((item) => item.isActive));
 
+  // Selected inactive outlet must still remain visible when onlyActive is true
+  const withSelectedInactive = filterVisibleOutletRankings(
+    pilotDataset,
+    true,
+    "b-inactive-2"
+  );
+  assert.equal(withSelectedInactive.length, 4);
+  assert.ok(
+    withSelectedInactive.some((item) => item.branchId === "b-inactive-2"),
+    "Outlet nonaktif yang sedang dipilih wajib tetap muncul saat onlyActive=true"
+  );
+
   const allVisible = filterVisibleOutletRankings(pilotDataset, false);
   assert.equal(allVisible.length, 6);
 

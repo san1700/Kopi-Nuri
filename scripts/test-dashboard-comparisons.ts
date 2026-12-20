@@ -6,6 +6,7 @@ import {
   computeSharePct,
   getComparisonMetricValue,
   computeComparisonTotal,
+  filterVisibleOutletComparisons,
   type ComparisonMetric,
 } from "../src/lib/dashboard-comparisons-helpers";
 
@@ -132,6 +133,28 @@ function runTests() {
   assert.equal(getComparisonMetricValue(sampleOutlets[0], "txCount"), 40);
   assert.equal(getComparisonMetricValue(sampleOutlets[0], "memberCount"), 90);
   console.log("✔ computeSharePct & metric helpers lolos");
+
+  // 5. filterVisibleOutletComparisons (menyertakan outlet nonaktif yang sedang dipilih)
+  const mixedOutlets = [
+    { branchId: "o-active", isActive: true, name: "Aktif" },
+    { branchId: "o-inactive-1", isActive: false, name: "Nonaktif 1" },
+    { branchId: "o-inactive-2", isActive: false, name: "Nonaktif 2" },
+  ];
+  assert.deepEqual(
+    filterVisibleOutletComparisons(mixedOutlets, true).map((o) => o.branchId),
+    ["o-active"]
+  );
+  assert.deepEqual(
+    filterVisibleOutletComparisons(mixedOutlets, true, "o-inactive-2").map(
+      (o) => o.branchId
+    ),
+    ["o-active", "o-inactive-2"]
+  );
+  assert.deepEqual(
+    filterVisibleOutletComparisons(mixedOutlets, false).map((o) => o.branchId),
+    ["o-active", "o-inactive-1", "o-inactive-2"]
+  );
+  console.log("✔ filterVisibleOutletComparisons lolos");
 
   console.log("Semua pengujian helper perbandingan brand & outlet LULUS!");
 }

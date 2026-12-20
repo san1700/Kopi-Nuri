@@ -159,7 +159,7 @@ export function buildActivityMetaLine(options: {
 }
 
 export function buildActivityHistoryHref(
-  activity: Pick<RecentActivityItem, "member" | "branch" | "type">,
+  activity: Pick<RecentActivityItem, "member" | "branch">,
   options?: { isGm?: boolean }
 ): string {
   const params = new URLSearchParams();

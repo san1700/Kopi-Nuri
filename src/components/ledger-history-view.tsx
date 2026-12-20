@@ -34,7 +34,6 @@ interface LedgerHistoryViewProps {
   allowCancel?: boolean;
   initialRole?: StaffRole;
   initialSearch?: string;
-  initialType?: LedgerType | "ALL";
   initialBrandId?: string;
   initialBranchId?: string;
 }
@@ -94,7 +93,6 @@ function LedgerTableSection({
   onTotalCountChange,
   externalReloadSignal,
   initialSearch,
-  initialType,
 }: {
   brandId?: string;
   branchId?: string;
@@ -102,13 +100,12 @@ function LedgerTableSection({
   onTotalCountChange?: (count: number) => void;
   externalReloadSignal?: number;
   initialSearch?: string;
-  initialType?: LedgerType | "ALL";
 }) {
   const [items, setItems] = useState<LedgerItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState(initialSearch ?? "");
   const [debouncedSearch, setDebouncedSearch] = useState(initialSearch ?? "");
-  const [type, setType] = useState<LedgerType | "ALL">(initialType ?? "ALL");
+  const [type, setType] = useState<LedgerType | "ALL">("ALL");
   const [startDate, setStartDate] = useState("");
   const [endDate, setEndDate] = useState("");
   const [page, setPage] = useState(1);
@@ -508,7 +505,6 @@ export function LedgerHistoryView({
   allowCancel = false,
   initialRole,
   initialSearch,
-  initialType,
   initialBrandId,
   initialBranchId,
 }: LedgerHistoryViewProps) {
@@ -543,20 +539,23 @@ export function LedgerHistoryView({
   if (role === "GM") {
     return (
       <GmDrilldownView
+        key={`${initialBrandId ?? ""}-${initialBranchId ?? ""}-${initialSearch ?? ""}`}
         mode="ledger"
         pageTitle={title}
         initialBrandId={initialBrandId}
         initialBranchId={initialBranchId}
-        renderOutletContent={({ brandId, branchId }) => (
-          <LedgerTableSection
-            key={`${brandId}-${branchId}`}
-            brandId={brandId}
-            branchId={branchId}
-            canCancel={false}
-            initialSearch={initialSearch}
-            initialType={initialType}
-          />
-        )}
+        renderOutletContent={({ brandId, branchId, isInitialDrilldown }) => {
+          const effectiveSearch = isInitialDrilldown ? initialSearch : "";
+          return (
+            <LedgerTableSection
+              key={`${brandId}-${branchId}-${effectiveSearch ?? ""}`}
+              brandId={brandId}
+              branchId={branchId}
+              canCancel={false}
+              initialSearch={effectiveSearch}
+            />
+          );
+        }}
       />
     );
   }
@@ -586,7 +585,6 @@ export function LedgerHistoryView({
         onTotalCountChange={setTotalCount}
         externalReloadSignal={reloadSignal}
         initialSearch={initialSearch}
-        initialType={initialType}
       />
 
       {adjustModalOpen && (

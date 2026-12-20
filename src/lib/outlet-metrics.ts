@@ -1,9 +1,8 @@
 import prisma from "@/lib/prisma";
 import { getWibDayBounds, toWibDateString } from "@/lib/format";
+import { REPEAT_VISIT_DAILY_TARGET } from "@/lib/outlet-constants";
 
-export { getWibDayBounds, toWibDateString };
-
-export const REPEAT_VISIT_DAILY_TARGET = 5;
+export { getWibDayBounds, toWibDateString, REPEAT_VISIT_DAILY_TARGET };
 
 export type RepeatVisitAlertStatus = "RED" | "YELLOW" | "GREEN";
 

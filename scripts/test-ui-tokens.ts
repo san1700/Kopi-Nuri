@@ -205,6 +205,21 @@ function runTests() {
     4.5
   );
 
+  // WCAG 1.4.11 (non-text >= 3:1, target >= 3.5:1) for olive progress-bar fill
+  const oliveBarFill = parseColor("#727912").rgb;
+  assertContrast(
+    "Olive progress fill #727912 on --in",
+    oliveBarFill,
+    parseColor(rootTokens["--in"]).rgb,
+    3.5
+  );
+  assertContrast(
+    "Olive progress fill #727912 on --bg",
+    oliveBarFill,
+    parseColor(rootTokens["--bg"]).rgb,
+    3.5
+  );
+
   // 2. Verifikasi tidak ada dark: mati pada file UI target Light Mode
   const lightModeFiles = [
     "src/components/ui/kopi-ui.tsx",
@@ -212,6 +227,8 @@ function runTests() {
     "src/components/admin/dashboard-comparisons.tsx",
     "src/components/admin/top-members-card.tsx",
     "src/components/admin/dashboard-client.tsx",
+    "src/components/admin/dashboard-charts.tsx",
+    "src/components/admin/scope-popover-dropdown.tsx",
   ];
   for (const rel of lightModeFiles) {
     const content = read(rel);
@@ -241,9 +258,39 @@ function runTests() {
     /title=\{label\}/,
     "StatCard truncated label must provide title attribute"
   );
+  assert.match(
+    kopiUi,
+    /export function SwitchToggle/,
+    "kopi-ui must export shared SwitchToggle component"
+  );
+  assert.equal(
+    kopiUi.includes("translate-x-0.5"),
+    true,
+    "SwitchToggle thumb markup must exist in kopi-ui"
+  );
+  assert.equal(
+    kopiUi.includes("rounded-full bg-white shadow-xs transition-transform"),
+    false,
+    "SwitchToggle unchecked thumb must not remain white on light track"
+  );
+  assert.match(
+    kopiUi,
+    /aria-hidden="true"/,
+    "SwitchToggle decorative track must carry aria-hidden='true'"
+  );
 
   // 4. Verifikasi perbaikan kontras & a11y di outlet-ranking-cards.tsx
   const rankingCards = read("src/components/admin/outlet-ranking-cards.tsx");
+  assert.equal(
+    rankingCards.includes("bg-[#9FA631]"),
+    false,
+    "Olive stacked bar/legend must not use low-contrast #9FA631 on --in/--bg"
+  );
+  assert.equal(
+    rankingCards.includes("bg-[var(--olive)]"),
+    false,
+    "SmOutletRankingCard olive bar must not use low-contrast --olive on --bg"
+  );
   assert.equal(
     rankingCards.includes("bg-[#94A3B8]"),
     false,
@@ -254,22 +301,25 @@ function runTests() {
     false,
     "Gold dot/bar must not use low-contrast #D97706 (< 3:1 on --in)"
   );
-  assert.equal(
-    rankingCards.includes("translate-x-0.5"),
-    true,
-    "Switch thumb markup should still exist"
-  );
-  assert.equal(
-    /translate-x-0\.5["`\s}]*[^}]*bg-white/.test(rankingCards) ||
-      /bg-white[^"]*translate-x-0\.5/.test(rankingCards) ||
-      rankingCards.includes("rounded-full bg-white shadow-xs transition-transform"),
-    false,
-    "Unchecked switch thumb must not remain white on light track"
+  assert.match(
+    rankingCards,
+    /SwitchToggle/,
+    "outlet-ranking-cards must reuse shared SwitchToggle"
   );
   assert.match(
     rankingCards,
     /aria-hidden="true"/,
-    "Decorative dots/switch track spans in outlet-ranking-cards must carry aria-hidden='true'"
+    "Decorative dots/icons in outlet-ranking-cards must carry aria-hidden='true'"
+  );
+  assert.match(
+    rankingCards,
+    /title="Hari Hijau Kunjungan Ulang"/,
+    "Truncated Hari Hijau label must expose title attribute"
+  );
+  assert.match(
+    rankingCards,
+    /title="Member Baru Bulan Ini"/,
+    "Truncated Member Baru label must expose title attribute"
   );
 
   // 5. Verifikasi perbaikan kontras heatmap & switch di dashboard-comparisons.tsx
@@ -279,15 +329,25 @@ function runTests() {
     false,
     "Heatmap labels must not apply opacity-80 over --mut (drops below 4.5:1)"
   );
+  assert.match(
+    comparisons,
+    /SwitchToggle/,
+    "dashboard-comparisons must reuse shared SwitchToggle"
+  );
   assert.equal(
-    comparisons.includes("rounded-full bg-white shadow-xs transition-transform"),
+    comparisons.includes("Pilot Spotlight"),
     false,
-    "FilterToggle unchecked switch thumb must not remain white on light track"
+    "dashboard-comparisons must not show English 'Pilot Spotlight' badge"
+  );
+  assert.match(
+    comparisons,
+    /Sorotan Pilot/,
+    "dashboard-comparisons must use Bahasa Indonesia 'Sorotan Pilot' badge"
   );
   assert.match(
     comparisons,
     /aria-hidden="true"/,
-    "Decorative switch spans in dashboard-comparisons must carry aria-hidden='true'"
+    "Decorative icons in dashboard-comparisons must carry aria-hidden='true'"
   );
 
   // 6. Verifikasi kontrak aksesibilitas di dashboard-client.tsx & top-members-card.tsx
@@ -296,6 +356,11 @@ function runTests() {
     dashboardClient,
     /aria-hidden="true"/,
     "Decorative legend dots in dashboard-client must carry aria-hidden='true'"
+  );
+  assert.match(
+    dashboardClient,
+    /title=\{s\.label\}/,
+    "Shift legend truncated label in dashboard-client must provide title={s.label}"
   );
 
   const topMembersCard = read("src/components/admin/top-members-card.tsx");

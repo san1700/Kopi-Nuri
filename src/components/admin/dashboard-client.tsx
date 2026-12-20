@@ -604,10 +604,15 @@ export function DashboardClient({ data }: { data: DashboardData }) {
                         aria-hidden="true"
                         className={`w-1.5 h-1.5 rounded-full shrink-0 ${s.dotClass}`}
                       />
-                      <span className="truncate">{s.label}</span>
+                      <span className="truncate" title={s.label}>
+                        {s.label}
+                      </span>
                       <span className="tabular-nums">({s.count})</span>
                     </div>
-                    <div className="text-[12px] font-semibold tabular-nums text-[var(--ink)] truncate mt-0.5">
+                    <div
+                      className="text-[12px] font-semibold tabular-nums text-[var(--ink)] truncate mt-0.5"
+                      title={formatRupiah(s.value)}
+                    >
                       {formatCompactRupiah(s.value)}
                     </div>
                   </div>
