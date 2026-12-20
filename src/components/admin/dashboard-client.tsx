@@ -19,7 +19,6 @@ import {
   Gift,
   History,
   Plus,
-  Trophy,
   MessageCircle,
   Layers,
   Store,
@@ -35,7 +34,6 @@ import {
   PageHeader,
   SegmentedControl,
   StatCard,
-  StatusPill,
   EmptyState,
 } from "@/components/ui/kopi-ui";
 import {
@@ -54,6 +52,10 @@ import {
   GmOutletRankingSummaryCard,
   SmOutletRankingCard,
 } from "@/components/admin/outlet-ranking-cards";
+import {
+  TopMembersCard,
+  type TopMemberItem,
+} from "@/components/admin/top-members-card";
 import type { OutletMonthlyRanking } from "@/lib/outlet-ranking";
 
 export interface DashboardData {
@@ -116,13 +118,7 @@ export interface DashboardData {
     transaksi: number;
     poin: number;
   }>;
-  topMembers: Array<{
-    id: string;
-    code: string;
-    name: string;
-    balance: number;
-    level: string;
-  }>;
+  topMembers: TopMemberItem[];
   recentActivities: Array<{
     id: string;
     type: "EARN" | "REDEEM" | "BONUS" | "ADJUST";
@@ -175,12 +171,6 @@ const PERIOD_OPTIONS: Array<{ label: string; value: DashboardPeriodType }> = [
   { label: "Bulanan", value: "BULANAN" },
   { label: "Dari–Sampai", value: "CUSTOM" },
 ];
-
-function LevelPill({ level }: { level: string }) {
-  const variant =
-    level === "Platinum" ? "success" : level === "Gold" ? "warn" : "neutral";
-  return <StatusPill variant={variant}>{level}</StatusPill>;
-}
 
 function getActivityIcon(type: "EARN" | "REDEEM" | "BONUS" | "ADJUST") {
   switch (type) {
@@ -879,71 +869,10 @@ export function DashboardClient({ data }: { data: DashboardData }) {
 
       {/* Top 5 Member + 5 Aktivitas Terbaru */}
       <section className="grid grid-cols-1 lg:grid-cols-2 gap-4 mt-4">
-        <div
-          className="bg-[var(--card)] border border-[var(--line)] rounded-[20px] px-5 py-[18px] min-w-0"
-          style={{ boxShadow: "var(--sh)" }}
-        >
-          <div className="flex items-center justify-between gap-2 mb-3">
-            <h2 className="text-[16.5px] font-bold tracking-[-0.02em] text-[var(--ink)]">
-              Top 5 member
-            </h2>
-            <Link
-              href="/admin/member"
-              className="text-[13px] font-semibold text-[var(--brand)] hover:underline"
-            >
-              Semua member
-            </Link>
-          </div>
-
-          {topMembers.length === 0 ? (
-            <EmptyState
-              icon={<Trophy size={24} />}
-              title="Belum ada peringkat member"
-              description="Daftarkan member dan catat transaksi pertama di kasir."
-            />
-          ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full text-left border-collapse">
-                <thead>
-                  <tr className="border-b border-[var(--line)] text-[11.5px] font-medium text-[var(--mut)]">
-                    <th scope="col" className="py-2 pr-2.5 w-8 font-medium">#</th>
-                    <th scope="col" className="py-2 pr-3 font-medium">Member</th>
-                    <th scope="col" className="py-2 pr-3 font-medium">Tier</th>
-                    <th scope="col" className="py-2 text-right font-medium">Poin</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-[var(--line)]">
-                  {topMembers.map((m, idx) => (
-                    <tr key={m.id}>
-                      <td className="py-2.5 pr-2.5 align-middle">
-                        <span className="w-6 h-6 rounded-[7px] bg-[var(--in)] border border-[var(--line)] text-[11.5px] font-semibold text-[var(--mut)] grid place-items-center tabular-nums">
-                          {idx + 1}
-                        </span>
-                      </td>
-                      <td className="py-2.5 pr-3 align-middle min-w-0">
-                        <div
-                          className="text-[13px] font-semibold text-[var(--ink)] truncate max-w-[180px] sm:max-w-[220px]"
-                          title={m.name}
-                        >
-                          {m.name}
-                        </div>
-                        <div className="text-[11px] font-normal text-[var(--mut)] tabular-nums">
-                          {m.code}
-                        </div>
-                      </td>
-                      <td className="py-2.5 pr-3 align-middle whitespace-nowrap">
-                        <LevelPill level={m.level} />
-                      </td>
-                      <td className="py-2.5 align-middle text-right text-[13px] font-semibold text-[var(--ink)] whitespace-nowrap tabular-nums">
-                        {m.balance.toLocaleString("id-ID")} poin
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
-        </div>
+        <TopMembersCard
+          members={topMembers}
+          showBranchMeta={isGM && scope.branchId === "ALL"}
+        />
 
         <div
           className="bg-[var(--card)] border border-[var(--line)] rounded-[20px] px-5 py-[18px] min-w-0"

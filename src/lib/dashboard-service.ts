@@ -110,7 +110,6 @@ export async function fetchAdminDashboardData(
     pointsRedeemedPeriodAgg,
     pointsBefore7DaysAgg,
     last7DaysLedger,
-    balanceGroups,
     earnedGroups,
     recentActivities,
     waLogsLast7Days,
@@ -165,18 +164,13 @@ export async function fetchAdminDashboardData(
     }),
     prisma.pointLedger.groupBy({
       by: ["memberId"],
-      where: scopeWhere,
-      _sum: { points: true },
-      orderBy: { _sum: { points: "desc" } },
-      take: 10,
-    }),
-    prisma.pointLedger.groupBy({
-      by: ["memberId"],
       where: {
-        ...scopeWhere,
+        member: { ...scopeWhere, isActive: true },
         ...TOTAL_EARNED_LEDGER_WHERE,
       },
       _sum: { points: true },
+      orderBy: [{ _sum: { points: "desc" } }, { memberId: "asc" }],
+      take: 50,
     }),
     prisma.pointLedger.findMany({
       where: scopeWhere,
@@ -307,17 +301,73 @@ export async function fetchAdminDashboardData(
   for (const g of earnedGroups) {
     earnedMap.set(g.memberId, g._sum.points ?? 0);
   }
-  const topIds = balanceGroups.map((g) => g.memberId);
-  const topMembersData =
-    topIds.length > 0
+  const earnedCandidateIds = earnedGroups.map((g) => g.memberId);
+
+  const fallbackMembers =
+    earnedCandidateIds.length < 5
       ? await prisma.member.findMany({
-          where: { id: { in: topIds }, isActive: true },
-          select: { id: true, code: true, name: true, brandId: true },
+          where: {
+            ...scopeWhere,
+            isActive: true,
+            ...(earnedCandidateIds.length > 0
+              ? { id: { notIn: earnedCandidateIds } }
+              : {}),
+          },
+          orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+          take: 5 - earnedCandidateIds.length,
+          select: {
+            id: true,
+            code: true,
+            name: true,
+            brandId: true,
+            branchId: true,
+            createdAt: true,
+            brand: { select: { name: true } },
+            branch: { select: { name: true } },
+          },
         })
       : [];
-  const memberInfoMap = new Map(topMembersData.map((m) => [m.id, m]));
 
-  const uniqueBrandIds = Array.from(new Set(topMembersData.map((m) => m.brandId)));
+  const allCandidateIds = Array.from(
+    new Set([...earnedCandidateIds, ...fallbackMembers.map((m) => m.id)])
+  );
+
+  const [earnedMembersData, candidateBalanceGroups] = await Promise.all([
+    earnedCandidateIds.length > 0
+      ? prisma.member.findMany({
+          where: { id: { in: earnedCandidateIds }, isActive: true },
+          select: {
+            id: true,
+            code: true,
+            name: true,
+            brandId: true,
+            branchId: true,
+            createdAt: true,
+            brand: { select: { name: true } },
+            branch: { select: { name: true } },
+          },
+        })
+      : Promise.resolve([]),
+    allCandidateIds.length > 0
+      ? prisma.pointLedger.groupBy({
+          by: ["memberId"],
+          where: { memberId: { in: allCandidateIds } },
+          _sum: { points: true },
+        })
+      : Promise.resolve([]),
+  ]);
+
+  const balanceMap = new Map(
+    candidateBalanceGroups.map((g) => [g.memberId, g._sum.points ?? 0])
+  );
+  const candidateMap = new Map(
+    [...earnedMembersData, ...fallbackMembers].map((m) => [m.id, m])
+  );
+  const allCandidates = Array.from(candidateMap.values());
+
+  const uniqueBrandIds = Array.from(
+    new Set(allCandidates.map((m) => m.brandId))
+  );
   const thresholdEntries = await Promise.all(
     uniqueBrandIds.map(async (bId) => {
       const [goldMin, platinumMin] = await Promise.all([
@@ -329,32 +379,48 @@ export async function fetchAdminDashboardData(
   );
   const thresholdMap = new Map(thresholdEntries);
 
-  const topMembers: Array<{
-    id: string;
-    code: string;
-    name: string;
-    balance: number;
-    level: string;
-  }> = [];
-
-  for (const g of balanceGroups) {
-    const info = memberInfoMap.get(g.memberId);
-    if (!info) continue;
-    const totalEarned = earnedMap.get(g.memberId) ?? 0;
-    const thresholds = thresholdMap.get(info.brandId) ?? {
-      goldMin: 500,
-      platinumMin: 1500,
-    };
-    const level = resolveLevelFromThresholds(totalEarned, thresholds);
-    topMembers.push({
-      id: info.id,
-      code: info.code,
-      name: info.name,
-      balance: g._sum.points ?? 0,
-      level,
-    });
-    if (topMembers.length >= 5) break;
-  }
+  const topMembers = allCandidates
+    .map((info) => {
+      const totalEarned = earnedMap.get(info.id) ?? 0;
+      const balance = balanceMap.get(info.id) ?? 0;
+      const thresholds = thresholdMap.get(info.brandId) ?? {
+        goldMin: 500,
+        platinumMin: 1500,
+      };
+      const level = resolveLevelFromThresholds(totalEarned, thresholds);
+      return {
+        id: info.id,
+        code: info.code,
+        name: info.name,
+        totalEarned,
+        balance,
+        level,
+        brandId: info.brandId,
+        brandName: info.brand.name,
+        branchId: info.branchId,
+        branchName: info.branch.name,
+        createdAtMs: info.createdAt.getTime(),
+      };
+    })
+    .sort((a, b) => {
+      if (b.totalEarned !== a.totalEarned) return b.totalEarned - a.totalEarned;
+      if (b.balance !== a.balance) return b.balance - a.balance;
+      if (a.createdAtMs !== b.createdAtMs) return a.createdAtMs - b.createdAtMs;
+      return a.id.localeCompare(b.id);
+    })
+    .slice(0, 5)
+    .map((entry) => ({
+      id: entry.id,
+      code: entry.code,
+      name: entry.name,
+      totalEarned: entry.totalEarned,
+      balance: entry.balance,
+      level: entry.level,
+      brandId: entry.brandId,
+      brandName: entry.brandName,
+      branchId: entry.branchId,
+      branchName: entry.branchName,
+    }));
 
   const waSummary = { SENT: 0, FAILED: 0, SKIPPED: 0, QUEUED: 0 };
   for (const row of waLogsLast7Days) {

@@ -1,7 +1,8 @@
 "use client";
 
-import { useState, useEffect, useCallback } from "react";
+import { Suspense, useState, useEffect, useCallback } from "react";
 import { useSession } from "next-auth/react";
+import { useSearchParams } from "next/navigation";
 import {
   Users,
   UserPlus,
@@ -74,6 +75,7 @@ function MemberTableSection({
   userBranchId,
   brandId,
   branchId,
+  initialSearch = "",
   onTotalCountChange,
   externalReloadSignal,
   onEditMember,
@@ -82,14 +84,15 @@ function MemberTableSection({
   userBranchId?: string | null;
   brandId?: string;
   branchId?: string;
+  initialSearch?: string;
   onTotalCountChange?: (count: number) => void;
   externalReloadSignal?: number;
   onEditMember?: (member: MemberItem) => void;
 }) {
   const [members, setMembers] = useState<MemberItem[]>([]);
   const [loading, setLoading] = useState(true);
-  const [search, setSearch] = useState("");
-  const [debouncedSearch, setDebouncedSearch] = useState("");
+  const [search, setSearch] = useState(initialSearch);
+  const [debouncedSearch, setDebouncedSearch] = useState(initialSearch);
   const [page, setPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
 
@@ -99,12 +102,13 @@ function MemberTableSection({
   const [togglingId, setTogglingId] = useState<string | null>(null);
 
   useEffect(() => {
+    if (search === debouncedSearch) return;
     const timer = setTimeout(() => {
       setDebouncedSearch(search);
       setPage(1);
     }, 350);
     return () => clearTimeout(timer);
-  }, [search]);
+  }, [search, debouncedSearch]);
 
   const loadData = useCallback(() => {
     let isMounted = true;
@@ -366,10 +370,18 @@ function MemberTableSection({
   );
 }
 
-export default function AdminMemberPage() {
+function AdminMemberContent() {
   const { data: session, status } = useSession();
+  const searchParams = useSearchParams();
   const role = session?.user?.role;
   const isSM = role === "SM";
+
+  const initialSearch = searchParams.get("search")?.trim() ?? "";
+  const rawBrandId = searchParams.get("brandId")?.trim() ?? "";
+  const rawBranchId = searchParams.get("branchId")?.trim() ?? "";
+  const initialBrandId = rawBrandId && rawBrandId !== "ALL" ? rawBrandId : null;
+  const initialBranchId =
+    rawBranchId && rawBranchId !== "ALL" ? rawBranchId : null;
 
   const [totalCount, setTotalCount] = useState(0);
   const [formModalOpen, setFormModalOpen] = useState(false);
@@ -398,14 +410,18 @@ export default function AdminMemberPage() {
   if (role === "GM") {
     return (
       <GmDrilldownView
+        key={`${initialBrandId ?? ""}-${initialBranchId ?? ""}`}
         mode="member"
         pageTitle="Data member"
+        initialBrandId={initialBrandId}
+        initialBranchId={initialBranchId}
         renderOutletContent={({ brandId, branchId }) => (
           <MemberTableSection
-            key={`${brandId}-${branchId}`}
+            key={`${brandId}-${branchId}-${initialSearch}`}
             isSM={false}
             brandId={brandId}
             branchId={branchId}
+            initialSearch={initialSearch}
           />
         )}
       />
@@ -436,8 +452,10 @@ export default function AdminMemberPage() {
       />
 
       <MemberTableSection
+        key={initialSearch}
         isSM={isSM}
         userBranchId={session?.user?.branchId}
+        initialSearch={initialSearch}
         onTotalCountChange={setTotalCount}
         externalReloadSignal={reloadSignal}
         onEditMember={(member) => {
@@ -457,5 +475,29 @@ export default function AdminMemberPage() {
         />
       )}
     </div>
+  );
+}
+
+export default function AdminMemberPage() {
+  return (
+    <Suspense
+      fallback={
+        <div>
+          <PageHeader title="Data member" subtitle="Memuat data member..." />
+          <div
+            className="bg-[var(--card)] border border-[var(--line)] rounded-[20px] py-14 text-center text-[var(--mut)]"
+            style={{ boxShadow: "var(--sh)" }}
+          >
+            <Loader2
+              size={24}
+              className="animate-spin mx-auto mb-2 text-[var(--brand)]"
+            />
+            Memuat data member...
+          </div>
+        </div>
+      }
+    >
+      <AdminMemberContent />
+    </Suspense>
   );
 }

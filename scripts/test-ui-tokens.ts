@@ -210,6 +210,7 @@ function runTests() {
     "src/components/ui/kopi-ui.tsx",
     "src/components/admin/outlet-ranking-cards.tsx",
     "src/components/admin/dashboard-comparisons.tsx",
+    "src/components/admin/top-members-card.tsx",
     "src/components/admin/dashboard-client.tsx",
   ];
   for (const rel of lightModeFiles) {
@@ -289,17 +290,34 @@ function runTests() {
     "Decorative switch spans in dashboard-comparisons must carry aria-hidden='true'"
   );
 
-  // 6. Verifikasi kontrak aksesibilitas di dashboard-client.tsx
+  // 6. Verifikasi kontrak aksesibilitas di dashboard-client.tsx & top-members-card.tsx
   const dashboardClient = read("src/components/admin/dashboard-client.tsx");
-  assert.match(
-    dashboardClient,
-    /<th\s+scope="col"/,
-    "Dashboard Top 5 table headers must carry scope='col'"
-  );
   assert.match(
     dashboardClient,
     /aria-hidden="true"/,
     "Decorative legend dots in dashboard-client must carry aria-hidden='true'"
+  );
+
+  const topMembersCard = read("src/components/admin/top-members-card.tsx");
+  assert.match(
+    topMembersCard,
+    /Level Member/,
+    "TopMembersCard must display canonical 'Level Member' label"
+  );
+  assert.equal(
+    /\bTier\b/.test(topMembersCard),
+    false,
+    "TopMembersCard must not use non-canonical term 'Tier'"
+  );
+  assert.match(
+    topMembersCard,
+    /role="progressbar"/,
+    "TopMembersCard proportion bar must expose role='progressbar'"
+  );
+  assert.match(
+    topMembersCard,
+    /aria-hidden="true"/,
+    "Decorative avatar/icons in TopMembersCard must carry aria-hidden='true'"
   );
 
   console.log("Semua token kontras WCAG & semantik aksesibilitas LULUS!");
