@@ -2,7 +2,6 @@
 
 import React, { useMemo, useState } from "react";
 import Link from "next/link";
-import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { formatRupiah } from "@/lib/format";
 import {
@@ -344,7 +343,6 @@ export function DashboardClient({ data }: { data: DashboardData }) {
   const waTotal7Days = waSummary.SENT + waSummary.SKIPPED + waSummary.FAILED;
 
   const brandNameMap = new Map(brands.map((b) => [b.id, b.name]));
-  const brandLogoMap = new Map(brands.map((b) => [b.id, b.logoUrl]));
   const outletCountByBrand = new Map<string, number>();
   for (const o of outlets) {
     outletCountByBrand.set(o.brandId, (outletCountByBrand.get(o.brandId) ?? 0) + 1);
@@ -407,19 +405,7 @@ export function DashboardClient({ data }: { data: DashboardData }) {
               ? `Brand aktif · ${count} outlet terdaftar`
               : `Tahap 2 (belum rilis) · ${count} outlet`,
             badge: b.isActive ? undefined : "Tahap 2",
-            icon: b.logoUrl ? (
-              <span className="w-7 h-7 rounded-[8px] bg-white border border-[var(--line)] p-0.5 flex items-center justify-center overflow-hidden">
-                <Image
-                  src={b.logoUrl}
-                  alt={b.name}
-                  width={24}
-                  height={24}
-                  className="object-contain w-full h-full"
-                />
-              </span>
-            ) : (
-              <Building2 size={16} />
-            ),
+            icon: <Building2 size={16} />,
           };
         }),
       ]
@@ -440,7 +426,6 @@ export function DashboardClient({ data }: { data: DashboardData }) {
         },
         ...visibleOutlets.map((o) => {
           const bName = brandNameMap.get(o.brandId) ?? "Brand";
-          const bLogo = brandLogoMap.get(o.brandId);
           return {
             value: o.id,
             title: o.name,
@@ -448,19 +433,7 @@ export function DashboardClient({ data }: { data: DashboardData }) {
               o.isActive ? "Outlet aktif" : "Pilot nonaktif"
             }`,
             badge: o.isActive ? undefined : "Nonaktif",
-            icon: bLogo ? (
-              <span className="w-7 h-7 rounded-[8px] bg-white border border-[var(--line)] p-0.5 flex items-center justify-center overflow-hidden">
-                <Image
-                  src={bLogo}
-                  alt={bName}
-                  width={24}
-                  height={24}
-                  className="object-contain w-full h-full"
-                />
-              </span>
-            ) : (
-              <MapPin size={16} />
-            ),
+            icon: <MapPin size={16} />,
           };
         }),
       ]
