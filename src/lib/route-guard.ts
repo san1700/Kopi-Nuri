@@ -15,7 +15,28 @@ const GM_ONLY_ADMIN_PREFIXES = [
 export interface StaffAuthSessionLike {
   user?: {
     role?: string | null;
+    sessionVersion?: number | null;
   } | null;
+}
+
+const NEXTAUTH_COOKIE_NAMES = [
+  "authjs.session-token",
+  "__Secure-authjs.session-token",
+  "next-auth.session-token",
+  "__Secure-next-auth.session-token",
+];
+
+function clearNextAuthSessionCookies(res: NextResponse) {
+  for (const name of NEXTAUTH_COOKIE_NAMES) {
+    res.cookies.set(name, "", {
+      httpOnly: true,
+      sameSite: "lax",
+      secure: name.startsWith("__Secure-") || process.env.NODE_ENV === "production",
+      maxAge: 0,
+      path: "/",
+    });
+  }
+  return res;
 }
 
 /**
@@ -55,6 +76,18 @@ export async function handleMemberRoute(
     return NextResponse.next();
   }
 
+  if (typeof session.tokenVersion !== "number") {
+    const res = NextResponse.redirect(new URL("/member/login", nextUrl));
+    res.cookies.set(MEMBER_SESSION_COOKIE, "", {
+      httpOnly: true,
+      sameSite: "lax",
+      secure: process.env.NODE_ENV === "production",
+      maxAge: 0,
+      path: "/",
+    });
+    return res;
+  }
+
   if (pathname === "/member/lengkapi-profil") {
     return NextResponse.redirect(new URL("/member/beranda", nextUrl));
   }
@@ -75,20 +108,31 @@ export async function evaluateAppRoute(
   const memberResponse = await handleMemberRoute(req);
   if (memberResponse) return memberResponse;
 
-  const isLoggedIn = !!authSession;
+  const hasSessionVersion =
+    typeof authSession?.user?.sessionVersion === "number" &&
+    Number.isInteger(authSession.user.sessionVersion);
+  const isLoggedIn = Boolean(authSession?.user && hasSessionVersion);
+  const hasStaleCookie = Boolean(authSession?.user && !hasSessionVersion);
   const role = authSession?.user?.role;
 
   if (pathname === "/login") {
-    if (isLoggedIn) {
+    const forcedExpired = nextUrl.searchParams.get("error") === "session_expired";
+    if (isLoggedIn && !forcedExpired) {
       const redirectTo = role === "GM" || role === "SM" ? "/admin" : "/kasir";
       return NextResponse.redirect(new URL(redirectTo, nextUrl));
     }
-    return NextResponse.next();
+    const res = NextResponse.next();
+    if (hasStaleCookie || forcedExpired) {
+      clearNextAuthSessionCookies(res);
+    }
+    return res;
   }
 
   if (pathname.startsWith("/admin")) {
     if (!isLoggedIn) {
-      return NextResponse.redirect(new URL("/login", nextUrl));
+      const res = NextResponse.redirect(new URL("/login", nextUrl));
+      if (hasStaleCookie) clearNextAuthSessionCookies(res);
+      return res;
     }
     if (role !== "GM" && role !== "SM") {
       return NextResponse.redirect(new URL("/kasir", nextUrl));
@@ -104,20 +148,26 @@ export async function evaluateAppRoute(
 
   if (pathname.startsWith("/kasir")) {
     if (!isLoggedIn) {
-      return NextResponse.redirect(new URL("/login", nextUrl));
+      const res = NextResponse.redirect(new URL("/login", nextUrl));
+      if (hasStaleCookie) clearNextAuthSessionCookies(res);
+      return res;
     }
     if (role === "GM") {
       return NextResponse.redirect(new URL("/admin", nextUrl));
     }
     if (role !== "SM" && role !== "CASHIER") {
-      return NextResponse.redirect(new URL("/login", nextUrl));
+      const res = NextResponse.redirect(new URL("/login", nextUrl));
+      if (hasStaleCookie) clearNextAuthSessionCookies(res);
+      return res;
     }
     return NextResponse.next();
   }
 
   if (pathname === "/") {
     if (!isLoggedIn) {
-      return NextResponse.redirect(new URL("/login", nextUrl));
+      const res = NextResponse.redirect(new URL("/login", nextUrl));
+      if (hasStaleCookie) clearNextAuthSessionCookies(res);
+      return res;
     }
     const redirectTo = role === "GM" || role === "SM" ? "/admin" : "/kasir";
     return NextResponse.redirect(new URL(redirectTo, nextUrl));

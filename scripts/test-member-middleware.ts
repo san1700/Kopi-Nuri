@@ -48,6 +48,15 @@ async function main() {
     memberCode: "MBR-000001",
     brandId: "brand-1",
     branchId: "branch-1",
+    tokenVersion: 1,
+  });
+
+  const legacyMemberToken = await signMemberSessionToken({
+    status: "active",
+    memberId: "member-1",
+    memberCode: "MBR-000001",
+    brandId: "brand-1",
+    branchId: "branch-1",
   });
 
   // 1. Unauthenticated /member/beranda -> redirect ke /member/login
@@ -122,6 +131,47 @@ async function main() {
     memberOnKasirRes,
     "/login",
     "Cookie member tanpa NextAuth Staff di /kasir harus diarahkan ke /login"
+  );
+
+  // 5. Token lama tanpa tokenVersion di /member/beranda -> redirect ke /member/login
+  const legacyMemberRes = await evaluateAppRoute(
+    makeRequest("/member/beranda", legacyMemberToken),
+    null
+  );
+  assertRedirect(
+    legacyMemberRes,
+    "/member/login",
+    "Token member tanpa tokenVersion harus diarahkan ke /member/login"
+  );
+
+  // 6. Staff session tanpa sessionVersion atau ?error=session_expired tidak boleh loop /admin <-> /login
+  const legacyStaff = { user: { role: "GM" } };
+  const legacyAdminRes = await evaluateAppRoute(
+    makeRequest("/admin"),
+    legacyStaff
+  );
+  assertRedirect(
+    legacyAdminRes,
+    "/login",
+    "Sesi staff lama tanpa sessionVersion di /admin harus diarahkan ke /login"
+  );
+
+  const legacyLoginRes = await evaluateAppRoute(
+    makeRequest("/login"),
+    legacyStaff
+  );
+  assertNext(
+    legacyLoginRes,
+    "Sesi staff lama tanpa sessionVersion di /login tidak boleh redirect kembali ke /admin"
+  );
+
+  const forcedExpiredLoginRes = await evaluateAppRoute(
+    makeRequest("/login?error=session_expired"),
+    { user: { role: "GM", sessionVersion: 1 } }
+  );
+  assertNext(
+    forcedExpiredLoginRes,
+    "/login?error=session_expired tidak boleh redirect kembali ke /admin"
   );
 
   console.log("Semua pengujian Middleware / Route Guard lolos!");

@@ -1,4 +1,4 @@
-import { getVerifiedStaffSession } from "@/lib/auth-guard";
+import { requireVerifiedStaffPageSession } from "@/lib/auth-guard";
 import { redirect } from "next/navigation";
 import { AppShell } from "@/components/app-shell";
 import { Providers } from "@/components/providers";
@@ -15,9 +15,8 @@ export default async function AdminLayout({
 }: {
   children: React.ReactNode;
 }) {
-  const staff = await getVerifiedStaffSession();
+  const staff = await requireVerifiedStaffPageSession();
 
-  if (!staff) redirect("/login");
   if (staff.role !== "GM" && staff.role !== "SM") {
     redirect("/kasir");
   }

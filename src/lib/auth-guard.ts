@@ -1,4 +1,5 @@
 import { auth } from "@/lib/auth";
+import { redirect } from "next/navigation";
 import prisma from "@/lib/prisma";
 import type { AuthenticatedStaff } from "@/lib/staff-scope";
 
@@ -92,6 +93,21 @@ export async function requireStaff(): Promise<AuthenticatedStaff> {
     throw new Error("Akses ditolak: Anda harus login sebagai staf aktif");
   }
   return staff;
+}
+
+/**
+ * Pastikan halaman/layout SSR mendapatkan sesi staf valid dari DB,
+ * atau arahkan ke /api/auth/force-logout jika masih membawa cookie sesi yang tidak valid.
+ */
+export async function requireVerifiedStaffPageSession(): Promise<AuthenticatedStaff> {
+  const staff = await getVerifiedStaffSession();
+  if (staff) return staff;
+
+  const rawSession = await auth();
+  if (rawSession?.user) {
+    redirect("/api/auth/force-logout");
+  }
+  redirect("/login");
 }
 
 /**
