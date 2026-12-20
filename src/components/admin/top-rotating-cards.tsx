@@ -7,12 +7,11 @@ import {
   ChevronLeft,
   ChevronRight,
   Crown,
-  FlaskConical,
   MapPin,
   Trophy,
   UserCheck,
 } from "lucide-react";
-import { StatusPill } from "@/components/ui/kopi-ui";
+import { LevelMemberBadge, PreviewSimToggle } from "@/components/ui/kopi-ui";
 import {
   buildMemberDrilldownHref,
   getMemberInitials,
@@ -120,24 +119,8 @@ function RotateHeaderControls({
   );
 }
 
-function LevelMemberDarkPill({ level }: { level: string }) {
-  const darkClasses =
-    level === "Platinum"
-      ? "bg-[#DDF3E4] text-[#0E4A22] border-[#9FD5AE]"
-      : level === "Gold"
-      ? "bg-[#F6F3D4] text-[#5C5208] border-[#DFD893]"
-      : "bg-[#F3F5F1] text-[#12261A] border-[#DCE4DC]";
-  return (
-    <span
-      className={`inline-flex items-center px-2 py-0.5 rounded-full border text-[11px] font-semibold leading-4 whitespace-nowrap ${darkClasses}`}
-    >
-      {level}
-    </span>
-  );
-}
-
 /**
- * Kartu Spotlight Top 5 SM (Store Manager) dengan animasi geser horizontal halus & pause on hover.
+ * Kartu Spotlight 5 SM Teratas (Store Manager) dengan animasi geser horizontal halus & pause on hover.
  */
 export function RotatingTopSmCard({
   managers,
@@ -178,25 +161,18 @@ export function RotatingTopSmCard({
             aria-hidden="true"
           />
           <h2 className="text-[13.5px] font-bold tracking-[-0.015em] text-[var(--ink)] truncate">
-            Top 5 SM
+            5 SM Teratas
           </h2>
-          <button
-            type="button"
-            aria-pressed={previewMock}
-            onClick={() => {
+          <PreviewSimToggle
+            active={previewMock}
+            onToggle={() => {
               setPreviewMock((v) => !v);
               setIndex(0);
             }}
-            title="Preview simulasi 5 SM"
-            className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full border text-[10.5px] font-semibold transition-colors cursor-pointer shrink-0 ${
-              previewMock
-                ? "bg-[var(--warnbg)] text-[var(--warn)] border-[#8E8A22]/60"
-                : "bg-[var(--bg)] text-[var(--mut)] border-[var(--line)] hover:text-[var(--ink)]"
-            }`}
-          >
-            <FlaskConical size={10} aria-hidden="true" />
-            <span>{previewMock ? "Simulasi" : "Preview"}</span>
-          </button>
+            ariaLabel="Aktifkan pratinjau simulasi 5 SM"
+            title="Pratinjau simulasi 5 SM"
+            compact
+          />
         </div>
 
         <RotateHeaderControls
@@ -205,7 +181,7 @@ export function RotatingTopSmCard({
           onPrev={goPrev}
           onNext={goNext}
           onSelectIndex={setIndex}
-          label="Top 5 SM"
+          label="5 SM Teratas"
         />
       </div>
 
@@ -362,7 +338,7 @@ export function RotatingTopSmCard({
 }
 
 /**
- * Kartu Spotlight Top 5 Member dengan animasi geser horizontal halus & pause on hover.
+ * Kartu Spotlight 5 Member Teratas dengan animasi geser horizontal halus & pause on hover.
  */
 export function RotatingTopMemberCard({
   members,
@@ -394,7 +370,7 @@ export function RotatingTopMemberCard({
             aria-hidden="true"
           />
           <h2 className="text-[13.5px] font-bold tracking-[-0.015em] text-[var(--ink)] truncate">
-            Top 5 Member
+            5 Member Teratas
           </h2>
         </div>
 
@@ -404,7 +380,7 @@ export function RotatingTopMemberCard({
           onPrev={goPrev}
           onNext={goNext}
           onSelectIndex={setIndex}
-          label="Top 5 Member"
+          label="5 Member Teratas"
         />
       </div>
 
@@ -454,21 +430,7 @@ export function RotatingTopMemberCard({
                       )}
 
                       <div className="flex items-center gap-1.5">
-                        {isFirst ? (
-                          <LevelMemberDarkPill level={m.level} />
-                        ) : (
-                          <StatusPill
-                            variant={
-                              m.level === "Platinum"
-                                ? "success"
-                                : m.level === "Gold"
-                                ? "warn"
-                                : "neutral"
-                            }
-                          >
-                            {m.level}
-                          </StatusPill>
-                        )}
+                        <LevelMemberBadge level={m.level} onDark={isFirst} />
                         <ArrowUpRight
                           size={14}
                           aria-hidden="true"

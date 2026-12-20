@@ -245,13 +245,13 @@ function runTests() {
   assert.match(
     kopiUi,
     /aria-pressed=\{active\}/,
-    "SegmentedControl and FilterChips must expose aria-pressed={active}"
+    "SegmentedControl, FilterChips, and PreviewSimToggle must expose aria-pressed={active}"
   );
   const ariaPressedMatches = kopiUi.match(/aria-pressed=\{active\}/g) ?? [];
   assert.equal(
     ariaPressedMatches.length,
-    2,
-    "Both SegmentedControl and FilterChips must set aria-pressed={active}"
+    3,
+    "SegmentedControl, FilterChips, and PreviewSimToggle must each set aria-pressed={active}"
   );
   assert.match(
     kopiUi,
@@ -321,8 +321,23 @@ function runTests() {
     /title="Member Baru Bulan Ini"/,
     "Truncated Member Baru label must expose title attribute"
   );
+  assert.match(
+    rankingCards,
+    /kunjungan ulang\/hari/,
+    "Outlet ranking cards must use canonical Indonesian 'kunjungan ulang/hari'"
+  );
+  assert.equal(
+    rankingCards.includes("repeat/hari"),
+    false,
+    "Outlet ranking cards must not expose English 'repeat/hari' in UI tooltip"
+  );
+  assert.equal(
+    rankingCards.includes("<OutletDrilldownTrigger"),
+    false,
+    "Outlet ranking cards must not nest link/button triggers inside clickable divs"
+  );
 
-  // 5. Verifikasi perbaikan kontras heatmap & switch di dashboard-comparisons.tsx
+  // 5. Verifikasi perbaikan kontras heatmap, badge, & switch di dashboard-comparisons.tsx
   const comparisons = read("src/components/admin/dashboard-comparisons.tsx");
   assert.equal(
     comparisons.includes("opacity-80"),
@@ -333,6 +348,31 @@ function runTests() {
     comparisons,
     /SwitchToggle/,
     "dashboard-comparisons must reuse shared SwitchToggle"
+  );
+  assert.match(
+    comparisons,
+    /PreviewSimToggle/,
+    "dashboard-comparisons must reuse shared PreviewSimToggle"
+  );
+  assert.match(
+    comparisons,
+    /5 Teratas/,
+    "OutletComparisonCard must use Indonesian label '5 Teratas'"
+  );
+  assert.match(
+    comparisons,
+    /5 Terbawah/,
+    "OutletComparisonCard must use Indonesian label '5 Terbawah'"
+  );
+  assert.match(
+    comparisons,
+    /Poin Terbit/,
+    "BrandComparisonCard 1-brand fallback must include Poin Terbit metric"
+  );
+  assert.equal(
+    comparisons.includes("+12,4% vs mgg lalu"),
+    false,
+    "BrandComparisonCard must not render hardcoded '+12,4% vs mgg lalu' comparison figure"
   );
   assert.equal(
     comparisons.includes("Pilot Spotlight"),
@@ -350,8 +390,25 @@ function runTests() {
     "Decorative icons in dashboard-comparisons must carry aria-hidden='true'"
   );
 
-  // 6. Verifikasi kontrak aksesibilitas di dashboard-client.tsx & top-members-card.tsx
+  // 6. Verifikasi kontrak aksesibilitas & kontras di dashboard-client.tsx, top-members-card.tsx, top-rotating-cards.tsx
+  assertContrast(
+    "WhatsApp highlight sublabel #425548 on #E8F3EB",
+    parseColor("#425548").rgb,
+    parseColor("#E8F3EB").rgb,
+    4.5
+  );
+
   const dashboardClient = read("src/components/admin/dashboard-client.tsx");
+  assert.match(
+    dashboardClient,
+    /bg-\[#E8F3EB\][\s\S]*text-\[#425548\]/,
+    "WhatsApp highlight card must use dark sage text-[#425548] for >= 4.5:1 contrast"
+  );
+  assert.equal(
+    dashboardClient.includes("Redemption rate"),
+    false,
+    "dashboard-client must use Indonesian 'Rasio tukar' instead of 'Redemption rate'"
+  );
   assert.match(
     dashboardClient,
     /aria-hidden="true"/,
@@ -366,6 +423,16 @@ function runTests() {
   const topMembersCard = read("src/components/admin/top-members-card.tsx");
   assert.match(
     topMembersCard,
+    /LevelMemberBadge/,
+    "TopMembersCard must reuse shared LevelMemberBadge"
+  );
+  assert.match(
+    topMembersCard,
+    /5 Member Teratas/,
+    "TopMembersCard must use Indonesian heading '5 Member Teratas'"
+  );
+  assert.match(
+    topMembersCard,
     /Level Member/,
     "TopMembersCard must display canonical 'Level Member' label"
   );
@@ -378,6 +445,28 @@ function runTests() {
     topMembersCard,
     /aria-hidden="true"/,
     "Decorative avatar/icons in TopMembersCard must carry aria-hidden='true'"
+  );
+
+  const topRotatingCards = read("src/components/admin/top-rotating-cards.tsx");
+  assert.match(
+    topRotatingCards,
+    /LevelMemberBadge/,
+    "top-rotating-cards must reuse shared LevelMemberBadge"
+  );
+  assert.match(
+    topRotatingCards,
+    /PreviewSimToggle/,
+    "top-rotating-cards must reuse shared PreviewSimToggle"
+  );
+  assert.match(
+    topRotatingCards,
+    /5 SM Teratas/,
+    "RotatingTopSmCard must use Indonesian heading '5 SM Teratas'"
+  );
+  assert.match(
+    topRotatingCards,
+    /5 Member Teratas/,
+    "RotatingTopMemberCard must use Indonesian heading '5 Member Teratas'"
   );
 
   console.log("Semua token kontras WCAG & semantik aksesibilitas LULUS!");

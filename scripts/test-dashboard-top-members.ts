@@ -5,7 +5,6 @@ import type { AuthenticatedStaff } from "../src/lib/staff-scope";
 import { SETTING_KEYS } from "../src/lib/settings";
 import {
   getMemberInitials,
-  computeLeaderboardProportionPct,
   buildMemberDrilldownHref,
 } from "../src/components/admin/top-members-card";
 
@@ -20,14 +19,6 @@ async function runTests() {
   assert.equal(getMemberInitials("A"), "A");
   assert.equal(getMemberInitials(""), "MB");
   assert.equal(getMemberInitials("   "), "MB");
-
-  assert.equal(computeLeaderboardProportionPct(1500, 1500), 100);
-  assert.equal(computeLeaderboardProportionPct(750, 1500), 50);
-  assert.equal(computeLeaderboardProportionPct(500, 1500), 33);
-  assert.equal(computeLeaderboardProportionPct(0, 1500), 0);
-  assert.equal(computeLeaderboardProportionPct(200, 0), 0);
-  assert.equal(computeLeaderboardProportionPct(-50, 500), 0);
-  assert.equal(computeLeaderboardProportionPct(2000, 1500), 100);
 
   assert.equal(
     buildMemberDrilldownHref({
@@ -46,7 +37,7 @@ async function runTests() {
     "/admin/member?search=MBR-000001"
   );
 
-  console.log("✔ Slice 1: Pure helpers (initials, proportion bar %, drilldown href) lolos");
+  console.log("✔ Slice 1: Pure helpers (initials, drilldown href) lolos");
 
   // --- Slice 2: DB-backed fetchAdminDashboardData topMembers ---
   const suffix = Date.now().toString(36);

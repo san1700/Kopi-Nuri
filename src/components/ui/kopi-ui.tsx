@@ -1,4 +1,5 @@
 import React from "react";
+import { FlaskConical } from "lucide-react";
 import { PageHeaderBridge } from "@/components/page-header-context";
 
 export function PageHeader({
@@ -313,6 +314,68 @@ export function SwitchToggle({
         />
       </span>
       <span className="text-left leading-tight">{label}</span>
+    </button>
+  );
+}
+
+export function LevelMemberBadge({
+  level,
+  onDark = false,
+}: {
+  level: string;
+  onDark?: boolean;
+}) {
+  if (onDark) {
+    const darkClasses =
+      level === "Platinum"
+        ? "bg-[#DDF3E4] text-[#0E4A22] border-[#9FD5AE]"
+        : level === "Gold"
+        ? "bg-[#F6F3D4] text-[#5C5208] border-[#DFD893]"
+        : "bg-[#F3F5F1] text-[#12261A] border-[#DCE4DC]";
+    return (
+      <span
+        className={`inline-flex items-center px-2.5 py-0.5 rounded-full border text-[11.5px] font-semibold leading-4 whitespace-nowrap ${darkClasses}`}
+      >
+        {level}
+      </span>
+    );
+  }
+
+  const variant =
+    level === "Platinum" ? "success" : level === "Gold" ? "warn" : "neutral";
+  return <StatusPill variant={variant}>{level}</StatusPill>;
+}
+
+export function PreviewSimToggle({
+  active,
+  onToggle,
+  ariaLabel,
+  title = "Tampilkan simulasi data contoh",
+  compact = false,
+}: {
+  active: boolean;
+  onToggle: () => void;
+  ariaLabel: string;
+  title?: string;
+  compact?: boolean;
+}) {
+  return (
+    <button
+      type="button"
+      aria-pressed={active}
+      aria-label={ariaLabel}
+      onClick={onToggle}
+      title={title}
+      className={`inline-flex items-center gap-1 rounded-full border font-semibold transition-colors cursor-pointer shrink-0 ${
+        compact ? "px-1.5 py-0.5 text-[10.5px]" : "px-2 py-0.5 text-[11px]"
+      } ${
+        active
+          ? "bg-[var(--warnbg)] text-[var(--warn)] border-[#8E8A22]/60"
+          : "bg-[var(--bg)] text-[var(--mut)] border-[var(--line)] hover:text-[var(--ink)] hover:border-[var(--brand)]/40"
+      }`}
+    >
+      <FlaskConical size={compact ? 10 : 11} aria-hidden="true" />
+      <span>{active ? "Simulasi" : "Pratinjau"}</span>
     </button>
   );
 }

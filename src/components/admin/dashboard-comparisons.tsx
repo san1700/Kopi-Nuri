@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useMemo, useState } from "react";
-import { Building2, FlaskConical, Store } from "lucide-react";
+import { Building2, Store } from "lucide-react";
 import {
   Cell,
   Pie,
@@ -25,12 +25,16 @@ import {
   type ComparisonMetric,
   type OutletRankScope,
 } from "@/lib/dashboard-comparisons-helpers";
-import { EmptyState, StatusPill, SwitchToggle } from "@/components/ui/kopi-ui";
+import {
+  EmptyState,
+  PreviewSimToggle,
+  StatusPill,
+  SwitchToggle,
+} from "@/components/ui/kopi-ui";
 
 export interface BrandComparisonItem {
   brandId: string;
   brandName: string;
-  logoUrl?: string | null;
   isActive: boolean;
   memberCount: number;
   txCount: number;
@@ -43,7 +47,6 @@ export interface OutletComparisonItem {
   branchName: string;
   brandId: string;
   brandName: string;
-  brandLogoUrl?: string | null;
   isActive: boolean;
   memberCount: number;
   txCount: number;
@@ -58,8 +61,8 @@ const METRIC_OPTIONS: Array<{ value: ComparisonMetric; label: string }> = [
 ];
 
 const RANK_SCOPE_OPTIONS: Array<{ value: OutletRankScope; label: string }> = [
-  { value: "top5", label: "Top 5" },
-  { value: "bottom5", label: "Bottom 5" },
+  { value: "top5", label: "5 Teratas" },
+  { value: "bottom5", label: "5 Terbawah" },
   { value: "all", label: "Semua" },
 ];
 
@@ -162,34 +165,6 @@ function ComparisonMetricSelector({
         );
       })}
     </div>
-  );
-}
-
-function PreviewSimToggle({
-  active,
-  onToggle,
-  ariaLabel,
-}: {
-  active: boolean;
-  onToggle: () => void;
-  ariaLabel: string;
-}) {
-  return (
-    <button
-      type="button"
-      aria-pressed={active}
-      aria-label={ariaLabel}
-      onClick={onToggle}
-      title="Tampilkan simulasi data contoh untuk melihat preview multi-brand / 16 outlet"
-      className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full border text-[11px] font-semibold transition-colors cursor-pointer ${
-        active
-          ? "bg-[var(--warnbg)] text-[var(--warn)] border-[#8E8A22]/60"
-          : "bg-[var(--bg)] text-[var(--mut)] border-[var(--line)] hover:text-[var(--ink)] hover:border-[var(--brand)]/40"
-      }`}
-    >
-      <FlaskConical size={11} aria-hidden="true" />
-      <span>{active ? "Simulasi" : "Preview"}</span>
-    </button>
   );
 }
 
@@ -395,7 +370,8 @@ export function BrandComparisonCard({
         <PreviewSimToggle
           active={previewMock}
           onToggle={() => setPreviewMock((v) => !v)}
-          ariaLabel="Aktifkan preview simulasi 5 brand"
+          ariaLabel="Aktifkan pratinjau simulasi 5 brand"
+          title="Tampilkan simulasi data contoh untuk melihat pratinjau 5 brand"
         />
       }
     >
@@ -484,7 +460,7 @@ export function BrandComparisonCard({
                 </span>
                 <span className="text-[11px] font-medium text-[var(--brand)] mt-0.5">
                   {previewMock
-                    ? "+12,4% vs mgg lalu"
+                    ? "Simulasi 5 brand"
                     : `${activeBrandCount}/${sourceItems.length} brand aktif`}
                 </span>
               </div>
@@ -543,7 +519,7 @@ export function BrandComparisonCard({
 
               {/* Ringkasan metrik seimbang saat hanya 1 brand aktif (100%) */}
               {singleBrand && (
-                <dl className="grid grid-cols-3 gap-2 mt-3.5 pt-3 border-t border-[var(--line)]">
+                <dl className="grid grid-cols-2 sm:grid-cols-4 gap-2 mt-3.5 pt-3 border-t border-[var(--line)]">
                   <div className="rounded-[10px] bg-[#F7FAF7] border border-[#DCE4DC] px-2.5 py-2 min-w-0">
                     <dt className="text-[11px] text-[var(--mut)]">Transaksi</dt>
                     <dd className="text-[13.5px] font-bold text-[var(--ink)] tabular-nums mt-0.5">
@@ -564,6 +540,12 @@ export function BrandComparisonCard({
                       {formatRupiah(
                         computeAvgBasket(singleBrand.omzet, singleBrand.txCount)
                       )}
+                    </dd>
+                  </div>
+                  <div className="rounded-[10px] bg-[#F7FAF7] border border-[#DCE4DC] px-2.5 py-2 min-w-0">
+                    <dt className="text-[11px] text-[var(--mut)]">Poin Terbit</dt>
+                    <dd className="text-[13.5px] font-bold text-[var(--brand)] tabular-nums mt-0.5">
+                      {singleBrand.pointsEarned.toLocaleString("id-ID")} poin
                     </dd>
                   </div>
                 </dl>
@@ -660,7 +642,8 @@ export function OutletComparisonCard({
         <PreviewSimToggle
           active={previewMock}
           onToggle={() => setPreviewMock((v) => !v)}
-          ariaLabel="Aktifkan preview simulasi 16 outlet"
+          ariaLabel="Aktifkan pratinjau simulasi 16 outlet"
+          title="Tampilkan simulasi data contoh untuk melihat pratinjau 16 outlet"
         />
       }
     >
@@ -862,7 +845,7 @@ export function OutletComparisonCard({
                 <span>Menampilkan semua {sourceItems.length} outlet</span>
                 <span aria-hidden="true">·</span>
                 <span className="font-semibold text-[var(--brand)]">
-                  Ringkas ke Top 5
+                  Ringkas ke 5 Teratas
                 </span>
               </>
             ) : (

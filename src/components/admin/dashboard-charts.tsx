@@ -569,10 +569,12 @@ function CustomComparisonTooltip({
 function formatCompactCount(value: number): string {
   if (!Number.isFinite(value) || value <= 0) return "0";
   if (value >= 1_000_000) {
-    return `${Number((value / 1_000_000).toFixed(1))}M`;
+    const scaled = Number((value / 1_000_000).toFixed(1));
+    return `${scaled.toLocaleString("id-ID", { maximumFractionDigits: 1 })} jt`;
   }
   if (value >= 1_000) {
-    return `${Number((value / 1_000).toFixed(1))}K`;
+    const scaled = Number((value / 1_000).toFixed(1));
+    return `${scaled.toLocaleString("id-ID", { maximumFractionDigits: 1 })} rb`;
   }
   return value.toLocaleString("id-ID");
 }
@@ -664,13 +666,13 @@ export function BrandOutletComparisonChart({
 
       <div className="w-full overflow-x-auto pb-1">
         <div
-          style={{ height: 256, minWidth: minChartWidth }}
+          style={{ height: 268, minWidth: minChartWidth }}
           className="w-full min-w-0"
         >
           <ResponsiveContainer width="100%" height="100%">
             <BarChart
               data={data}
-              margin={{ top: 10, right: 12, left: -6, bottom: 26 }}
+              margin={{ top: 10, right: 12, left: -6, bottom: 38 }}
               barGap={6}
               barCategoryGap="24%"
             >

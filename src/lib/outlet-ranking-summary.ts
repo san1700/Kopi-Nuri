@@ -1,4 +1,5 @@
 import {
+  filterVisibleOutletsByActive,
   OUTLET_RANKING_MAX_TOTAL_SCORE,
   OUTLET_RANKING_SILVER_THRESHOLD,
   REPEAT_VISIT_DAILY_TARGET,
@@ -135,10 +136,5 @@ export function filterVisibleOutletRankings(
   onlyActive: boolean,
   selectedBranchId?: string
 ): OutletMonthlyRanking[] {
-  if (!onlyActive) return items;
-  return items.filter(
-    (item) =>
-      item.isActive ||
-      (selectedBranchId !== undefined && item.branchId === selectedBranchId)
-  );
+  return filterVisibleOutletsByActive(items, onlyActive, selectedBranchId);
 }

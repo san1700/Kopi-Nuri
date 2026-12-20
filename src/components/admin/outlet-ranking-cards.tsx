@@ -322,64 +322,73 @@ function StackedOutletScoreBar({ item }: { item: OutletMonthlyRanking }) {
   );
 }
 
-function OutletDrilldownTrigger({
+function InteractiveOutletCard({
   item,
   onSelectOutlet,
   buildOutletHref,
+  className,
+  children,
 }: {
   item: OutletMonthlyRanking;
   onSelectOutlet?: (brandId: string, branchId: string) => void;
   buildOutletHref?: (brandId: string, branchId: string) => string;
+  className: string;
+  children: React.ReactNode;
 }) {
   const href = buildOutletHref?.(item.brandId, item.branchId);
-  const labelClass =
-    "inline-flex items-center gap-1 text-[13px] font-semibold text-[var(--ink)] hover:text-[var(--brand)] focus-visible:outline-none focus-visible:underline text-left";
-
-  if (href) {
-    return (
-      <Link
-        href={href}
-        onClick={(e) => e.stopPropagation()}
-        className={labelClass}
-        title={`Filter dashboard ke ${item.branchName}`}
-      >
-        <span className="truncate">{item.branchName}</span>
-        <ChevronRight
-          size={13}
-          aria-hidden="true"
-          className="text-[var(--mut)] shrink-0"
-        />
-      </Link>
-    );
-  }
+  const focusRing =
+    "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand)]";
 
   if (onSelectOutlet) {
     return (
       <button
         type="button"
-        onClick={(e) => {
-          e.stopPropagation();
-          onSelectOutlet(item.brandId, item.branchId);
-        }}
-        className={`${labelClass} cursor-pointer`}
+        onClick={() => onSelectOutlet(item.brandId, item.branchId)}
         title={`Filter dashboard ke ${item.branchName}`}
+        className={`${className} ${focusRing} w-full text-left cursor-pointer`}
       >
-        <span className="truncate">{item.branchName}</span>
+        {children}
+      </button>
+    );
+  }
+
+  if (href) {
+    return (
+      <Link
+        href={href}
+        title={`Buka detail ${item.branchName}`}
+        className={`${className} ${focusRing}`}
+      >
+        {children}
+      </Link>
+    );
+  }
+
+  return <div className={className}>{children}</div>;
+}
+
+function OutletBranchHeading({
+  branchName,
+  interactive,
+}: {
+  branchName: string;
+  interactive: boolean;
+}) {
+  return (
+    <span
+      className={`inline-flex items-center gap-1 max-w-full text-[13px] font-semibold text-[var(--ink)] ${
+        interactive ? "group-hover:text-[var(--brand)] transition-colors" : ""
+      }`}
+      title={branchName}
+    >
+      <span className="truncate">{branchName}</span>
+      {interactive && (
         <ChevronRight
           size={13}
           aria-hidden="true"
           className="text-[var(--mut)] shrink-0"
         />
-      </button>
-    );
-  }
-
-  return (
-    <span
-      className="text-[13px] font-semibold text-[var(--ink)] truncate"
-      title={item.branchName}
-    >
-      {item.branchName}
+      )}
     </span>
   );
 }
@@ -459,12 +468,6 @@ export function GmOutletRankingSummaryCard({
   const isInteractive = Boolean(onSelectOutlet || buildOutletHref);
   const isSingleOutlet = visibleItems.length === 1;
 
-  const handleCardClick = (item: OutletMonthlyRanking) => {
-    if (onSelectOutlet) {
-      onSelectOutlet(item.brandId, item.branchId);
-    }
-  };
-
   return (
     <section
       aria-label="Rekap Peringkat Outlet"
@@ -538,16 +541,16 @@ export function GmOutletRankingSummaryCard({
             const rank = idx + 1;
 
             return (
-              <div
+              <InteractiveOutletCard
                 key={item.branchId}
-                onClick={
-                  onSelectOutlet ? () => handleCardClick(item) : undefined
-                }
+                item={item}
+                onSelectOutlet={onSelectOutlet}
+                buildOutletHref={buildOutletHref}
                 className={`group rounded-[16px] border p-4 transition-all ${
                   isSelected
                     ? "bg-[var(--mint)]/45 border-[var(--brand)]/50"
                     : "bg-[#F7FAF7] border-[#DCE4DC] hover:bg-[var(--card)] hover:border-[var(--brand)]"
-                } ${isInteractive ? "cursor-pointer" : ""} ${
+                } ${
                   isSingleOutlet
                     ? "grid grid-cols-1 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)_minmax(0,1fr)] items-center gap-4"
                     : "flex flex-col justify-between gap-3.5"
@@ -597,10 +600,9 @@ export function GmOutletRankingSummaryCard({
                     )}
                     <div className="min-w-0">
                       <div className="truncate">
-                        <OutletDrilldownTrigger
-                          item={item}
-                          onSelectOutlet={onSelectOutlet}
-                          buildOutletHref={buildOutletHref}
+                        <OutletBranchHeading
+                          branchName={item.branchName}
+                          interactive={isInteractive}
                         />
                       </div>
                       <div
@@ -618,7 +620,7 @@ export function GmOutletRankingSummaryCard({
                   <div className="rounded-[12px] bg-[var(--card)] border border-[var(--line)] px-3 py-2 min-w-0">
                     <div
                       className="text-[11px] font-medium text-[var(--mut)] truncate"
-                      title={`Target ≥${repeatDailyTarget} repeat/hari`}
+                      title={`Target ≥${repeatDailyTarget} kunjungan ulang/hari`}
                     >
                       Hari Hijau (≥{repeatDailyTarget}/hari)
                     </div>
@@ -643,7 +645,7 @@ export function GmOutletRankingSummaryCard({
                 <div className="rounded-[12px] bg-[var(--card)] border border-[var(--line)] px-3 py-2.5">
                   <OutletTotalScoreSummary item={item} />
                 </div>
-              </div>
+              </InteractiveOutletCard>
             );
           })}
         </div>
@@ -678,13 +680,13 @@ export function GmOutletRankingSummaryCard({
           {showInactiveDrawer && (
             <div className="mt-2.5 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
               {inactiveItems.map((item) => (
-                <div
+                <InteractiveOutletCard
                   key={item.branchId}
-                  onClick={
-                    onSelectOutlet ? () => handleCardClick(item) : undefined
-                  }
-                  className={`rounded-[12px] bg-[var(--bg)]/60 border border-[var(--line)] px-3 py-2.5 flex items-center justify-between gap-2 ${
-                    isInteractive ? "cursor-pointer hover:bg-[var(--in)]" : ""
+                  item={item}
+                  onSelectOutlet={onSelectOutlet}
+                  buildOutletHref={buildOutletHref}
+                  className={`group rounded-[12px] bg-[var(--bg)]/60 border border-[var(--line)] px-3 py-2.5 flex items-center justify-between gap-2 ${
+                    isInteractive ? "hover:bg-[var(--in)] transition-colors" : ""
                   }`}
                 >
                   <div className="flex items-center gap-2.5 min-w-0">
@@ -700,10 +702,9 @@ export function GmOutletRankingSummaryCard({
                       </span>
                     )}
                     <div className="min-w-0">
-                      <OutletDrilldownTrigger
-                        item={item}
-                        onSelectOutlet={onSelectOutlet}
-                        buildOutletHref={buildOutletHref}
+                      <OutletBranchHeading
+                        branchName={item.branchName}
+                        interactive={isInteractive}
                       />
                       <div
                         className="text-[11px] text-[var(--mut)] truncate"
@@ -714,7 +715,7 @@ export function GmOutletRankingSummaryCard({
                     </div>
                   </div>
                   <OutletTierBadge tier={item.tier} />
-                </div>
+                </InteractiveOutletCard>
               ))}
             </div>
           )}

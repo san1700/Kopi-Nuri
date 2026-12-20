@@ -1,6 +1,5 @@
 import assert from "node:assert/strict";
 import {
-  resolveComparisonDisplayMode,
   computeAvgBasket,
   sortComparisonItems,
   computeSharePct,
@@ -18,17 +17,7 @@ import {
 function runTests() {
   console.log("=== UJI HELPER PERBANDINGAN BRAND & OUTLET ===");
 
-  // 1. resolveComparisonDisplayMode
-  assert.equal(resolveComparisonDisplayMode(0), "empty");
-  assert.equal(resolveComparisonDisplayMode(-3), "empty");
-  assert.equal(resolveComparisonDisplayMode(Number.NaN), "empty");
-  assert.equal(resolveComparisonDisplayMode(Number.POSITIVE_INFINITY), "empty");
-  assert.equal(resolveComparisonDisplayMode(1), "spotlight");
-  assert.equal(resolveComparisonDisplayMode(2), "comparative");
-  assert.equal(resolveComparisonDisplayMode(16), "comparative");
-  console.log("✔ resolveComparisonDisplayMode lolos");
-
-  // 2. computeAvgBasket (aman terhadap nol & pembulatan integer Rupiah)
+  // 1. computeAvgBasket (aman terhadap nol & pembulatan integer Rupiah)
   assert.equal(computeAvgBasket(0, 0), 0);
   assert.equal(computeAvgBasket(150000, 0), 0);
   assert.equal(computeAvgBasket(150000, -2), 0);
@@ -186,11 +175,13 @@ function runTests() {
   assert.equal(computeBarRelativePct(32_500_000, 32_500_000), 100);
   assert.equal(computeBarRelativePct(16_250_000, 32_500_000), 50);
 
-  assert.equal(formatCompactComparisonCenterValue("omzet", 125_000_000), "Rp 125.0M");
-  assert.equal(formatCompactComparisonCenterValue("omzet", 50_000), "Rp 50K");
+  assert.equal(formatCompactComparisonCenterValue("omzet", 1_500_000_000), "Rp 1,5 M");
+  assert.equal(formatCompactComparisonCenterValue("omzet", 125_000_000), "Rp 125,0 jt");
+  assert.equal(formatCompactComparisonCenterValue("omzet", 50_000), "Rp 50 rb");
   assert.equal(formatCompactComparisonCenterValue("omzet", 0), "Rp 0");
   assert.equal(formatCompactComparisonCenterValue("txCount", 42), "42 tx");
-  assert.equal(formatCompactComparisonCenterValue("memberCount", 1250), "1.3K");
+  assert.equal(formatCompactComparisonCenterValue("txCount", 1650), "1,7 rb tx");
+  assert.equal(formatCompactComparisonCenterValue("memberCount", 1250), "1,3 rb");
   console.log("✔ sliceOutletsByRankScope, computeBarRelativePct & center formatter lolos");
 
   // 7. Mock preview datasets (5 brand & 16 outlet)

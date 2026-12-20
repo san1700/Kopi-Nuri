@@ -143,7 +143,6 @@ export interface DashboardData {
   brandComparisons?: Array<{
     brandId: string;
     brandName: string;
-    logoUrl?: string | null;
     isActive: boolean;
     memberCount: number;
     txCount: number;
@@ -155,7 +154,6 @@ export interface DashboardData {
     branchName: string;
     brandId: string;
     brandName: string;
-    brandLogoUrl?: string | null;
     isActive: boolean;
     memberCount: number;
     txCount: number;
@@ -779,13 +777,13 @@ export function DashboardClient({ data }: { data: DashboardData }) {
                 <div className="shrink-0">
                   <MiniDonutGauge
                     percentage={redemptionRatePct}
-                    ariaLabel={`Redemption rate ${redemptionRatePct.toFixed(1)}%`}
+                    ariaLabel={`Rasio tukar ${redemptionRatePct.toFixed(1)}%`}
                   />
                 </div>
               </div>
 
               <div className="text-[11.5px] font-normal text-[var(--mut)] truncate">
-                Redemption rate{" "}
+                Rasio tukar{" "}
                 <span className="font-semibold text-[var(--ink)] tabular-nums">
                   {redemptionRatePct.toFixed(1)}%
                 </span>{" "}
@@ -915,7 +913,7 @@ export function DashboardClient({ data }: { data: DashboardData }) {
 
             <div className="mb-2.5 p-3.5 rounded-[16px] bg-[#E8F3EB] border border-[#CFE3D4] grid grid-cols-2 gap-3">
               <div className="min-w-0">
-                <div className="text-[12px] font-medium text-[var(--mut)] leading-snug">
+                <div className="text-[12px] font-medium text-[#425548] leading-snug">
                   Terkirim bulan ini
                 </div>
                 <div className="text-[21px] font-bold tracking-[-0.02em] leading-tight text-[var(--ink)] tabular-nums mt-1">
@@ -923,13 +921,13 @@ export function DashboardClient({ data }: { data: DashboardData }) {
                 </div>
               </div>
               <div className="min-w-0">
-                <div className="text-[12px] font-medium text-[var(--mut)] leading-snug">
+                <div className="text-[12px] font-medium text-[#425548] leading-snug">
                   Biaya bulan ini
                 </div>
                 <div className="text-[21px] font-bold tracking-[-0.02em] leading-tight text-[var(--ink)] tabular-nums mt-1">
                   {formatRupiah(waThisMonth?.estimatedCost ?? 0)}
                 </div>
-                <div className="text-[11px] font-normal text-[var(--mut)] mt-0.5">
+                <div className="text-[11px] font-normal text-[#425548] mt-0.5">
                   Perkiraan
                 </div>
               </div>
