@@ -3,8 +3,10 @@
 import React, { useMemo, useState } from "react";
 import Link from "next/link";
 import {
+  ArrowUpRight,
   Award,
   CalendarCheck2,
+  Check,
   ChevronDown,
   ChevronRight,
   Store,
@@ -22,7 +24,6 @@ import {
   resolveRepeatDailyTarget,
 } from "@/lib/outlet-ranking-summary";
 import {
-  DataTable,
   EmptyState,
   StatusPill,
   SwitchToggle,
@@ -392,10 +393,8 @@ function OutletActiveStatusPill({ isActive }: { isActive: boolean }) {
 
 function OutletTotalScoreSummary({
   item,
-  compactLabels = false,
 }: {
   item: OutletMonthlyRanking;
-  compactLabels?: boolean;
 }) {
   const segments = computeStackedScoreSegments({
     repeatScore: item.repeatScore,
@@ -405,19 +404,18 @@ function OutletTotalScoreSummary({
 
   return (
     <div className="space-y-1.5">
-      <div className="flex items-center justify-between gap-2 text-[13px] font-bold text-[var(--ink)] tabular-nums">
-        <span>
-          {item.totalScore}{" "}
-          <span className="text-[11.5px] font-normal text-[var(--mut)]">
-            / {item.maxTotalScore}
+      <div className="flex items-baseline justify-between gap-2 tabular-nums">
+        <span className="text-[11.5px] font-medium text-[var(--mut)]">
+          Total Skor
+        </span>
+        <div className="flex items-baseline gap-1.5">
+          <span className="text-[15px] font-bold text-[var(--ink)]">
+            {item.totalScore}
           </span>
-        </span>
-        <span className="text-[11px] font-medium text-[var(--mut)]">
-          {compactLabels
-            ? `${item.repeatScore} + ${item.newMemberScore}`
-            : `${item.repeatScore} hijau + ${item.newMemberScore} baru`}{" "}
-          ({Math.round(segments.totalPct)}%)
-        </span>
+          <span className="text-[11.5px] font-medium text-[var(--mut)]">
+            / {item.maxTotalScore} ({Math.round(segments.totalPct)}%)
+          </span>
+        </div>
       </div>
       <StackedOutletScoreBar item={item} />
     </div>
@@ -425,7 +423,7 @@ function OutletTotalScoreSummary({
 }
 
 /**
- * Rekap Peringkat Outlet seluruh outlet dalam scope untuk Dashboard GM.
+ * Rekap Peringkat Outlet modern untuk Dashboard GM.
  */
 export function GmOutletRankingSummaryCard({
   items,
@@ -458,8 +456,9 @@ export function GmOutletRankingSummaryCard({
 
   const monthLabel = items[0]?.monthLabel ?? "Bulan Berjalan";
   const isInteractive = Boolean(onSelectOutlet || buildOutletHref);
+  const isSingleOutlet = visibleItems.length === 1;
 
-  const handleCardOrRowClick = (item: OutletMonthlyRanking) => {
+  const handleCardClick = (item: OutletMonthlyRanking) => {
     if (onSelectOutlet) {
       onSelectOutlet(item.brandId, item.branchId);
     }
@@ -471,7 +470,7 @@ export function GmOutletRankingSummaryCard({
       className="mt-4 bg-[var(--card)] border border-[var(--line)] rounded-[20px] px-5 py-[18px] min-w-0"
       style={{ boxShadow: "var(--sh)" }}
     >
-      <div className="flex flex-wrap items-start justify-between gap-3 mb-3">
+      <div className="flex flex-wrap items-start justify-between gap-3 mb-4">
         <div className="min-w-0">
           <h2 className="text-[16.5px] font-bold tracking-[-0.02em] text-[var(--ink)] flex items-center gap-2">
             <Trophy
@@ -488,14 +487,10 @@ export function GmOutletRankingSummaryCard({
               )
             </span>
           </h2>
-          <p className="text-[12px] text-[var(--mut)] mt-0.5">
-            Periode evaluasi bulanan: {monthLabel} (WIB) · Putih 0–99 · Silver
-            100–149 · Gold 150
-          </p>
+          <p className="text-[12px] text-[var(--mut)] mt-0.5">{monthLabel}</p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5">
-          {/* Chip ringkasan hanya menghitung outlet aktif */}
           <div
             className="flex flex-wrap items-center gap-1.5 text-[11.5px] tabular-nums"
             aria-label="Ringkasan peringkat outlet aktif"
@@ -519,189 +514,130 @@ export function GmOutletRankingSummaryCard({
         </div>
       </div>
 
-      {/* Legenda Stacked Dual-Segment Bar */}
-      <div className="flex flex-wrap items-center justify-between gap-2 text-[11.5px] text-[var(--mut)] mb-3 pb-2.5 border-b border-[var(--line)]">
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
-          <span className="inline-flex items-center gap-1.5">
-            <span
-              aria-hidden="true"
-              className="w-2.5 h-2.5 rounded-xs bg-[#1E6B35] shrink-0"
-            />
-            <span>Hari Hijau (maks 75)</span>
-          </span>
-          <span className="inline-flex items-center gap-1.5">
-            <span
-              aria-hidden="true"
-              className="w-2.5 h-2.5 rounded-xs bg-[#727912] shrink-0"
-            />
-            <span>Member Baru (maks 75)</span>
-          </span>
-        </div>
-        <span className="tabular-nums">
-          Penanda ambang: 100 Silver · 150 Gold
-        </span>
-      </div>
-
-      {/* Tampilan Mobile (< md): kartu ringkas vertikal tanpa scroll horizontal */}
-      <div className="md:hidden space-y-2.5">
-        {visibleItems.length === 0 ? (
-          <EmptyState
-            icon={<Store size={22} />}
-            title="Belum ada outlet aktif pada filter ini"
-            description={
-              inactiveCount > 0
-                ? `Terdapat ${inactiveCount} outlet Tahap 2 / Nonaktif di bawah.`
-                : "Sesuaikan filter brand atau outlet di atas."
-            }
-          />
-        ) : (
-          visibleItems.map((item, idx) => {
+      {visibleItems.length === 0 ? (
+        <EmptyState
+          icon={<Store size={22} />}
+          title="Belum ada outlet aktif pada filter ini"
+          description={
+            inactiveCount > 0
+              ? `Terdapat ${inactiveCount} outlet nonaktif di bawah.`
+              : "Sesuaikan filter brand atau outlet di atas."
+          }
+        />
+      ) : (
+        <div
+          className={
+            isSingleOutlet
+              ? "grid grid-cols-1"
+              : "grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3"
+          }
+        >
+          {visibleItems.map((item, idx) => {
             const isSelected = selectedBranchId === item.branchId;
+            const rank = idx + 1;
 
             return (
               <div
                 key={item.branchId}
                 onClick={
-                  onSelectOutlet
-                    ? () => handleCardOrRowClick(item)
-                    : undefined
+                  onSelectOutlet ? () => handleCardClick(item) : undefined
                 }
-                className={`rounded-[14px] border p-3.5 space-y-2.5 transition-colors ${
+                className={`group rounded-[16px] border p-4 transition-all ${
                   isSelected
                     ? "bg-[var(--mint)]/45 border-[var(--brand)]/50"
-                    : "bg-[var(--bg)]/55 border-[var(--line)]"
-                } ${isInteractive ? "cursor-pointer hover:bg-[var(--in)]" : ""}`}
+                    : "bg-[#F7FAF7] border-[#DCE4DC] hover:bg-[var(--card)] hover:border-[var(--brand)]"
+                } ${isInteractive ? "cursor-pointer" : ""} ${
+                  isSingleOutlet
+                    ? "grid grid-cols-1 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)_minmax(0,1fr)] items-center gap-4"
+                    : "flex flex-col justify-between gap-3.5"
+                }`}
               >
-                <div className="flex items-start justify-between gap-2">
-                  <div className="min-w-0">
-                    <div className="flex items-center gap-1.5">
-                      <span className="text-[11.5px] font-bold text-[var(--mut)] tabular-nums shrink-0">
-                        #{idx + 1}
+                {/* Identitas Outlet & Peringkat */}
+                <div className="min-w-0 flex flex-col gap-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2 min-w-0">
+                      <span className="inline-flex items-center justify-center h-6 min-w-[26px] px-2 rounded-full bg-[var(--card)] border border-[var(--line)] text-[11px] font-bold text-[var(--mut)] tabular-nums shrink-0">
+                        #{rank}
                       </span>
+                      <OutletTierBadge tier={item.tier} />
+                      {!item.isActive && (
+                        <OutletActiveStatusPill isActive={false} />
+                      )}
+                    </div>
+
+                    {isInteractive && (
+                      <span className="inline-flex items-center gap-1 text-[11.5px] font-semibold text-[var(--brand)] shrink-0">
+                        {isSelected ? (
+                          <>
+                            <Check size={12} aria-hidden="true" />
+                            <span>Terpilih</span>
+                          </>
+                        ) : (
+                          <>
+                            <span>Filter outlet</span>
+                            <ArrowUpRight size={12} aria-hidden="true" />
+                          </>
+                        )}
+                      </span>
+                    )}
+                  </div>
+
+                  <div className="min-w-0">
+                    <div className="truncate">
                       <OutletDrilldownTrigger
                         item={item}
                         onSelectOutlet={onSelectOutlet}
                         buildOutletHref={buildOutletHref}
                       />
                     </div>
-                    <div className="flex flex-wrap items-center gap-1.5 mt-1">
-                      <span className="text-[11.5px] text-[var(--mut)]">
-                        {item.brandName}
-                      </span>
-                      {!item.isActive && <OutletActiveStatusPill isActive={false} />}
+                    <div
+                      className="text-[12px] text-[var(--mut)] truncate mt-0.5"
+                      title={item.brandName}
+                    >
+                      {item.brandName}
                     </div>
                   </div>
-                  <OutletTierBadge tier={item.tier} />
                 </div>
 
-                <div className="grid grid-cols-2 gap-2 text-[12px] tabular-nums">
-                  <div className="rounded-[10px] bg-[var(--card)] border border-[var(--line)] px-2.5 py-2">
-                    <div className="text-[11px] text-[var(--mut)]">
-                      Hari Hijau (≥{repeatDailyTarget} repeat)
+                {/* Dua Kartu Metrik Inti */}
+                <div className="grid grid-cols-2 gap-2.5 tabular-nums">
+                  <div className="rounded-[12px] bg-[var(--card)] border border-[var(--line)] px-3 py-2 min-w-0">
+                    <div
+                      className="text-[11px] font-medium text-[var(--mut)] truncate"
+                      title={`Target ≥${repeatDailyTarget} repeat/hari`}
+                    >
+                      Hari Hijau (≥{repeatDailyTarget}/hari)
                     </div>
-                    <div className="text-[13.5px] font-bold text-[var(--ink)] mt-0.5">
+                    <div className="text-[15px] font-bold text-[var(--ink)] mt-0.5">
                       {item.greenDaysCount} hari
                     </div>
                   </div>
-                  <div className="rounded-[10px] bg-[var(--card)] border border-[var(--line)] px-2.5 py-2">
-                    <div className="text-[11px] text-[var(--mut)]">
+                  <div className="rounded-[12px] bg-[var(--card)] border border-[var(--line)] px-3 py-2 min-w-0">
+                    <div className="text-[11px] font-medium text-[var(--mut)] truncate">
                       Member Baru
                     </div>
-                    <div className="text-[13.5px] font-bold text-[var(--ink)] mt-0.5">
-                      {item.newMembersCount} / {item.newMembersTarget}
+                    <div className="text-[15px] font-bold text-[var(--ink)] mt-0.5">
+                      {item.newMembersCount}{" "}
+                      <span className="text-[12px] font-medium text-[var(--mut)]">
+                        / {item.newMembersTarget}
+                      </span>
                     </div>
                   </div>
                 </div>
 
-                <OutletTotalScoreSummary item={item} />
+                {/* Total Skor & Stacked Bar */}
+                <div className="rounded-[12px] bg-[var(--card)] border border-[var(--line)] px-3 py-2.5">
+                  <OutletTotalScoreSummary item={item} />
+                </div>
               </div>
             );
-          })
-        )}
-      </div>
-
-      {/* Tampilan Desktop (>= md): DataTable terstruktur */}
-      <div className="hidden md:block">
-        <DataTable
-          columns={[
-            "#",
-            "Outlet",
-            "Peringkat",
-            `Hari Hijau (≥${repeatDailyTarget} repeat)`,
-            "Member Baru (bulan ini)",
-            "Total Skor",
-          ]}
-          isEmpty={visibleItems.length === 0}
-          empty={
-            <EmptyState
-              icon={<Store size={22} />}
-              title="Belum ada outlet aktif pada filter ini"
-              description={
-                inactiveCount > 0
-                  ? `Terdapat ${inactiveCount} outlet Tahap 2 / Nonaktif pada bagian lipat di bawah.`
-                  : "Sesuaikan filter brand/outlet atau matikan filter 'Hanya outlet aktif'."
-              }
-            />
-          }
-        >
-          {visibleItems.map((item, idx) => {
-            const isSelected = selectedBranchId === item.branchId;
-
-            return (
-              <tr
-                key={item.branchId}
-                onClick={
-                  onSelectOutlet
-                    ? () => handleCardOrRowClick(item)
-                    : undefined
-                }
-                className={`transition-colors ${
-                  isSelected
-                    ? "bg-[var(--mint)]/45"
-                    : "hover:bg-[var(--in)]/55"
-                } ${isInteractive ? "cursor-pointer" : ""}`}
-              >
-                <td className="px-3.5 py-2.5 align-middle text-[12px] font-semibold text-[var(--mut)] tabular-nums">
-                  {idx + 1}
-                </td>
-                <td className="px-3.5 py-2.5 align-middle min-w-[190px]">
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    <OutletDrilldownTrigger
-                      item={item}
-                      onSelectOutlet={onSelectOutlet}
-                      buildOutletHref={buildOutletHref}
-                    />
-                    <OutletActiveStatusPill isActive={item.isActive} />
-                  </div>
-                  <div className="text-[11.5px] text-[var(--mut)]">
-                    {item.brandName}
-                  </div>
-                </td>
-                <td className="px-3.5 py-2.5 align-middle whitespace-nowrap">
-                  <OutletTierBadge tier={item.tier} />
-                </td>
-                <td className="px-3.5 py-2.5 align-middle whitespace-nowrap tabular-nums">
-                  <span className="text-[13px] font-semibold text-[var(--ink)]">
-                    {item.greenDaysCount} hari
-                  </span>
-                </td>
-                <td className="px-3.5 py-2.5 align-middle whitespace-nowrap tabular-nums">
-                  <span className="text-[13px] font-semibold text-[var(--ink)]">
-                    {item.newMembersCount} / {item.newMembersTarget} member
-                  </span>
-                </td>
-                <td className="px-3.5 py-2.5 align-middle min-w-[185px]">
-                  <OutletTotalScoreSummary item={item} compactLabels />
-                </td>
-              </tr>
-            );
           })}
-        </DataTable>
-      </div>
+        </div>
+      )}
 
-      {/* Bagian lipat khusus Outlet Tahap 2 / Nonaktif saat mode fokus aktif */}
+      {/* Bagian lipat khusus Outlet Nonaktif */}
       {onlyActive && inactiveCount > 0 && (
-        <div className="mt-3.5 border-t border-[var(--line)] pt-3">
+        <div className="mt-3.5 pt-3 border-t border-[var(--line)]">
           <button
             type="button"
             aria-expanded={showInactiveDrawer}
@@ -714,7 +650,7 @@ export function GmOutletRankingSummaryCard({
                 className="text-[var(--mut)] shrink-0"
                 aria-hidden="true"
               />
-              <span>Tahap 2 / Nonaktif ({inactiveCount})</span>
+              <span>Outlet nonaktif ({inactiveCount})</span>
             </span>
             <ChevronDown
               size={16}
@@ -731,14 +667,10 @@ export function GmOutletRankingSummaryCard({
                 <div
                   key={item.branchId}
                   onClick={
-                    onSelectOutlet
-                      ? () => handleCardOrRowClick(item)
-                      : undefined
+                    onSelectOutlet ? () => handleCardClick(item) : undefined
                   }
                   className={`rounded-[12px] bg-[var(--bg)]/60 border border-[var(--line)] px-3 py-2.5 flex items-center justify-between gap-2 ${
-                    isInteractive
-                      ? "cursor-pointer hover:bg-[var(--in)]"
-                      : ""
+                    isInteractive ? "cursor-pointer hover:bg-[var(--in)]" : ""
                   }`}
                 >
                   <div className="min-w-0">
@@ -749,15 +681,12 @@ export function GmOutletRankingSummaryCard({
                     />
                     <div
                       className="text-[11px] text-[var(--mut)] truncate"
-                      title={`${item.brandName} · Skor ${item.totalScore}/${item.maxTotalScore}`}
+                      title={item.brandName}
                     >
-                      {item.brandName} · Skor {item.totalScore}/
-                      {item.maxTotalScore}
+                      {item.brandName}
                     </div>
                   </div>
-                  <div className="flex items-center gap-1.5 shrink-0">
-                    <OutletTierBadge tier={item.tier} />
-                  </div>
+                  <OutletTierBadge tier={item.tier} />
                 </div>
               ))}
             </div>
