@@ -13,12 +13,9 @@ import {
 } from "@/lib/dashboard-metrics";
 import {
   Users,
-  ShoppingBag,
   Wallet,
   Coins,
   Gift,
-  History,
-  Plus,
   Trophy,
   MessageCircle,
   Layers,
@@ -54,6 +51,10 @@ import {
   GmOutletRankingSummaryCard,
   SmOutletRankingCard,
 } from "@/components/admin/outlet-ranking-cards";
+import {
+  RecentActivitiesCard,
+  type RecentActivityItem,
+} from "@/components/admin/recent-activities-card";
 import type { OutletMonthlyRanking } from "@/lib/outlet-ranking";
 
 export interface DashboardData {
@@ -123,15 +124,7 @@ export interface DashboardData {
     balance: number;
     level: string;
   }>;
-  recentActivities: Array<{
-    id: string;
-    type: "EARN" | "REDEEM" | "BONUS" | "ADJUST";
-    points: number;
-    note: string | null;
-    createdAt: string | Date;
-    member: { name: string; code: string };
-    branch?: { name: string } | null;
-  }>;
+  recentActivities: RecentActivityItem[];
   waSummary: {
     SENT: number;
     FAILED: number;
@@ -180,19 +173,6 @@ function LevelPill({ level }: { level: string }) {
   const variant =
     level === "Platinum" ? "success" : level === "Gold" ? "warn" : "neutral";
   return <StatusPill variant={variant}>{level}</StatusPill>;
-}
-
-function getActivityIcon(type: "EARN" | "REDEEM" | "BONUS" | "ADJUST") {
-  switch (type) {
-    case "BONUS":
-      return <Plus size={16} strokeWidth={1.85} />;
-    case "REDEEM":
-      return <Gift size={16} strokeWidth={1.75} />;
-    case "EARN":
-      return <ShoppingBag size={16} strokeWidth={1.75} />;
-    default:
-      return <History size={16} strokeWidth={1.75} />;
-  }
 }
 
 export function DashboardClient({ data }: { data: DashboardData }) {
@@ -945,70 +925,11 @@ export function DashboardClient({ data }: { data: DashboardData }) {
           )}
         </div>
 
-        <div
-          className="bg-[var(--card)] border border-[var(--line)] rounded-[20px] px-5 py-[18px] min-w-0"
-          style={{ boxShadow: "var(--sh)" }}
-        >
-          <div className="flex items-center justify-between gap-2 mb-3">
-            <h2 className="text-[16.5px] font-bold tracking-[-0.02em] text-[var(--ink)]">
-              5 aktivitas terbaru
-            </h2>
-            <Link
-              href="/admin/riwayat"
-              className="text-[13px] font-semibold text-[var(--brand)] hover:underline"
-            >
-              Lihat semua
-            </Link>
-          </div>
-
-          {recentActivities.length === 0 ? (
-            <EmptyState
-              icon={<History size={24} />}
-              title="Belum ada aktivitas poin"
-              description="Aktivitas belanja, bonus, dan penukaran akan muncul di sini."
-            />
-          ) : (
-            <div className="divide-y divide-[var(--line)]">
-              {recentActivities.map((act) => (
-                <div
-                  key={act.id}
-                  className="grid grid-cols-[34px_1fr_auto] items-center gap-3 py-2.5 first:pt-0 last:pb-0"
-                >
-                  <div className="w-[34px] h-[34px] rounded-[10px] bg-[var(--mint)] text-[var(--brand)] grid place-items-center shrink-0">
-                    {getActivityIcon(act.type)}
-                  </div>
-                  <div className="min-w-0">
-                    <div
-                      className="text-[13px] font-medium text-[var(--ink)] truncate"
-                      title={`${act.member.name} — ${act.note || act.type}`}
-                    >
-                      {act.member.name} — {act.note || act.type}
-                    </div>
-                    <small className="block text-[var(--mut)] text-[11px] font-normal tabular-nums mt-0.5">
-                      {new Date(act.createdAt).toLocaleString("id-ID", {
-                        timeZone: "Asia/Jakarta",
-                        day: "2-digit",
-                        month: "short",
-                        hour: "2-digit",
-                        minute: "2-digit",
-                      })}
-                    </small>
-                  </div>
-                  <span
-                    className={`text-[13px] font-semibold whitespace-nowrap tabular-nums text-right min-w-[84px] ${
-                      act.points >= 0
-                        ? "text-[var(--brand)]"
-                        : "text-[var(--bad)]"
-                    }`}
-                  >
-                    {act.points >= 0 ? "+" : ""}
-                    {act.points.toLocaleString("id-ID")} poin
-                  </span>
-                </div>
-              ))}
-            </div>
-          )}
-        </div>
+        <RecentActivitiesCard
+          activities={recentActivities}
+          role={role}
+          scopedBranchId={scope.branchId}
+        />
       </section>
 
       {/* Rekap Peringkat Outlet + Perbandingan Antar Brand & Outlet (Khusus GM) */}

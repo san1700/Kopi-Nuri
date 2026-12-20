@@ -34,6 +34,8 @@ import {
 interface GmDrilldownViewProps {
   mode: "member" | "ledger";
   pageTitle: string;
+  initialBrandId?: string;
+  initialBranchId?: string;
   renderOutletContent: (ctx: {
     brandId: string;
     brandName: string;
@@ -88,20 +90,28 @@ function BrandAvatar({
 export function GmDrilldownView({
   mode,
   pageTitle,
+  initialBrandId,
+  initialBranchId,
   renderOutletContent,
 }: GmDrilldownViewProps) {
-  const [selectedBrandId, setSelectedBrandId] = useState<string | null>(null);
-  const [selectedBranchId, setSelectedBranchId] = useState<string | null>(null);
+  const [selectedBrandId, setSelectedBrandId] = useState<string | null>(
+    initialBrandId ?? null
+  );
+  const [selectedBranchId, setSelectedBranchId] = useState<string | null>(
+    initialBrandId && initialBranchId ? initialBranchId : null
+  );
 
   const [brandCards, setBrandCards] = useState<GmBrandCard[]>([]);
   const [loadingBrands, setLoadingBrands] = useState(true);
 
   const [outletData, setOutletData] = useState<GmOutletCardsResult | null>(null);
-  const [loadingOutlets, setLoadingOutlets] = useState(false);
+  const [loadingOutlets, setLoadingOutlets] = useState(Boolean(initialBrandId));
 
   const [outletSummary, setOutletSummary] =
     useState<OutletSummaryAndTop10 | null>(null);
-  const [loadingSummary, setLoadingSummary] = useState(false);
+  const [loadingSummary, setLoadingSummary] = useState(
+    Boolean(initialBrandId && initialBranchId)
+  );
 
   useEffect(() => {
     let isMounted = true;
@@ -119,10 +129,47 @@ export function GmDrilldownView({
       .finally(() => {
         if (isMounted) setLoadingBrands(false);
       });
+
+    if (initialBrandId) {
+      getGmOutletCardsByBrand(initialBrandId)
+        .then((res) => {
+          if (isMounted) setOutletData(res);
+        })
+        .catch((err: unknown) => {
+          if (isMounted) {
+            toast.error(
+              err instanceof Error ? err.message : "Gagal memuat daftar Outlet"
+            );
+          }
+        })
+        .finally(() => {
+          if (isMounted) setLoadingOutlets(false);
+        });
+
+      if (initialBranchId) {
+        getOutletSummaryAndTop10(initialBranchId)
+          .then((res) => {
+            if (isMounted) setOutletSummary(res);
+          })
+          .catch((err: unknown) => {
+            if (isMounted) {
+              toast.error(
+                err instanceof Error
+                  ? err.message
+                  : "Gagal memuat ringkasan Outlet"
+              );
+            }
+          })
+          .finally(() => {
+            if (isMounted) setLoadingSummary(false);
+          });
+      }
+    }
+
     return () => {
       isMounted = false;
     };
-  }, []);
+  }, [initialBrandId, initialBranchId]);
 
   const handleSelectBrand = useCallback((brandId: string) => {
     setSelectedBrandId(brandId);
