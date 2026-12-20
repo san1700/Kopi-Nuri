@@ -118,3 +118,20 @@ export function nowJakarta(): Date {
   );
 }
 
+/**
+ * Ambil inisial 2 huruf dari nama member untuk avatar leaderboard.
+ */
+export function getMemberInitials(name: string): string {
+  const words = name
+    .trim()
+    .split(/\s+/)
+    .map((w) => w.replace(/[^a-zA-Z0-9]/g, ""))
+    .filter(Boolean);
+
+  if (words.length === 0) return "MB";
+  if (words.length === 1) {
+    return words[0].slice(0, 2).toUpperCase();
+  }
+  return `${words[0][0]}${words[1][0]}`.toUpperCase();
+}
+
