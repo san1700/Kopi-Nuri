@@ -1,7 +1,6 @@
 "use client";
 
 import React, { useMemo, useState } from "react";
-import Image from "next/image";
 import { Building2, FlaskConical, Store } from "lucide-react";
 import {
   Cell,
@@ -506,9 +505,9 @@ export function BrandComparisonCard({
                   return (
                     <li
                       key={b.brandId}
-                      className="py-2.5 first:pt-0 last:pb-0 flex items-center justify-between gap-3"
+                      className="py-2.5 first:pt-0 last:pb-0"
                     >
-                      <div className="min-w-0 flex-1">
+                      <div className="min-w-0">
                         <div className="flex items-center gap-2 min-w-0">
                           <span
                             className="inline-flex items-center justify-center h-5 min-w-[26px] px-1.5 rounded-full text-[11px] font-bold tabular-nums shrink-0"
@@ -537,18 +536,6 @@ export function BrandComparisonCard({
                           <span>{formatMetricValue(metric, value)}</span>
                         </div>
                       </div>
-
-                      {b.logoUrl && (
-                        <span className="w-8 h-8 rounded-[8px] bg-white border border-[var(--line)] p-0.5 flex items-center justify-center shrink-0 overflow-hidden">
-                          <Image
-                            src={b.logoUrl}
-                            alt={b.brandName}
-                            width={26}
-                            height={26}
-                            className="object-contain w-full h-full"
-                          />
-                        </span>
-                      )}
                     </li>
                   );
                 })}
@@ -756,17 +743,6 @@ export function OutletComparisonCard({
                         <span className="text-[12px] font-bold text-[var(--mut)] tabular-nums shrink-0">
                           #{rank}
                         </span>
-                        {o.brandLogoUrl && (
-                          <span className="w-5 h-5 rounded-[5px] bg-white border border-[var(--line)] p-0.5 flex items-center justify-center shrink-0 overflow-hidden">
-                            <Image
-                              src={o.brandLogoUrl}
-                              alt={o.brandName}
-                              width={16}
-                              height={16}
-                              className="object-contain w-full h-full"
-                            />
-                          </span>
-                        )}
                         <span
                           className="text-[13px] font-semibold text-[var(--ink)] truncate"
                           title={`${o.branchName} — ${o.brandName}`}
