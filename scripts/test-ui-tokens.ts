@@ -341,8 +341,8 @@ function runTests() {
   );
   assert.match(
     comparisons,
-    /Sorotan Pilot/,
-    "dashboard-comparisons must use Bahasa Indonesia 'Sorotan Pilot' badge"
+    /Hanya brand aktif/,
+    "dashboard-comparisons must use concise 'Hanya brand aktif' toggle label"
   );
   assert.match(
     comparisons,
