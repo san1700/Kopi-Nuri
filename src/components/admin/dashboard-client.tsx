@@ -936,9 +936,14 @@ export function DashboardClient({ data }: { data: DashboardData }) {
       {isGM && (
         <>
           <GmOutletRankingSummaryCard items={outletRankings} />
-          <section className="grid grid-cols-1 lg:grid-cols-2 gap-4 mt-4">
+          <section className="grid grid-cols-1 lg:grid-cols-2 gap-4 mt-4 items-stretch">
             <BrandComparisonCard items={brandComparisons} periodLabel={period.label} />
-            <OutletComparisonCard items={outletComparisons} periodLabel={period.label} />
+            <OutletComparisonCard
+              items={outletComparisons}
+              periodLabel={period.label}
+              selectedBranchId={scope.branchId !== "ALL" ? scope.branchId : undefined}
+              onSelectOutlet={handleScopeChange}
+            />
           </section>
         </>
       )}
