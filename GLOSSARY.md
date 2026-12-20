@@ -29,8 +29,16 @@ Bukti klaim Reward yang dipilih dan disimpan secara mandiri oleh Member melalui 
 _Avoid_: Kupon, Tiket
 
 **Level Member**:
-Tingkatan loyalitas individu Member per Brand (`Silver`, `Gold`, `Platinum`) yang dihitung dari akumulasi total poin yang pernah diperoleh.
-_Avoid_: Peringkat Outlet, Tier SM
+Tingkatan loyalitas individu Member per Brand (`Silver`, `Gold`, `Platinum`) yang dihitung dari Perolehan Poin.
+_Avoid_: Tier, Peringkat Outlet, Tier SM
+
+**Perolehan Poin**:
+Akumulasi total poin positif yang pernah dikumpulkan Member sepanjang waktu sebagai penentu Level Member dan peringkat loyalitas.
+_Avoid_: Saldo Poin, Total Poin
+
+**Saldo Poin**:
+Sisa poin aktif milik Member yang belum ditukar menjadi Voucher atau Penukaran langsung.
+_Avoid_: Perolehan Poin, Tier
 
 **Peringkat Outlet**:
 Tingkatan kinerja operasional outlet dan Store Manager per bulan (`Putih`, `Silver`, `Gold`) berdasarkan indikator kunjungan ulang Member harian dan penambahan Member baru bulanan.
