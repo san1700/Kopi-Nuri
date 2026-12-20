@@ -856,10 +856,7 @@ export function DashboardClient({ data }: { data: DashboardData }) {
 
       {/* Top 5 Member + 5 Aktivitas Terbaru */}
       <section className="grid grid-cols-1 lg:grid-cols-2 gap-4 mt-4">
-        <TopMembersCard
-          members={topMembers}
-          showBranchMeta={isGM && scope.branchId === "ALL"}
-        />
+        <TopMembersCard members={topMembers} />
 
         <RecentActivitiesCard
           activities={recentActivities}

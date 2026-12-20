@@ -2,7 +2,7 @@
 
 import React from "react";
 import Link from "next/link";
-import { ChevronRight, Trophy } from "lucide-react";
+import { ArrowUpRight, Crown, MapPin, Trophy } from "lucide-react";
 import { EmptyState, StatusPill } from "@/components/ui/kopi-ui";
 
 export interface TopMemberItem {
@@ -62,62 +62,72 @@ export function buildMemberDrilldownHref(member: {
   return qs ? `/admin/member?${qs}` : "/admin/member";
 }
 
-function LevelPill({ level }: { level: string }) {
+function LevelPill({
+  level,
+  onDark = false,
+}: {
+  level: string;
+  onDark?: boolean;
+}) {
+  if (onDark) {
+    const darkClasses =
+      level === "Platinum"
+        ? "bg-[#DDF3E4] text-[#0E4A22] border-[#9FD5AE]"
+        : level === "Gold"
+        ? "bg-[#F6F3D4] text-[#5C5208] border-[#DFD893]"
+        : "bg-[#F3F5F1] text-[#12261A] border-[#DCE4DC]";
+    return (
+      <span
+        className={`inline-flex items-center px-2.5 py-0.5 rounded-full border text-[11.5px] font-semibold leading-4 whitespace-nowrap ${darkClasses}`}
+      >
+        {level}
+      </span>
+    );
+  }
+
   const variant =
     level === "Platinum" ? "success" : level === "Gold" ? "warn" : "neutral";
   return <StatusPill variant={variant}>{level}</StatusPill>;
 }
 
-function getPodiumStyles(rank: number) {
-  if (rank === 1) {
-    return {
-      row: "bg-[var(--mint)]/45 border-[var(--brand)]/30 hover:border-[var(--brand)]",
-      rankBadge: "bg-[#FEF3C7] text-[#78350F] border-[#D97706]/50",
-      avatar: "bg-[var(--brand)] text-white border border-[var(--brand)]",
-      barFill: "bg-[var(--brand)]",
-    };
-  }
+function getRunnerUpCardStyles(rank: number) {
   if (rank === 2) {
     return {
-      row: "bg-[var(--in)]/70 border-[var(--line)] hover:border-[var(--brand)]",
-      rankBadge: "bg-[#E2E8F0] text-[#1E293B] border-[#64748B]/45",
-      avatar: "bg-[#1F4E2D] text-white border border-[#1F4E2D]",
-      barFill: "bg-[#246A3D]",
+      card: "bg-[#F7FAF7] border-[#DCE4DC] hover:border-[var(--brand)] hover:bg-[var(--card)]",
+      rankBadge: "bg-[#E8EBE6] text-[#1F2E24] border-[#8A978E]",
+      avatar: "bg-[#174A2E] text-white",
     };
   }
   if (rank === 3) {
     return {
-      row: "bg-[var(--in)]/45 border-[var(--line)] hover:border-[var(--brand)]",
+      card: "bg-[#FAFBF8] border-[#DCE4DC] hover:border-[var(--brand)] hover:bg-[var(--card)]",
       rankBadge: "bg-[#FDE8D8] text-[#7C2D12] border-[#C2410C]/45",
-      avatar: "bg-[var(--mint)] text-[var(--brand)] border border-[var(--brand)]/30",
-      barFill: "bg-[#2B7646]",
+      avatar: "bg-[var(--mint)] text-[var(--brand)] border border-[#B8DEC4]",
     };
   }
   return {
-    row: "bg-[var(--card)] border-[var(--line)] hover:border-[var(--brand)]",
-    rankBadge: "bg-[var(--in)] text-[var(--mut)] border-[var(--line)]",
+    card: "bg-[var(--card)] border-[var(--line)] hover:border-[var(--brand)]",
+    rankBadge: "bg-[var(--in)] text-[var(--ink)] border-[var(--line)]",
     avatar: "bg-[var(--in)] text-[var(--ink)] border border-[var(--line)]",
-    barFill: "bg-[#357E4F]",
   };
 }
 
 export function TopMembersCard({
   members,
-  showBranchMeta = false,
   allMembersHref = "/admin/member",
 }: {
   members: TopMemberItem[];
-  showBranchMeta?: boolean;
   allMembersHref?: string;
 }) {
-  const topTotalEarned = members[0]?.totalEarned ?? 0;
+  const champion = members[0] ?? null;
+  const runnersUp = members.slice(1);
 
   return (
     <div
       className="bg-[var(--card)] border border-[var(--line)] rounded-[20px] px-5 py-[18px] min-w-0 flex flex-col"
       style={{ boxShadow: "var(--sh)" }}
     >
-      <div className="flex items-start justify-between gap-2 mb-3">
+      <div className="flex items-start justify-between gap-2 mb-3.5">
         <div className="min-w-0">
           <h2 className="text-[16.5px] font-bold tracking-[-0.02em] text-[var(--ink)] flex items-center gap-2">
             <Trophy
@@ -129,7 +139,7 @@ export function TopMembersCard({
             <span>Top 5 member</span>
           </h2>
           <p className="text-[12px] font-normal text-[var(--mut)] mt-0.5">
-            Peringkat keseluruhan
+            Peringkat keseluruhan · Nama, Level Member &amp; Outlet
           </p>
         </div>
         <Link
@@ -140,131 +150,137 @@ export function TopMembersCard({
         </Link>
       </div>
 
-      {members.length === 0 ? (
+      {!champion ? (
         <EmptyState
           icon={<Trophy size={24} />}
           title="Belum ada peringkat member"
           description="Daftarkan member dan catat transaksi pertama di kasir."
         />
       ) : (
-        <div className="flex-1">
-          <div
-            aria-hidden="true"
-            className="hidden sm:grid sm:grid-cols-[minmax(0,1fr)_96px_138px] sm:items-center sm:gap-3 px-3 pb-2 mb-2 border-b border-[var(--line)] text-[11.5px] font-medium text-[var(--mut)]"
+        <div className="flex-1 flex flex-col gap-2.5">
+          {/* Kartu Hero Peringkat #1 */}
+          <Link
+            href={buildMemberDrilldownHref(champion)}
+            className="group relative overflow-hidden rounded-[18px] bg-gradient-to-br from-[#10331F] to-[#174A2E] border border-[#1E6B35] p-4 text-white transition-all hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand)]"
+            aria-label={`Peringkat 1: ${champion.name}, Level Member ${champion.level}, Outlet ${champion.branchName || "-"}. Buka data member.`}
           >
-            <span>Member</span>
-            <span className="text-center">Level Member</span>
-            <span className="text-right">Perolehan Poin</span>
-          </div>
+            <div className="flex items-start justify-between gap-3 mb-3">
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-[#FEF3C7] text-[#78350F] border border-[#D97706]/50 text-[11px] font-bold tracking-tight">
+                <Crown size={12} strokeWidth={2.2} aria-hidden="true" />
+                <span>Peringkat #1</span>
+              </span>
+              <div className="flex items-center gap-2 shrink-0">
+                <LevelPill level={champion.level} onDark />
+                <ArrowUpRight
+                  size={15}
+                  aria-hidden="true"
+                  className="text-[#B8D2C0] group-hover:text-white group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-all"
+                />
+              </div>
+            </div>
 
-          <ol
-            aria-label="Peringkat Top 5 member berdasarkan perolehan poin"
-            className="space-y-2"
-          >
-            {members.map((m, idx) => {
-              const rank = idx + 1;
-              const podium = getPodiumStyles(rank);
-              const pct = computeLeaderboardProportionPct(
-                m.totalEarned,
-                topTotalEarned
-              );
-              const initials = getMemberInitials(m.name);
-              const href = buildMemberDrilldownHref(m);
+            <div className="flex items-center gap-3 min-w-0">
+              <span
+                aria-hidden="true"
+                className="w-11 h-11 rounded-[14px] bg-[#E2F2E7] text-[#10331F] text-[14px] font-bold grid place-items-center shrink-0 shadow-xs"
+              >
+                {getMemberInitials(champion.name)}
+              </span>
+              <div className="min-w-0 flex-1">
+                <div
+                  className="text-[16px] font-bold tracking-[-0.015em] text-white truncate"
+                  title={champion.name}
+                >
+                  {champion.name}
+                </div>
+                <div
+                  className="mt-0.5 flex items-center gap-1.5 text-[12px] font-medium text-[#D5EAD9] min-w-0"
+                  title={champion.branchName || "Outlet belum ditentukan"}
+                >
+                  <MapPin
+                    size={13}
+                    strokeWidth={1.85}
+                    className="text-[#A8D5B5] shrink-0"
+                    aria-hidden="true"
+                  />
+                  <span className="truncate">
+                    {champion.branchName || "Outlet belum ditentukan"}
+                  </span>
+                </div>
+              </div>
+            </div>
+          </Link>
 
-              return (
-                <li key={m.id}>
-                  <Link
-                    href={href}
-                    className={`group block rounded-[14px] border px-3 py-2.5 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand)] ${podium.row}`}
-                    aria-label={`Peringkat ${rank}: ${m.name}, Level Member ${m.level}, Perolehan Poin ${m.totalEarned.toLocaleString("id-ID")}, Saldo Poin ${m.balance.toLocaleString("id-ID")}. Buka data member.`}
-                  >
-                    <div className="flex flex-col sm:grid sm:grid-cols-[minmax(0,1fr)_96px_138px] sm:items-center gap-2 sm:gap-3">
+          {/* Grid Kartu Peringkat #2–#5 */}
+          {runnersUp.length > 0 && (
+            <ol
+              aria-label="Daftar peringkat Top 2 hingga 5 member"
+              className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 flex-1"
+            >
+              {runnersUp.map((m, idx) => {
+                const rank = idx + 2;
+                const styles = getRunnerUpCardStyles(rank);
+                const initials = getMemberInitials(m.name);
+
+                return (
+                  <li key={m.id} className="min-w-0">
+                    <Link
+                      href={buildMemberDrilldownHref(m)}
+                      className={`group h-full flex flex-col justify-between gap-2.5 rounded-[16px] border p-3.5 transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand)] ${styles.card}`}
+                      aria-label={`Peringkat ${rank}: ${m.name}, Level Member ${m.level}, Outlet ${m.branchName || "-"}. Buka data member.`}
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span
+                          className={`inline-flex items-center justify-center h-6 min-w-[26px] px-2 rounded-full border text-[11px] font-bold tabular-nums ${styles.rankBadge}`}
+                        >
+                          #{rank}
+                        </span>
+                        <div className="flex items-center gap-1.5 min-w-0">
+                          <LevelPill level={m.level} />
+                          <ArrowUpRight
+                            size={13}
+                            aria-hidden="true"
+                            className="text-[var(--mut)] group-hover:text-[var(--brand)] group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-all shrink-0"
+                          />
+                        </div>
+                      </div>
+
                       <div className="flex items-center gap-2.5 min-w-0">
                         <span
-                          className={`w-6 h-6 rounded-[8px] border text-[11.5px] font-bold grid place-items-center tabular-nums shrink-0 ${podium.rankBadge}`}
-                        >
-                          {rank}
-                        </span>
-                        <span
                           aria-hidden="true"
-                          className={`w-9 h-9 rounded-[11px] text-[12px] font-bold grid place-items-center shrink-0 tracking-tight ${podium.avatar}`}
+                          className={`w-9 h-9 rounded-[11px] text-[12px] font-bold grid place-items-center shrink-0 tracking-tight ${styles.avatar}`}
                         >
                           {initials}
                         </span>
                         <div className="min-w-0 flex-1">
                           <div
-                            className="text-[13.5px] font-semibold text-[var(--ink)] truncate group-hover:text-[var(--brand)] transition-colors"
+                            className="text-[13.5px] font-bold text-[var(--ink)] truncate group-hover:text-[var(--brand)] transition-colors"
                             title={m.name}
                           >
                             {m.name}
                           </div>
-                          <div className="text-[11.5px] font-normal text-[var(--mut)] flex flex-wrap items-center gap-x-1.5 gap-y-0.5 tabular-nums">
-                            <span className="font-mono">{m.code}</span>
-                            <span aria-hidden="true">·</span>
-                            <span>
-                              Saldo {m.balance.toLocaleString("id-ID")} poin
+                          <div
+                            className="mt-0.5 flex items-center gap-1 text-[11.5px] font-normal text-[var(--mut)] min-w-0"
+                            title={m.branchName || "Outlet belum ditentukan"}
+                          >
+                            <MapPin
+                              size={12}
+                              strokeWidth={1.75}
+                              className="shrink-0"
+                              aria-hidden="true"
+                            />
+                            <span className="truncate">
+                              {m.branchName || "Outlet belum ditentukan"}
                             </span>
-                            {showBranchMeta && m.branchName ? (
-                              <>
-                                <span aria-hidden="true">·</span>
-                                <span
-                                  className="truncate max-w-[130px]"
-                                  title={m.branchName}
-                                >
-                                  {m.branchName}
-                                </span>
-                              </>
-                            ) : null}
                           </div>
                         </div>
                       </div>
-
-                      <div className="flex items-center justify-between gap-2 pl-[70px] sm:pl-0 sm:contents">
-                        <div className="flex items-center gap-1.5 sm:justify-center whitespace-nowrap">
-                          <span className="text-[11px] font-medium text-[var(--mut)] sm:hidden">
-                            Level Member:
-                          </span>
-                          <LevelPill level={m.level} />
-                        </div>
-
-                        <div className="text-right whitespace-nowrap flex items-center justify-end gap-1.5">
-                          <div>
-                            <div className="text-[13.5px] font-bold text-[var(--ink)] tabular-nums">
-                              {m.totalEarned.toLocaleString("id-ID")} poin
-                            </div>
-                            <div className="text-[10.5px] font-normal text-[var(--mut)] sm:hidden">
-                              Perolehan Poin
-                            </div>
-                          </div>
-                          <ChevronRight
-                            size={14}
-                            aria-hidden="true"
-                            className="text-[var(--mut)] group-hover:text-[var(--brand)] group-hover:translate-x-0.5 transition-all shrink-0"
-                          />
-                        </div>
-                      </div>
-                    </div>
-
-                    <div className="mt-2 sm:pl-[74px]">
-                      <div
-                        role="progressbar"
-                        aria-valuenow={pct}
-                        aria-valuemin={0}
-                        aria-valuemax={100}
-                        aria-label={`Proporsi perolehan poin ${m.name}: ${pct}% dari peringkat teratas`}
-                        className="h-1.5 w-full rounded-full bg-[var(--in)] border border-[var(--line)] overflow-hidden"
-                      >
-                        <div
-                          className={`h-full rounded-full transition-all ${podium.barFill}`}
-                          style={{ width: `${pct}%` }}
-                        />
-                      </div>
-                    </div>
-                  </Link>
-                </li>
-              );
-            })}
-          </ol>
+                    </Link>
+                  </li>
+                );
+              })}
+            </ol>
+          )}
         </div>
       )}
     </div>

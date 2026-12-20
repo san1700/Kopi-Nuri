@@ -376,11 +376,6 @@ function runTests() {
   );
   assert.match(
     topMembersCard,
-    /role="progressbar"/,
-    "TopMembersCard proportion bar must expose role='progressbar'"
-  );
-  assert.match(
-    topMembersCard,
     /aria-hidden="true"/,
     "Decorative avatar/icons in TopMembersCard must carry aria-hidden='true'"
   );
