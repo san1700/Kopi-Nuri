@@ -133,16 +133,16 @@ export function AdjustPointsModal({
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-xs">
-      <div className="bg-white dark:bg-kopi-dark-card w-full max-w-lg rounded-2xl border border-gray-100 dark:border-gray-800 shadow-xl overflow-hidden animate-in fade-in zoom-in-95 duration-150">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 min-[380px]:p-4 bg-black/50 backdrop-blur-xs">
+      <div className="bg-white w-full max-w-lg rounded-2xl border border-gray-100 shadow-xl max-h-[92dvh] overflow-y-auto animate-in fade-in zoom-in-95 duration-150">
         {/* Header Modal */}
-        <div className="flex items-center justify-between px-6 py-4 border-b border-gray-100 dark:border-gray-800 bg-gray-50/50 dark:bg-gray-800/50">
-          <div className="flex items-center gap-2.5">
-            <div className="w-9 h-9 rounded-xl bg-amber-500/10 text-amber-600 dark:text-amber-400 flex items-center justify-center">
+        <div className="flex items-center justify-between gap-2 px-4 min-[380px]:px-6 py-3.5 border-b border-gray-100 bg-gray-50/95 sticky top-0 z-10 backdrop-blur-xs">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <div className="w-9 h-9 rounded-xl bg-amber-500/10 text-amber-600 flex items-center justify-center shrink-0">
               <SlidersHorizontal size={20} />
             </div>
-            <div>
-              <h2 className="font-bold text-base text-gray-900 dark:text-gray-100">
+            <div className="min-w-0">
+              <h2 className="font-bold text-base text-gray-900 truncate">
                 Koreksi Poin (ADJUST)
               </h2>
               <p className="text-xs text-gray-500">
@@ -151,21 +151,23 @@ export function AdjustPointsModal({
             </div>
           </div>
           <button
+            type="button"
             onClick={onClose}
-            className="p-1.5 text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 rounded-lg transition-colors"
+            aria-label="Tutup koreksi poin"
+            className="w-10 h-10 min-w-[40px] min-h-[40px] flex items-center justify-center text-gray-500 hover:text-gray-700 hover:bg-gray-100 rounded-lg transition-colors shrink-0 cursor-pointer"
           >
             <X size={18} />
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} className="p-6 space-y-5">
+        <form onSubmit={handleSubmit} className="p-4 min-[380px]:p-6 space-y-4 sm:space-y-5">
           {/* 1. Pencarian Member */}
           <div className="space-y-2">
-            <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300">
+            <label className="block text-xs font-semibold text-gray-700">
               Pilih Member
             </label>
-            <div className="flex gap-2">
-              <div className="relative flex-1">
+            <div className="flex flex-col min-[380px]:flex-row gap-2">
+              <div className="relative flex-1 min-w-0">
                 <Search
                   className="absolute left-3.5 top-3 text-gray-400"
                   size={16}
@@ -181,14 +183,14 @@ export function AdjustPointsModal({
                     }
                   }}
                   placeholder="Ketik kode (mis. MBR-000001) atau nomor HP..."
-                  className="w-full pl-9 pr-3 py-2.5 bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl text-xs text-gray-900 dark:text-gray-100 focus:ring-2 focus:ring-kopi-green focus:border-transparent transition-colors"
+                  className="w-full pl-9 pr-3 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-xs text-gray-900 focus:ring-2 focus:ring-kopi-green focus:border-transparent transition-colors"
                 />
               </div>
               <button
                 type="button"
                 onClick={handleSearchMember}
                 disabled={searchingMember}
-                className="px-4 py-2.5 bg-kopi-green hover:bg-kopi-green/90 text-white rounded-xl text-xs font-semibold flex items-center gap-1.5 transition-colors shrink-0 disabled:opacity-50"
+                className="min-h-[42px] px-4 py-2.5 bg-kopi-green hover:bg-kopi-green/90 text-white rounded-xl text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors shrink-0 disabled:opacity-50 cursor-pointer"
               >
                 {searchingMember ? (
                   <Loader2 size={14} className="animate-spin" />
@@ -201,25 +203,25 @@ export function AdjustPointsModal({
 
             {/* Selected Member Card Preview */}
             {selectedMember && (
-              <div className="mt-2 p-3.5 bg-emerald-50/70 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800/60 rounded-xl flex items-center justify-between">
-                <div className="flex items-center gap-3">
-                  <div className="w-8 h-8 rounded-full bg-emerald-600 text-white flex items-center justify-center font-bold text-xs">
+              <div className="mt-2 p-3.5 bg-emerald-50/70 border border-emerald-200 rounded-xl flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-3 min-w-0">
+                  <div className="w-8 h-8 rounded-full bg-emerald-600 text-white flex items-center justify-center font-bold text-xs shrink-0">
                     <UserCheck size={16} />
                   </div>
-                  <div>
-                    <p className="text-xs font-bold text-gray-900 dark:text-gray-100">
+                  <div className="min-w-0">
+                    <p className="text-xs font-bold text-gray-900 truncate">
                       {selectedMember.name}
                     </p>
-                    <p className="text-[11px] font-mono text-emerald-700 dark:text-emerald-400">
+                    <p className="text-[11px] font-mono text-emerald-700">
                       {selectedMember.code}
                     </p>
                   </div>
                 </div>
-                <div className="text-right">
+                <div className="text-right shrink-0">
                   <span className="text-[10px] text-gray-500 uppercase tracking-wider block">
                     Saldo Saat Ini
                   </span>
-                  <span className="text-sm font-extrabold text-emerald-700 dark:text-emerald-300">
+                  <span className="text-sm font-extrabold text-emerald-700">
                     {selectedMember.balance} pts
                   </span>
                 </div>
@@ -229,17 +231,17 @@ export function AdjustPointsModal({
 
           {/* 2. Jenis Penyesuaian (+ / -) */}
           <div className="space-y-1.5">
-            <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300">
+            <label className="block text-xs font-semibold text-gray-700">
               Arah Penyesuaian
             </label>
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 min-[360px]:grid-cols-2 gap-2.5 sm:gap-3">
               <button
                 type="button"
                 onClick={() => setPointsType("ADD")}
-                className={`py-2 px-3 rounded-xl border text-xs font-bold flex items-center justify-center gap-2 transition-all ${
+                className={`min-h-[42px] py-2 px-3 rounded-xl border text-xs font-bold flex items-center justify-center gap-2 transition-all cursor-pointer ${
                   pointsType === "ADD"
                     ? "bg-emerald-600 text-white border-emerald-600 shadow-xs"
-                    : "bg-gray-50 dark:bg-gray-800 text-gray-700 dark:text-gray-300 border-gray-200 dark:border-gray-700"
+                    : "bg-gray-50 text-gray-700 border-gray-200"
                 }`}
               >
                 <span>➕ Tambah Poin</span>
@@ -247,10 +249,10 @@ export function AdjustPointsModal({
               <button
                 type="button"
                 onClick={() => setPointsType("SUBTRACT")}
-                className={`py-2 px-3 rounded-xl border text-xs font-bold flex items-center justify-center gap-2 transition-all ${
+                className={`min-h-[42px] py-2 px-3 rounded-xl border text-xs font-bold flex items-center justify-center gap-2 transition-all cursor-pointer ${
                   pointsType === "SUBTRACT"
                     ? "bg-red-600 text-white border-red-600 shadow-xs"
-                    : "bg-gray-50 dark:bg-gray-800 text-gray-700 dark:text-gray-300 border-gray-200 dark:border-gray-700"
+                    : "bg-gray-50 text-gray-700 border-gray-200"
                 }`}
               >
                 <span>➖ Kurangi Poin</span>
@@ -260,7 +262,7 @@ export function AdjustPointsModal({
 
           {/* 3. Jumlah Poin */}
           <div className="space-y-1.5">
-            <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300">
+            <label className="block text-xs font-semibold text-gray-700">
               Jumlah Poin
             </label>
             <div className="relative">
@@ -276,14 +278,14 @@ export function AdjustPointsModal({
                 onChange={(e) => setPointsInput(e.target.value)}
                 placeholder="Contoh: 50"
                 required
-                className="w-full pl-9 pr-3 py-2.5 bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl text-sm font-semibold text-gray-900 dark:text-gray-100 focus:ring-2 focus:ring-kopi-green focus:border-transparent transition-colors"
+                className="w-full pl-9 pr-3 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-sm font-semibold text-gray-900 focus:ring-2 focus:ring-kopi-green focus:border-transparent transition-colors"
               />
             </div>
           </div>
 
           {/* 4. Alasan Koreksi (Wajib) */}
           <div className="space-y-1.5">
-            <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300">
+            <label className="block text-xs font-semibold text-gray-700">
               Alasan Koreksi <span className="text-kopi-coral">*</span>
             </label>
             <textarea
@@ -292,7 +294,7 @@ export function AdjustPointsModal({
               placeholder="Jelaskan alasan koreksi (mis. Kompensasi pesanan lambat, pembatalan transaksi #TRX-..., dsb)"
               rows={3}
               required
-              className="w-full px-3.5 py-2.5 bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl text-xs text-gray-900 dark:text-gray-100 focus:ring-2 focus:ring-kopi-green focus:border-transparent transition-colors"
+              className="w-full px-3.5 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-xs text-gray-900 focus:ring-2 focus:ring-kopi-green focus:border-transparent transition-colors"
             />
           </div>
 
@@ -301,8 +303,8 @@ export function AdjustPointsModal({
             <div
               className={`p-3.5 rounded-xl border text-xs space-y-1.5 ${
                 isNegativeBalance
-                  ? "bg-red-50 dark:bg-red-950/40 border-red-200 dark:border-red-800 text-red-700 dark:text-red-300"
-                  : "bg-gray-50 dark:bg-gray-800 border-gray-200 dark:border-gray-700 text-gray-600 dark:text-gray-300"
+                  ? "bg-red-50 border-red-200 text-red-700"
+                  : "bg-gray-50 border-gray-200 text-gray-600"
               }`}
             >
               <div className="flex justify-between font-medium">
@@ -319,7 +321,7 @@ export function AdjustPointsModal({
                   {deltaPoints > 0 ? `+${deltaPoints}` : deltaPoints} pts
                 </span>
               </div>
-              <div className="border-t border-gray-200 dark:border-gray-700 pt-1.5 flex justify-between font-bold text-sm text-gray-900 dark:text-gray-100">
+              <div className="border-t border-gray-200 pt-1.5 flex justify-between font-bold text-sm text-gray-900">
                 <span>Estimasi Saldo Akhir:</span>
                 <span
                   className={`font-mono ${
@@ -330,7 +332,7 @@ export function AdjustPointsModal({
                 </span>
               </div>
               {isNegativeBalance && (
-                <div className="flex items-center gap-1.5 text-[11px] font-semibold text-red-600 dark:text-red-400 pt-1">
+                <div className="flex items-center gap-1.5 text-[11px] font-semibold text-red-600 pt-1">
                   <AlertCircle size={14} className="shrink-0" />
                   <span>Koreksi ditolak karena saldo akan menjadi negatif!</span>
                 </div>
@@ -339,12 +341,12 @@ export function AdjustPointsModal({
           )}
 
           {/* Footer Buttons */}
-          <div className="flex items-center justify-end gap-3 pt-3 border-t border-gray-100 dark:border-gray-800">
+          <div className="flex flex-wrap items-center justify-end gap-2.5 sm:gap-3 pt-3 border-t border-gray-100">
             <button
               type="button"
               onClick={onClose}
               disabled={submitting}
-              className="px-4 py-2 border border-gray-200 dark:border-gray-700 text-xs font-semibold text-gray-700 dark:text-gray-300 rounded-xl hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors"
+              className="min-h-[42px] px-4 py-2 border border-gray-200 text-xs font-semibold text-gray-700 rounded-xl hover:bg-gray-50 transition-colors cursor-pointer"
             >
               Batal
             </button>
@@ -357,7 +359,7 @@ export function AdjustPointsModal({
                 !reason.trim() ||
                 isNegativeBalance
               }
-              className="px-5 py-2 bg-amber-600 hover:bg-amber-700 disabled:opacity-50 text-white text-xs font-bold rounded-xl shadow-xs flex items-center gap-2 transition-colors"
+              className="min-h-[42px] px-5 py-2 bg-amber-600 hover:bg-amber-700 disabled:opacity-50 text-white text-xs font-bold rounded-xl shadow-xs flex items-center gap-2 transition-colors cursor-pointer"
             >
               {submitting ? (
                 <>

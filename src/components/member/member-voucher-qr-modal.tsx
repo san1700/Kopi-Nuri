@@ -42,20 +42,20 @@ export function MemberVoucherQrModal({
       role="dialog"
       aria-modal="true"
       aria-label={`QR Voucher ${voucher.voucherCode}`}
-      className="fixed inset-0 bg-black/80 backdrop-blur-md z-50 flex flex-col items-center justify-center p-5 animate-in fade-in duration-150"
+      className="fixed inset-0 bg-black/80 backdrop-blur-md z-50 flex flex-col items-center justify-center pt-14 pb-4 px-3.5 min-[380px]:p-5 animate-in fade-in duration-150"
       onClick={onClose}
     >
       <button
         type="button"
         onClick={onClose}
         aria-label="Tutup QR Voucher"
-        className="absolute top-5 right-5 w-10 h-10 rounded-full bg-white/15 text-white flex items-center justify-center hover:bg-white/25 transition-colors cursor-pointer"
+        className="absolute top-3 right-3 min-[380px]:top-5 min-[380px]:right-5 w-10 h-10 min-w-[40px] min-h-[40px] rounded-full bg-white/15 text-white flex items-center justify-center hover:bg-white/25 transition-colors cursor-pointer"
       >
         <X className="w-5 h-5" />
       </button>
 
       <div
-        className="bg-white rounded-[24px] p-5 flex flex-col items-center shadow-2xl max-w-xs w-full text-center"
+        className="bg-white rounded-[24px] p-4 min-[380px]:p-5 flex flex-col items-center shadow-2xl max-w-xs w-full text-center max-h-[92dvh] overflow-y-auto"
         onClick={(e) => e.stopPropagation()}
       >
         <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-[#E9F6EE] text-[#1F5C2E] mb-2">
@@ -85,10 +85,10 @@ export function MemberVoucherQrModal({
             <img
               src={voucher.qrDataUrl}
               alt={`QR Voucher ${voucher.voucherCode}`}
-              className="w-56 h-56 object-contain block"
+              className="w-48 h-48 min-[380px]:w-56 min-[380px]:h-56 object-contain block"
             />
           ) : (
-            <div className="w-56 h-56 flex items-center justify-center bg-stone-100 text-stone-400 rounded-xl">
+            <div className="w-48 h-48 min-[380px]:w-56 min-[380px]:h-56 flex items-center justify-center bg-stone-100 text-stone-400 rounded-xl">
               <QrCode className="w-12 h-12" />
             </div>
           )}
@@ -99,14 +99,14 @@ export function MemberVoucherQrModal({
             <span className="block text-[10px] font-bold uppercase tracking-wider text-stone-500">
               Kode Voucher
             </span>
-            <span className="font-mono text-[18px] font-black tracking-widest text-stone-900 select-all">
+            <span className="font-mono text-[16px] min-[380px]:text-[18px] font-black tracking-widest text-stone-900 select-all truncate block">
               {voucher.voucherCode}
             </span>
           </div>
           <button
             type="button"
             onClick={handleCopy}
-            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-[10px] bg-white border border-stone-200 text-[11.5px] font-bold text-stone-700 hover:bg-stone-50 cursor-pointer shrink-0"
+            className="min-h-[38px] inline-flex items-center gap-1 px-2.5 py-1.5 rounded-[10px] bg-white border border-stone-200 text-[11.5px] font-bold text-stone-700 hover:bg-stone-50 cursor-pointer shrink-0"
           >
             {copied ? (
               <Check className="w-3.5 h-3.5 text-emerald-600" />
@@ -133,7 +133,7 @@ export function MemberVoucherQrModal({
             <Link
               href="/member/voucher"
               onClick={onClose}
-              className="w-full inline-flex items-center justify-center gap-1.5 py-2.5 rounded-[12px] bg-[#1F5C2E] text-white text-[13px] font-bold hover:opacity-95"
+              className="w-full min-h-[44px] inline-flex items-center justify-center gap-1.5 py-2.5 rounded-[12px] bg-[#1F5C2E] text-white text-[13px] font-bold hover:opacity-95"
             >
               Lihat Voucher Saya
               <ArrowRight className="w-4 h-4" />
@@ -142,7 +142,7 @@ export function MemberVoucherQrModal({
           <button
             type="button"
             onClick={onClose}
-            className="w-full py-2.5 rounded-[12px] border border-stone-200 bg-stone-50 text-stone-700 text-[13px] font-bold hover:bg-stone-100 cursor-pointer"
+            className="w-full min-h-[44px] py-2.5 rounded-[12px] border border-stone-200 bg-stone-50 text-stone-700 text-[13px] font-bold hover:bg-stone-100 cursor-pointer"
           >
             Tutup
           </button>
