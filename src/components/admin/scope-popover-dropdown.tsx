@@ -67,14 +67,14 @@ export function ScopePopoverDropdown({
         aria-haspopup="listbox"
         aria-expanded={open}
         onClick={() => setOpen((prev) => !prev)}
-        className={`inline-flex items-center justify-between gap-2 min-h-[40px] md:min-h-0 rounded-[12px] px-3.5 py-2 text-[13px] md:text-[13.5px] font-medium border transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand)]/35 ${
+        className={`inline-flex items-center justify-between gap-2 min-h-[44px] lg:min-h-0 rounded-[12px] px-3.5 py-2 text-[13px] lg:text-[13.5px] font-medium border transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand)]/35 ${
           open
             ? "bg-[var(--in)] border-[var(--brand)]/45 text-[var(--ink)]"
             : "bg-[var(--card)] border-[var(--line)] text-[var(--ink)] hover:border-[var(--brand)]/40"
         }`}
         style={!open ? { boxShadow: "var(--sh)" } : undefined}
       >
-        <span className="max-w-[140px] sm:max-w-[160px] truncate">
+        <span className="max-w-[140px] sm:max-w-[170px] truncate">
           {selectedOption?.title}
         </span>
         <ChevronDown
@@ -96,7 +96,7 @@ export function ScopePopoverDropdown({
           <div
             role="listbox"
             aria-label={ariaLabel}
-            className={`fixed inset-x-3 bottom-3 max-h-[75vh] sm:max-h-none sm:bottom-auto sm:inset-x-auto sm:right-0 sm:top-full sm:mt-2.5 sm:w-[420px] ${panelWidthClass} z-50 rounded-[20px] sm:rounded-[16px] border border-[var(--line)] bg-[var(--card)] p-3 sm:p-2.5 flex flex-col`}
+            className={`fixed inset-x-3 bottom-3 max-h-[75dvh] sm:max-h-none sm:bottom-auto sm:inset-x-auto sm:right-0 sm:top-full sm:mt-2.5 sm:w-[420px] ${panelWidthClass} z-50 rounded-[20px] sm:rounded-[16px] border border-[var(--line)] bg-[var(--card)] p-3 pb-[max(0.75rem,env(safe-area-inset-bottom,0.75rem))] sm:p-2.5 flex flex-col`}
             style={{
               boxShadow:
                 "0 12px 36px -8px rgba(16, 51, 31, 0.25), 0 4px 12px -2px rgba(16, 51, 31, 0.08)",
@@ -111,7 +111,7 @@ export function ScopePopoverDropdown({
                 type="button"
                 onClick={() => setOpen(false)}
                 aria-label="Tutup pilihan"
-                className="w-8 h-8 rounded-full bg-[var(--in)] text-[var(--mut)] grid place-items-center"
+                className="w-10 h-10 min-w-[40px] min-h-[40px] rounded-full bg-[var(--in)] text-[var(--mut)] grid place-items-center cursor-pointer"
               >
                 <X size={16} />
               </button>

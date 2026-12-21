@@ -34,7 +34,7 @@ export function PageHeaderProvider({ children }: { children: React.ReactNode }) 
 
   useEffect(() => {
     if (typeof window === "undefined" || !window.matchMedia) return;
-    const mq = window.matchMedia("(min-width: 768px)");
+    const mq = window.matchMedia("(min-width: 1024px)");
     const sync = () => setIsDesktop(mq.matches);
     sync();
     mq.addEventListener("change", sync);
@@ -103,13 +103,13 @@ export function PageHeaderBridge({
           <h1
             className={
               titleClassName ??
-              "text-[20px] sm:text-[24px] md:text-[31px] font-bold tracking-[-0.025em] text-[var(--ink)] leading-[1.2] text-balance"
+              "text-[20px] sm:text-[24px] lg:text-[31px] font-bold tracking-[-0.025em] text-[var(--ink)] leading-[1.2] text-balance"
             }
           >
             {title}
           </h1>
           {subtitle && (
-            <p className="text-[12.5px] md:text-[13.5px] font-normal leading-[1.4] text-[var(--mut)] mt-0.5 text-pretty">
+            <p className="text-[12.5px] lg:text-[13.5px] font-normal leading-[1.4] text-[var(--mut)] mt-0.5 text-pretty">
               {subtitle}
             </p>
           )}
