@@ -91,7 +91,7 @@ function LevelBadge({ level }: { level: string }) {
   };
   return (
     <span
-      className={`text-[11px] font-bold px-3 py-0.5 rounded-full border backdrop-blur-md shadow-xs ${
+      className={`shrink-0 text-[11px] font-bold px-3 py-0.5 rounded-full border backdrop-blur-md shadow-xs ${
         colors[level] ?? colors.Silver
       }`}
     >
@@ -249,33 +249,33 @@ export default function BerandaPage() {
         <div
           role="dialog"
           aria-modal="true"
-          className="fixed inset-0 bg-black/80 backdrop-blur-md z-50 flex flex-col items-center justify-center p-6 animate-in fade-in duration-200"
+          className="fixed inset-0 bg-black/80 backdrop-blur-md z-50 flex flex-col items-center justify-center p-4 sm:p-6 animate-in fade-in duration-200"
           onClick={() => setQrOpen(false)}
         >
           <button
             onClick={() => setQrOpen(false)}
             aria-label="Tutup QR"
-            className="absolute top-6 right-6 w-10 h-10 rounded-full bg-white/10 text-white flex items-center justify-center hover:bg-white/20 transition-colors"
+            className="absolute top-4 right-4 sm:top-6 sm:right-6 w-11 h-11 rounded-full bg-white/15 text-white flex items-center justify-center hover:bg-white/25 transition-colors cursor-pointer"
           >
             <X className="w-6 h-6" />
           </button>
           <div
-            className="bg-white rounded-[24px] p-6 flex flex-col items-center shadow-2xl max-w-xs w-full text-center"
+            className="bg-white rounded-[24px] p-5 sm:p-6 flex flex-col items-center shadow-2xl max-w-xs w-full max-h-[90dvh] overflow-y-auto text-center"
             onClick={(e) => e.stopPropagation()}
           >
             <span className="text-[12px] font-bold text-stone-400 tracking-wider uppercase mb-1">
               Kode Member
             </span>
-            <p className="font-mono text-[20px] font-extrabold text-stone-900 tracking-wider mb-4">
+            <p className="font-mono text-[18px] min-[360px]:text-[20px] font-extrabold text-stone-900 tracking-wider mb-3.5 sm:mb-4">
               {member.memberCode}
             </p>
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
               src={qrDataUrl}
               alt={`QR Member ${brandName}`}
-              className="w-64 h-64 rounded-xl border border-stone-200 p-2"
+              className="w-48 h-48 min-[380px]:w-56 min-[380px]:h-56 sm:w-64 sm:h-64 rounded-xl border border-stone-200 p-2 object-contain shrink-0"
             />
-            <p className="text-[12px] text-stone-500 mt-4 font-medium">
+            <p className="text-[12px] text-stone-500 mt-3.5 sm:mt-4 font-medium">
               Tunjukkan ke kasir untuk perolehan & penukaran poin
             </p>
           </div>
@@ -284,15 +284,15 @@ export default function BerandaPage() {
 
       {/* Kontainer Utama Presisi Mobile */}
       <div
-        className="flex flex-col flex-1"
+        className="flex flex-col flex-1 min-w-0"
         style={{
           paddingBottom: "calc(6.5rem + env(safe-area-inset-bottom, 1rem))",
         }}
       >
         {/* Top Header Mobile */}
-        <header className="px-4 pt-3.5 pb-2 flex items-center justify-between gap-3">
-          <div className="flex items-center gap-3 min-w-0">
-            <div className="w-14 h-14 rounded-[14px] bg-white p-0.5 border border-[var(--line)] shadow-xs flex items-center justify-center flex-shrink-0 overflow-hidden">
+        <header className="px-4 pt-3.5 pb-2 flex items-center justify-between gap-2.5 min-[360px]:gap-3">
+          <div className="flex items-center gap-2.5 min-[360px]:gap-3 min-w-0 flex-1">
+            <div className="w-11 h-11 min-[360px]:w-14 min-[360px]:h-14 rounded-[12px] min-[360px]:rounded-[14px] bg-white p-0.5 border border-[var(--line)] shadow-xs flex items-center justify-center flex-shrink-0 overflow-hidden">
               {brandLogo ? (
                 <Image
                   src={brandLogo}
@@ -315,15 +315,17 @@ export default function BerandaPage() {
               <span className="text-[13px] font-extrabold text-[var(--ink)] block truncate">
                 {brandName}
               </span>
-              <span className="text-[11.5px] font-semibold text-[var(--mut)] block truncate">
+              <span className="text-[11px] min-[360px]:text-[11.5px] font-semibold text-[var(--mut)] block truncate">
                 {branch?.name ? `Outlet: ${branch.name}` : "Sistem Poin Member"}
               </span>
             </div>
           </div>
-          <div className="text-right shrink-0">
-            <span className="text-[11px] text-[var(--mut)] block">Selamat datang</span>
-            <span className="text-[13.5px] font-extrabold text-[var(--ink)] inline-flex items-center gap-1 justify-end">
-              Halo, {firstName}
+          <div className="text-right shrink-0 max-w-[118px] min-[360px]:max-w-[150px] min-w-0">
+            <span className="text-[10.5px] min-[360px]:text-[11px] text-[var(--mut)] block">
+              Selamat datang
+            </span>
+            <span className="text-[13px] min-[360px]:text-[13.5px] font-extrabold text-[var(--ink)] inline-flex items-center gap-1 justify-end max-w-full">
+              <span className="truncate">Halo, {firstName}</span>
               <Sparkles className="w-3.5 h-3.5 text-[var(--olive)] shrink-0" strokeWidth={1.75} />
             </span>
           </div>
@@ -334,8 +336,8 @@ export default function BerandaPage() {
           aria-label="Kartu Member Digital"
           className={
             isKopiNuri
-              ? "mx-4 mt-2.5 rounded-[22px] overflow-hidden bg-gradient-to-br from-[#10331F] via-[#133C24] to-[#195430] text-white p-5 shadow-[0_12px_28px_-8px_rgba(16,51,31,0.30)] border border-[#1E6B35]/35 relative"
-              : "mx-4 mt-2.5 rounded-[22px] overflow-hidden bg-gradient-to-br from-stone-800 via-stone-900 to-neutral-950 text-white p-5 shadow-[0_12px_28px_-8px_rgba(15,23,42,0.30)] border border-white/15 relative"
+              ? "mx-4 mt-2.5 rounded-[22px] overflow-hidden bg-gradient-to-br from-[#10331F] via-[#133C24] to-[#195430] text-white p-4 min-[360px]:p-5 shadow-[0_12px_28px_-8px_rgba(16,51,31,0.30)] border border-[#1E6B35]/35 relative"
+              : "mx-4 mt-2.5 rounded-[22px] overflow-hidden bg-gradient-to-br from-stone-800 via-stone-900 to-neutral-950 text-white p-4 min-[360px]:p-5 shadow-[0_12px_28px_-8px_rgba(15,23,42,0.30)] border border-white/15 relative"
           }
         >
           {/* Subtle Background Ornament */}
@@ -354,15 +356,15 @@ export default function BerandaPage() {
               >
                 {brandName} Loyalty
               </p>
-              <h2 className="text-[18px] sm:text-[20px] font-black text-white tracking-tight truncate mt-0.5">
+              <h2 className="text-[17px] min-[360px]:text-[18px] sm:text-[20px] font-black text-white tracking-tight truncate mt-0.5">
                 {member.name}
               </h2>
             </div>
             <LevelBadge level={levelInfo.level} />
           </div>
 
-          {/* Baris Bawah: QR Code & Info Saldo */}
-          <div className="flex items-center gap-4 sm:gap-5 relative z-10 pt-1">
+          {/* Baris Bawah: QR Code & Info Saldo (tumpuk vertikal rapi di <360px, horizontal di >=360px) */}
+          <div className="flex flex-col min-[360px]:flex-row items-center gap-3.5 min-[360px]:gap-4 sm:gap-5 relative z-10 pt-1">
             {/* Box QR Code */}
             <button
               type="button"
@@ -375,7 +377,7 @@ export default function BerandaPage() {
               <img
                 src={qrDataUrl}
                 alt="QR Member"
-                className="w-24 h-24 sm:w-26 sm:h-26 object-contain"
+                className="w-28 h-28 min-[360px]:w-24 min-[360px]:h-24 sm:w-26 sm:h-26 object-contain"
               />
               <div className="flex items-center justify-center gap-1 mt-1 text-[10px] font-bold text-stone-500 group-hover:text-stone-800">
                 <ZoomIn className="w-3 h-3 text-stone-400" />
@@ -384,22 +386,22 @@ export default function BerandaPage() {
             </button>
 
             {/* Info Kode & Saldo Poin */}
-            <div className="flex-1 min-w-0">
-              <div>
+            <div className="w-full min-[360px]:flex-1 min-w-0 flex min-[360px]:block items-end justify-between gap-3">
+              <div className="min-w-0">
                 <p className="text-[11px] text-[#A3D9B4] font-semibold mb-0.5">
                   Kode Member
                 </p>
-                <p className="font-mono text-[14px] sm:text-[15px] font-extrabold tracking-wider text-white select-all">
+                <p className="font-mono text-[13.5px] min-[360px]:text-[14px] sm:text-[15px] font-extrabold tracking-wider text-white select-all truncate">
                   {member.memberCode}
                 </p>
               </div>
 
-              <div className="mt-3.5">
+              <div className="min-[360px]:mt-3.5 text-right min-[360px]:text-left shrink-0">
                 <p className="text-[11px] text-[#A3D9B4] font-semibold mb-0.5">
                   Saldo Poin
                 </p>
-                <div className="flex items-baseline gap-1">
-                  <span className="text-[32px] sm:text-[36px] font-black text-white leading-none tracking-tight tabular-nums">
+                <div className="flex items-baseline gap-1 justify-end min-[360px]:justify-start flex-wrap">
+                  <span className="text-[28px] min-[360px]:text-[32px] sm:text-[36px] font-black text-white leading-none tracking-tight tabular-nums">
                     {animatedBalance.toLocaleString("id-ID")}
                   </span>
                   <span className="text-[12px] font-bold text-white/80">poin</span>

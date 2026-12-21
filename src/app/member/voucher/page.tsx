@@ -179,7 +179,7 @@ export default function MemberVoucherPage() {
           onClick={() => !cancellingId && setConfirmCancel(null)}
         >
           <div
-            className="bg-[var(--card)] border border-[var(--line)] rounded-[22px] max-w-sm w-full p-5 shadow-2xl space-y-3.5"
+            className="bg-[var(--card)] border border-[var(--line)] rounded-[22px] max-w-sm w-full max-h-[90dvh] overflow-y-auto p-4 min-[360px]:p-5 shadow-2xl space-y-3.5"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-start gap-3">
@@ -208,7 +208,7 @@ export default function MemberVoucherPage() {
                 type="button"
                 disabled={!!cancellingId}
                 onClick={() => setConfirmCancel(null)}
-                className="flex-1 py-2.5 rounded-[12px] border border-[var(--line)] bg-[var(--in)] text-[var(--ink)] text-[13px] font-bold cursor-pointer disabled:opacity-50"
+                className="flex-1 min-h-[44px] py-2.5 rounded-[12px] border border-[var(--line)] bg-[var(--in)] text-[var(--ink)] text-[13px] font-bold cursor-pointer disabled:opacity-50"
               >
                 Kembali
               </button>
@@ -216,7 +216,7 @@ export default function MemberVoucherPage() {
                 type="button"
                 disabled={!!cancellingId}
                 onClick={handleConfirmCancel}
-                className="flex-1 py-2.5 rounded-[12px] bg-[var(--bad)] text-white text-[13px] font-bold cursor-pointer disabled:opacity-50 inline-flex items-center justify-center gap-1.5"
+                className="flex-1 min-h-[44px] py-2.5 rounded-[12px] bg-[var(--bad)] text-white text-[13px] font-bold cursor-pointer disabled:opacity-50 inline-flex items-center justify-center gap-1.5"
               >
                 {cancellingId ? (
                   <>
@@ -240,13 +240,13 @@ export default function MemberVoucherPage() {
       >
         {/* Sticky Header */}
         <header className="sticky top-0 bg-[var(--bg)]/95 backdrop-blur-md z-20 px-4 pt-4 pb-3 border-b border-[var(--line)]">
-          <div className="flex items-center justify-between gap-2">
-            <div>
-              <h1 className="text-[18px] font-extrabold text-[var(--ink)] tracking-tight">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="min-w-0 flex-1">
+              <h1 className="text-[17px] min-[360px]:text-[18px] font-extrabold text-[var(--ink)] tracking-tight truncate">
                 Voucher Saya
               </h1>
               {brand && (
-                <p className="text-[11px] font-semibold text-[var(--mut)]">
+                <p className="text-[11px] font-semibold text-[var(--mut)] truncate">
                   {brand.name}
                   {balance !== null
                     ? ` · Saldo ${balance.toLocaleString("id-ID")} poin`
@@ -256,7 +256,7 @@ export default function MemberVoucherPage() {
             </div>
             <Link
               href="/member/reward"
-              className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-[var(--btn)] text-white text-[12px] font-bold shadow-xs active:scale-95 transition-transform shrink-0"
+              className="inline-flex items-center gap-1 min-h-[38px] px-3 py-1.5 rounded-full bg-[var(--btn)] text-white text-[12px] font-bold shadow-xs active:scale-95 transition-transform shrink-0 whitespace-nowrap"
             >
               <Plus className="w-3.5 h-3.5" />
               Buat Voucher
@@ -272,7 +272,7 @@ export default function MemberVoucherPage() {
                   key={tab.value}
                   type="button"
                   onClick={() => setFilter(tab.value)}
-                  className={`flex-shrink-0 px-3 py-1.5 rounded-full text-[12px] font-bold transition-all cursor-pointer ${
+                  className={`flex-shrink-0 min-h-[36px] px-3 py-1.5 rounded-full text-[12px] font-bold transition-all cursor-pointer ${
                     active
                       ? "bg-[var(--btn)] text-white shadow-xs"
                       : "bg-[var(--card)] text-[var(--mut)] border border-[var(--line)] hover:text-[var(--ink)]"
@@ -360,18 +360,18 @@ export default function MemberVoucherPage() {
 
                   {/* Kode Voucher */}
                   <div className="flex items-center justify-between gap-2 bg-[var(--in)] border border-[var(--line)] rounded-[14px] px-3 py-2">
-                    <div className="min-w-0">
+                    <div className="min-w-0 flex-1">
                       <span className="block text-[10px] font-bold uppercase tracking-wider text-[var(--mut)]">
                         Kode Voucher
                       </span>
-                      <span className="font-mono text-[15.5px] font-black tracking-widest text-[var(--ink)] select-all">
+                      <span className="font-mono text-[14px] min-[360px]:text-[15.5px] font-black tracking-wider min-[360px]:tracking-widest text-[var(--ink)] select-all block truncate">
                         {v.voucherCode}
                       </span>
                     </div>
                     <button
                       type="button"
                       onClick={() => handleCopyCode(v)}
-                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-[10px] bg-[var(--card)] border border-[var(--line)] text-[11.5px] font-bold text-[var(--ink)] cursor-pointer shrink-0"
+                      className="inline-flex items-center gap-1 min-h-[40px] px-3 py-2 rounded-[10px] bg-[var(--card)] border border-[var(--line)] text-[11.5px] font-bold text-[var(--ink)] cursor-pointer shrink-0"
                     >
                       {isCopied ? (
                         <Check className="w-3.5 h-3.5 text-emerald-600" />
@@ -408,7 +408,7 @@ export default function MemberVoucherPage() {
 
                   {/* Tombol Aksi untuk Voucher UNUSED */}
                   {isUnused && (
-                    <div className="flex gap-2 pt-1">
+                    <div className="flex flex-wrap min-[360px]:flex-nowrap gap-2 pt-1">
                       <button
                         type="button"
                         onClick={() =>
@@ -421,18 +421,18 @@ export default function MemberVoucherPage() {
                             brandName: brand?.name,
                           })
                         }
-                        className="flex-1 inline-flex items-center justify-center gap-1.5 py-2.5 rounded-[12px] bg-[var(--btn)] text-white text-[13px] font-bold shadow-xs active:scale-[0.99] transition-transform cursor-pointer"
+                        className="flex-1 min-w-[140px] min-h-[44px] inline-flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-[12px] bg-[var(--btn)] text-white text-[13px] font-bold shadow-xs active:scale-[0.99] transition-transform cursor-pointer"
                       >
-                        <QrCode className="w-4 h-4" />
-                        Tunjukkan QR
+                        <QrCode className="w-4 h-4 shrink-0" />
+                        <span>Tunjukkan QR</span>
                       </button>
                       <button
                         type="button"
                         onClick={() => setConfirmCancel(v)}
-                        className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 rounded-[12px] border border-[var(--bad)]/25 bg-[var(--badbg)] text-[var(--bad)] text-[12.5px] font-bold cursor-pointer"
+                        className="min-h-[44px] inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 rounded-[12px] border border-[var(--bad)]/25 bg-[var(--badbg)] text-[var(--bad)] text-[12.5px] font-bold cursor-pointer shrink-0"
                       >
-                        <XCircle className="w-4 h-4" />
-                        Batalkan
+                        <XCircle className="w-4 h-4 shrink-0" />
+                        <span>Batalkan</span>
                       </button>
                     </div>
                   )}

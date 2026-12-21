@@ -130,10 +130,13 @@ export default function ProfilPage() {
 
   if (loading) {
     return (
-      <div className="flex-1 flex flex-col items-center justify-center min-h-[50vh] gap-3">
-        <Loader2 className="w-7 h-7 animate-spin text-[var(--brand)]" />
-        <span className="text-[12.5px] text-[var(--mut)]">Memuat profil...</span>
-      </div>
+      <>
+        <div className="flex-1 flex flex-col items-center justify-center min-h-[50vh] gap-3">
+          <Loader2 className="w-7 h-7 animate-spin text-[var(--brand)]" />
+          <span className="text-[12.5px] text-[var(--mut)]">Memuat profil...</span>
+        </div>
+        <BottomNav />
+      </>
     );
   }
 
@@ -159,7 +162,7 @@ export default function ProfilPage() {
 
         <div className="px-4 pt-3.5 space-y-3.5">
           {/* Info Akun Section */}
-          <section className="bg-[var(--card)] border border-[var(--line)] rounded-[20px] p-4.5 shadow-xs">
+          <section className="bg-[var(--card)] border border-[var(--line)] rounded-[20px] p-4 min-[360px]:p-4.5 shadow-xs">
             <div className="flex items-center gap-2 mb-3.5">
               <div className="w-8 h-8 rounded-[10px] bg-[var(--in)] border border-[var(--line)] text-[var(--brand)] flex items-center justify-center">
                 <User className="w-4 h-4 stroke-[2.2]" />
@@ -236,7 +239,7 @@ export default function ProfilPage() {
                 type="button"
                 onClick={handleSaveProfile}
                 disabled={isPending}
-                className="w-full bg-[var(--btn)] text-white rounded-[12px] py-2.5 text-[13px] font-bold flex items-center justify-center gap-2 shadow-xs hover:opacity-95 active:scale-[0.99] transition-all disabled:opacity-50 mt-1 cursor-pointer"
+                className="w-full min-h-[44px] bg-[var(--btn)] text-white rounded-[12px] py-2.5 text-[13px] font-bold flex items-center justify-center gap-2 shadow-xs hover:opacity-95 active:scale-[0.99] transition-all disabled:opacity-50 mt-1 cursor-pointer"
               >
                 {isPending && <Loader2 className="w-4 h-4 animate-spin" />}
                 Simpan Profil
@@ -245,7 +248,7 @@ export default function ProfilPage() {
           </section>
 
           {/* WhatsApp Notification Toggle */}
-          <section className="bg-[var(--card)] border border-[var(--line)] rounded-[20px] p-4.5 shadow-xs">
+          <section className="bg-[var(--card)] border border-[var(--line)] rounded-[20px] p-4 min-[360px]:p-4.5 shadow-xs">
             <div className="flex items-center gap-2 mb-3">
               <div className="w-8 h-8 rounded-[10px] bg-[var(--in)] border border-[var(--line)] text-[var(--brand)] flex items-center justify-center">
                 <MessageCircle className="w-4 h-4 stroke-[2.2]" />
@@ -254,7 +257,7 @@ export default function ProfilPage() {
                 Notifikasi WhatsApp
               </h2>
             </div>
-            <label className="flex items-center justify-between cursor-pointer py-1">
+            <label className="flex items-center justify-between cursor-pointer py-1.5 min-h-[44px]">
               <span className="text-[12.5px] text-[var(--ink)] font-medium leading-snug pr-4">
                 Terima info poin, voucher reward, dan promo spesial via WhatsApp
               </span>
@@ -279,7 +282,7 @@ export default function ProfilPage() {
                 type="button"
                 onClick={handleSaveProfile}
                 disabled={isPending}
-                className="w-full mt-3 bg-[var(--btn)] text-white rounded-[12px] py-2 text-[12.5px] font-bold shadow-xs cursor-pointer"
+                className="w-full min-h-[44px] mt-3 bg-[var(--btn)] text-white rounded-[12px] py-2 text-[12.5px] font-bold shadow-xs cursor-pointer"
               >
                 Simpan Preferensi
               </button>
@@ -291,14 +294,17 @@ export default function ProfilPage() {
             type="button"
             onClick={handleLogout}
             disabled={isPending}
-            className="w-full py-3 bg-[var(--badbg)] text-[var(--bad)] border border-[var(--bad)]/20 rounded-[14px] text-[13px] font-bold flex items-center justify-center gap-2 hover:opacity-90 active:scale-[0.99] transition-all cursor-pointer"
+            className="w-full min-h-[44px] py-3 bg-[var(--badbg)] text-[var(--bad)] border border-[var(--bad)]/20 rounded-[14px] text-[13px] font-bold flex items-center justify-center gap-2 hover:opacity-90 active:scale-[0.99] transition-all cursor-pointer"
           >
             <LogOut className="w-4 h-4" />
             Keluar dari Akun Member
           </button>
 
           <p className="text-center text-[11.5px] text-[var(--mut)] pt-1">
-            <Link href="/member/kebijakan" className="hover:text-[var(--brand)] underline">
+            <Link
+              href="/member/kebijakan"
+              className="inline-flex items-center justify-center min-h-[40px] px-2 hover:text-[var(--brand)] underline"
+            >
               Syarat &amp; Ketentuan dan Kebijakan Privasi
             </Link>
           </p>

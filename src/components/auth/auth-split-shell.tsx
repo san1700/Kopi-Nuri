@@ -136,7 +136,9 @@ function AuthHeroIllustration({
       fill="none"
       xmlns="http://www.w3.org/2000/svg"
       className={`w-full h-auto mx-auto select-none ${
-        compactMobile ? "max-w-[265px] md:max-w-[330px]" : "max-w-[330px]"
+        compactMobile
+          ? "max-w-[165px] min-[380px]:max-w-[235px] sm:max-w-[265px] md:max-w-[330px]"
+          : "max-w-[330px]"
       }`}
       aria-hidden="true"
     >
@@ -221,7 +223,7 @@ export function AuthSplitShell({
       className={`relative min-h-screen w-full text-[var(--ink)] flex overflow-x-hidden ${
         showMobileHero
           ? "bg-white md:bg-[var(--bg)] items-stretch md:items-center justify-center p-0 md:px-6 lg:px-8 md:py-6"
-          : "bg-[var(--bg)] items-center justify-center px-4 py-6 sm:px-6 lg:px-8"
+          : "bg-[var(--bg)] items-center justify-center px-3 min-[360px]:px-4 py-4 min-[360px]:py-6 sm:px-6 lg:px-8"
       }`}
     >
       {/* Aksen latar lembut */}
@@ -251,7 +253,7 @@ export function AuthSplitShell({
           <div
             className={`${
               showMobileHero
-                ? "flex rounded-b-[28px] md:rounded-[22px] px-6 pt-[max(2.25rem,calc(env(safe-area-inset-top,0px)+1.5rem))] pb-6 md:p-8 lg:p-9"
+                ? "flex rounded-b-[24px] min-[380px]:rounded-b-[28px] md:rounded-[22px] px-4 min-[380px]:px-6 pt-[max(1.125rem,calc(env(safe-area-inset-top,0px)+0.875rem))] min-[380px]:pt-[max(2.25rem,calc(env(safe-area-inset-top,0px)+1.5rem))] pb-3.5 min-[380px]:pb-6 md:p-8 lg:p-9"
                 : "hidden md:flex rounded-[22px] p-8 lg:p-9"
             } flex-col justify-between bg-gradient-to-br from-[#10331F] via-[#174A2E] to-[#1E6B35] text-white relative overflow-hidden`}
           >
@@ -268,7 +270,7 @@ export function AuthSplitShell({
               <h2
                 className={`${
                   showMobileHero
-                    ? "text-[26px] md:text-[26px] lg:text-[29px]"
+                    ? "text-[20px] min-[380px]:text-[25px] md:text-[26px] lg:text-[29px]"
                     : "text-[26px] lg:text-[29px]"
                 } font-semibold tracking-[-0.025em] leading-[1.18] text-white text-balance`}
               >
@@ -276,14 +278,20 @@ export function AuthSplitShell({
               </h2>
               <p
                 className={`${
-                  showMobileHero ? "text-[13px] md:text-[13.5px]" : "text-[13.5px]"
-                } leading-[1.55] text-[#CFE3D5] mt-2.5 md:mt-3 max-w-[330px] text-pretty`}
+                  showMobileHero
+                    ? "text-[12px] min-[380px]:text-[13px] md:text-[13.5px] mt-1.5 min-[380px]:mt-2.5 md:mt-3"
+                    : "text-[13.5px] mt-3"
+                } leading-[1.5] min-[380px]:leading-[1.55] text-[#CFE3D5] max-w-[330px] text-pretty`}
               >
                 {heroSubtitle}
               </p>
             </div>
 
-            <div className="relative z-10 pt-4 md:pt-6">
+            <div
+              className={`relative z-10 ${
+                showMobileHero ? "pt-2 min-[380px]:pt-4 md:pt-6" : "pt-4 md:pt-6"
+              }`}
+            >
               <AuthHeroIllustration
                 variant={variant}
                 compactMobile={showMobileHero}
@@ -295,19 +303,19 @@ export function AuthSplitShell({
           <div
             className={`flex flex-col justify-center min-w-0 ${
               showMobileHero
-                ? "px-6 pt-6 pb-8 md:px-6 lg:px-8 md:py-7"
-                : "px-3 py-5 sm:px-6 md:px-6 lg:px-8 md:py-7"
+                ? "px-4 min-[380px]:px-6 pt-3.5 min-[380px]:pt-6 pb-6 min-[380px]:pb-8 md:px-6 lg:px-8 md:py-7"
+                : "px-2.5 min-[360px]:px-3 py-4 min-[360px]:py-5 sm:px-6 md:px-6 lg:px-8 md:py-7"
             }`}
           >
             {/* Logo Brand + Judul Form */}
             <div
               className={`flex flex-col items-center text-center ${
-                showMobileHero ? "mb-5 md:mb-6" : "mb-6"
+                showMobileHero ? "mb-3 min-[380px]:mb-5 md:mb-6" : "mb-5 sm:mb-6"
               }`}
             >
               <div
                 className={`${
-                  showMobileHero ? "mb-2 md:mb-3" : "mb-3"
+                  showMobileHero ? "mb-1.5 min-[380px]:mb-2 md:mb-3" : "mb-2.5 sm:mb-3"
                 } flex items-center justify-center`}
               >
                 {logoUrl ? (
@@ -319,13 +327,13 @@ export function AuthSplitShell({
                     priority
                     className={`${
                       showMobileHero
-                        ? "w-[74px] h-[74px] md:w-[88px] md:h-[88px]"
-                        : "w-20 h-20 sm:w-[88px] sm:h-[88px]"
+                        ? "w-[52px] h-[52px] min-[380px]:w-[74px] min-[380px]:h-[74px] md:w-[88px] md:h-[88px]"
+                        : "w-16 h-16 min-[360px]:w-20 min-[360px]:h-20 sm:w-[88px] sm:h-[88px]"
                     } object-contain`}
                   />
                 ) : (
                   <div
-                    className="w-16 h-16 rounded-[18px] flex items-center justify-center text-white font-bold text-xl"
+                    className="w-14 h-14 min-[380px]:w-16 min-[380px]:h-16 rounded-[18px] flex items-center justify-center text-white font-bold text-xl"
                     style={{ backgroundColor: brandColor || "#1E6B35" }}
                   >
                     {brandName.slice(0, 2).toUpperCase()}
@@ -336,14 +344,20 @@ export function AuthSplitShell({
               <h1
                 className={`${
                   showMobileHero
-                    ? "text-[21px] sm:text-[23px] md:text-[25px]"
-                    : "text-[23px] sm:text-[25px]"
+                    ? "text-[19px] min-[380px]:text-[21px] sm:text-[23px] md:text-[25px]"
+                    : "text-[21px] min-[360px]:text-[23px] sm:text-[25px]"
                 } font-semibold tracking-[-0.025em] text-[var(--ink)] leading-[1.2] text-balance`}
               >
                 {formTitle}
               </h1>
               {formSubtitle && (
-                <p className="text-[12.5px] md:text-[13px] text-[var(--mut)] mt-2 md:mt-1.5 leading-[1.45] max-w-[320px] text-pretty">
+                <p
+                  className={`${
+                    showMobileHero
+                      ? "text-[12px] min-[380px]:text-[12.5px] md:text-[13px] mt-1 min-[380px]:mt-2 md:mt-1.5"
+                      : "text-[12.5px] md:text-[13px] mt-1.5"
+                  } text-[var(--mut)] leading-[1.45] max-w-[320px] text-pretty`}
+                >
                   {formSubtitle}
                 </p>
               )}

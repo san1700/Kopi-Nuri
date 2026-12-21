@@ -92,7 +92,7 @@ export default function MemberLoginPage() {
           </div>
           <Link
             href="/login"
-            className="w-full inline-flex items-center justify-center gap-2 border border-[var(--line)] bg-white md:bg-[var(--card)] hover:bg-[var(--in)] text-[var(--ink)] rounded-[12px] px-3 py-3 text-[13.5px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand)]/25"
+            className="w-full min-h-[44px] inline-flex items-center justify-center gap-2 border border-[var(--line)] bg-white md:bg-[var(--card)] hover:bg-[var(--in)] text-[var(--ink)] rounded-[12px] px-3 py-3 text-[13.5px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand)]/25"
           >
             <ShieldCheck size={16} className="text-[var(--brand)] shrink-0" />
             <span>Login Staf / Kasir</span>
@@ -135,7 +135,7 @@ export default function MemberLoginPage() {
 
         <a
           href={googleLoginHref}
-          className="w-full inline-flex items-center justify-center gap-2.5 bg-[var(--btn)] hover:opacity-95 active:scale-[0.99] text-white rounded-[12px] py-3.5 px-4 text-[14px] font-semibold shadow-sm transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand)]/35"
+          className="w-full min-h-[48px] inline-flex items-center justify-center gap-2.5 bg-[var(--btn)] hover:opacity-95 active:scale-[0.99] text-white rounded-[12px] py-3.5 px-4 text-[14px] font-semibold shadow-sm transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand)]/35"
         >
           <span className="w-5 h-5 rounded-full bg-white flex items-center justify-center shrink-0">
             <svg className="w-3.5 h-3.5" viewBox="0 0 24 24" aria-hidden="true">

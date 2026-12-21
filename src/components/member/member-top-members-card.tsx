@@ -133,13 +133,13 @@ export function MemberTopMembersCard({
       className="mx-4 mt-3.5 bg-[var(--card)] border border-[var(--line)] rounded-[20px] p-4.5 shadow-[var(--sh)]"
     >
       {/* Header Ringkas */}
-      <div className="flex items-center justify-between gap-2 mb-3">
-        <div className="flex items-center gap-2.5 min-w-0">
+      <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+        <div className="flex items-center gap-2.5 min-w-0 flex-1">
           <div className="w-8 h-8 rounded-[10px] bg-[var(--in)] border border-[var(--line)] text-[var(--brand)] flex items-center justify-center flex-shrink-0">
             <Trophy className="w-4 h-4 stroke-[2.15]" aria-hidden="true" />
           </div>
           <div className="min-w-0">
-            <h3 className="text-[13.5px] font-bold text-[var(--ink)] leading-tight truncate">
+            <h3 className="text-[13px] min-[360px]:text-[13.5px] font-bold text-[var(--ink)] leading-tight truncate">
               Top 5 Member Teratas
             </h3>
             <p className="text-[11px] text-[var(--mut)] mt-0.5 truncate">
@@ -154,20 +154,20 @@ export function MemberTopMembersCard({
               type="button"
               onClick={() => handleStep(-1)}
               aria-label="Peringkat sebelumnya"
-              className="w-7 h-7 rounded-full border border-[var(--line)] text-[var(--mut)] hover:text-[var(--ink)] hover:bg-[var(--in)] active:scale-95 transition-all flex items-center justify-center cursor-pointer"
+              className="w-8 h-8 sm:w-9 sm:h-9 rounded-full border border-[var(--line)] text-[var(--mut)] hover:text-[var(--ink)] hover:bg-[var(--in)] active:scale-95 transition-all flex items-center justify-center cursor-pointer"
             >
-              <ChevronLeft className="w-3.5 h-3.5" />
+              <ChevronLeft className="w-4 h-4" />
             </button>
-            <span className="text-[11px] font-semibold text-[var(--mut)] tabular-nums min-w-[28px] text-center">
+            <span className="text-[11px] font-semibold text-[var(--mut)] tabular-nums min-w-[26px] text-center">
               {safeIndex + 1}/{total}
             </span>
             <button
               type="button"
               onClick={() => handleStep(1)}
               aria-label="Peringkat berikutnya"
-              className="w-7 h-7 rounded-full border border-[var(--line)] text-[var(--mut)] hover:text-[var(--ink)] hover:bg-[var(--in)] active:scale-95 transition-all flex items-center justify-center cursor-pointer"
+              className="w-8 h-8 sm:w-9 sm:h-9 rounded-full border border-[var(--line)] text-[var(--mut)] hover:text-[var(--ink)] hover:bg-[var(--in)] active:scale-95 transition-all flex items-center justify-center cursor-pointer"
             >
-              <ChevronRight className="w-3.5 h-3.5" />
+              <ChevronRight className="w-4 h-4" />
             </button>
           </div>
         )}
