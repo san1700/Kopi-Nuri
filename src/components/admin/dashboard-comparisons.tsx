@@ -154,7 +154,7 @@ function ComparisonMetricSelector({
             type="button"
             aria-pressed={active}
             onClick={() => onChange(opt.value)}
-            className={`px-2.5 py-1 rounded-[7px] text-[12px] font-semibold transition-colors cursor-pointer ${
+            className={`min-h-[36px] sm:min-h-0 px-2.5 py-1.5 sm:py-1 rounded-[7px] text-[12px] font-semibold transition-colors cursor-pointer ${
               active
                 ? "bg-[var(--btn)] text-white"
                 : "text-[var(--mut)] hover:text-[var(--ink)]"
@@ -246,7 +246,7 @@ function BrandDonutTooltip({
 
   return (
     <div
-      className="rounded-[12px] border border-[var(--line)] bg-[var(--side)] text-white px-3.5 py-2.5 text-[12px] shadow-md min-w-[190px]"
+      className="rounded-[12px] border border-[var(--line)] bg-[var(--side)] text-white px-3.5 py-2.5 text-[12px] shadow-md min-w-[175px] max-w-[260px] sm:max-w-none"
       style={{ boxShadow: "var(--sh)" }}
     >
       <div className="font-semibold text-[#EEF6F0] mb-1.5">{item.name}</div>
@@ -519,7 +519,7 @@ export function BrandComparisonCard({
 
               {/* Ringkasan metrik seimbang saat hanya 1 brand aktif (100%) */}
               {singleBrand && (
-                <dl className="grid grid-cols-2 sm:grid-cols-4 gap-2 mt-3.5 pt-3 border-t border-[var(--line)]">
+                <dl className="grid grid-cols-2 sm:grid-cols-4 xl:grid-cols-2 gap-2 mt-3.5 pt-3 border-t border-[var(--line)]">
                   <div className="rounded-[10px] bg-[#F7FAF7] border border-[#DCE4DC] px-2.5 py-2 min-w-0">
                     <dt className="text-[11px] text-[var(--mut)]">Transaksi</dt>
                     <dd className="text-[13.5px] font-bold text-[var(--ink)] tabular-nums mt-0.5">
@@ -668,7 +668,7 @@ export function OutletComparisonCard({
                   type="button"
                   aria-pressed={active}
                   onClick={() => setRankScope(opt.value)}
-                  className={`px-2 py-0.5 rounded-[7px] text-[11.5px] font-semibold transition-colors cursor-pointer ${
+                  className={`min-h-[34px] sm:min-h-0 px-2.5 py-1 sm:px-2 sm:py-0.5 rounded-[7px] text-[11.5px] font-semibold transition-colors cursor-pointer ${
                     active
                       ? "bg-[var(--card)] text-[var(--ink)] shadow-xs"
                       : "text-[var(--mut)] hover:text-[var(--ink)]"
@@ -721,7 +721,7 @@ export function OutletComparisonCard({
 
                 const rowContent = (
                   <div className="space-y-1.5">
-                    <div className="flex items-center justify-between gap-2">
+                    <div className="flex flex-wrap items-baseline justify-between gap-x-2 gap-y-0.5">
                       <div className="flex items-center gap-2 min-w-0">
                         <span className="text-[12px] font-bold text-[var(--mut)] tabular-nums shrink-0">
                           #{rank}
@@ -776,7 +776,7 @@ export function OutletComparisonCard({
                       <button
                         type="button"
                         onClick={() => onSelectOutlet(o.brandId, o.branchId)}
-                        className={`w-full text-left rounded-[10px] px-2 py-1.5 -mx-2 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand)] ${
+                        className={`w-full text-left rounded-[10px] px-2 py-2 sm:py-1.5 -mx-2 transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand)] ${
                           isSelected
                             ? "bg-[var(--mint)]/60"
                             : "hover:bg-[var(--in)]/65"
@@ -838,7 +838,7 @@ export function OutletComparisonCard({
                 setRankScope("all");
               }
             }}
-            className="w-full rounded-[12px] border border-[var(--line)] bg-[var(--card)] hover:bg-[var(--in)]/70 px-3.5 py-2.5 sm:py-2 text-[12px] font-medium text-[var(--mut)] hover:text-[var(--ink)] flex flex-wrap items-center justify-center gap-1 text-center transition-colors cursor-pointer"
+            className="w-full min-h-[42px] sm:min-h-0 rounded-[12px] border border-[var(--line)] bg-[var(--card)] hover:bg-[var(--in)]/70 px-3.5 py-2.5 sm:py-2 text-[12px] font-medium text-[var(--mut)] hover:text-[var(--ink)] flex flex-wrap items-center justify-center gap-1 text-center transition-colors cursor-pointer"
           >
             {isShowingFullAll ? (
               <>

@@ -71,7 +71,7 @@ export function TopMembersCard({
 
   return (
     <div
-      className="bg-[var(--card)] border border-[var(--line)] rounded-[20px] px-5 py-[18px] min-w-0 flex flex-col"
+      className="bg-[var(--card)] border border-[var(--line)] rounded-[20px] p-4 sm:px-5 sm:py-[18px] min-w-0 flex flex-col"
       style={{ boxShadow: "var(--sh)" }}
     >
       <div className="flex items-start justify-between gap-2 mb-3.5">
@@ -111,7 +111,7 @@ export function TopMembersCard({
             className="group relative overflow-hidden rounded-[18px] bg-gradient-to-br from-[#10331F] to-[#174A2E] border border-[#1E6B35] p-4 text-white transition-all hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand)] flex flex-col justify-between"
             aria-label={`Peringkat 1: ${champion.name}, Level Member ${champion.level}, Outlet ${champion.branchName || "-"}. Buka data member.`}
           >
-            <div className="flex items-start justify-between gap-3 mb-3">
+            <div className="flex flex-wrap items-start justify-between gap-2 mb-3">
               <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-[#FEF3C7] text-[#78350F] border border-[#D97706]/50 text-[11px] font-bold tracking-tight">
                 <Crown size={12} strokeWidth={2.2} aria-hidden="true" />
                 <span>Peringkat #1</span>
