@@ -53,7 +53,7 @@ export default async function AdminAuditPage({
       />
 
       <div
-        className="bg-[var(--card)] border border-[var(--line)] rounded-[20px] px-5 py-[18px]"
+        className="bg-[var(--card)] border border-[var(--line)] rounded-[20px] p-4 sm:px-5 sm:py-[18px] min-w-0"
         style={{ boxShadow: "var(--sh)" }}
       >
         <DataTable
@@ -85,9 +85,9 @@ export default async function AdminAuditPage({
                 <div>{log.branch?.name ?? "Semua Outlet"}</div>
               </td>
               <td className="px-3.5 py-3">{actionBadge(log.action)}</td>
-              <td className="px-3.5 py-3 text-[13px] text-[var(--ink)] max-w-md">
+              <td className="px-3.5 py-3 text-[13px] text-[var(--ink)] max-w-[240px] sm:max-w-md break-words">
                 {log.reason || "—"}
-                <div className="text-[11.5px] font-mono text-[var(--mut)] mt-0.5">
+                <div className="text-[11.5px] font-mono text-[var(--mut)] mt-0.5 break-all">
                   {log.targetType}: {log.targetId}
                 </div>
               </td>
@@ -96,15 +96,15 @@ export default async function AdminAuditPage({
         </DataTable>
 
         {data.totalPages > 1 && (
-          <div className="pt-4 mt-2 border-t border-[var(--line)] flex items-center justify-between text-[12.5px] text-[var(--mut)]">
+          <div className="pt-4 mt-2 border-t border-[var(--line)] flex flex-wrap items-center justify-between gap-2 text-[12.5px] text-[var(--mut)]">
             <span>
               Halaman {data.currentPage} dari {data.totalPages} ({data.totalCount} entri)
             </span>
-            <div className="flex gap-2">
+            <div className="flex flex-wrap gap-2">
               {data.currentPage > 1 && (
                 <Link
                   href={`/admin/audit?page=${data.currentPage - 1}`}
-                  className="px-3 py-1.5 border border-[var(--line)] rounded-[10px]"
+                  className="inline-flex items-center justify-center min-h-[40px] px-3.5 py-2 border border-[var(--line)] rounded-[10px] font-medium text-[var(--ink)] hover:bg-[var(--in)]"
                 >
                   Sebelumnya
                 </Link>
@@ -112,7 +112,7 @@ export default async function AdminAuditPage({
               {data.currentPage < data.totalPages && (
                 <Link
                   href={`/admin/audit?page=${data.currentPage + 1}`}
-                  className="px-3 py-1.5 border border-[var(--line)] rounded-[10px]"
+                  className="inline-flex items-center justify-center min-h-[40px] px-3.5 py-2 border border-[var(--line)] rounded-[10px] font-medium text-[var(--ink)] hover:bg-[var(--in)]"
                 >
                   Berikutnya
                 </Link>

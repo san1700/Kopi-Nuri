@@ -131,6 +131,54 @@ export function PengaturanClient({
     : outlets.filter((o) => o.brandId === selectedBrandId);
   const brandNameById = Object.fromEntries(brands.map((b) => [b.id, b.name]));
 
+  function renderStaffActions(u: UserRow) {
+    if (u.role === "GM") {
+      return <span className="text-[12.5px] text-[var(--mut)]">Dikelola via CLI</span>;
+    }
+    return (
+      <div className="flex flex-wrap items-center gap-2">
+        <button
+          type="button"
+          onClick={() => {
+            setResetTarget(u);
+            setResetPass("");
+          }}
+          className="inline-flex items-center justify-center gap-1.5 min-h-[40px] border border-[var(--line)] bg-[var(--card)] text-[var(--ink)] rounded-[10px] px-3 py-1.5 text-[12.5px] font-semibold cursor-pointer"
+        >
+          <KeyRound size={13} /> Reset password
+        </button>
+        <button
+          type="button"
+          onClick={() => handleToggleStatus(u)}
+          disabled={isPending}
+          className={`inline-flex items-center justify-center gap-1 min-h-[40px] border border-[var(--line)] bg-[var(--card)] rounded-[10px] px-3 py-1.5 text-[12.5px] font-semibold cursor-pointer ${
+            u.isActive ? "text-[var(--bad)]" : "text-[var(--brand)]"
+          }`}
+        >
+          {u.isActive ? "Nonaktifkan" : "Aktifkan"}
+        </button>
+        {!u.isActive && !u.hasActivity && (
+          <button
+            type="button"
+            onClick={() => setDeleteTarget(u)}
+            disabled={isPending}
+            className="inline-flex items-center justify-center gap-1 min-h-[40px] border border-[var(--bad)]/30 bg-[var(--badbg)] text-[var(--bad)] rounded-[10px] px-3 py-1.5 text-[12.5px] font-semibold cursor-pointer disabled:opacity-50"
+          >
+            <Trash2 size={13} /> Hapus
+          </button>
+        )}
+        {!u.isActive && u.hasActivity && (
+          <span
+            title="Akun nonaktif ini memiliki riwayat transaksi atau audit sehingga dipertahankan demi keutuhan data"
+            className="text-[11.5px] text-[var(--mut)]"
+          >
+            Ada riwayat, tidak dapat dihapus
+          </span>
+        )}
+      </div>
+    );
+  }
+
   function updateField(key: keyof SettingsState, value: string) {
     setSettings((prev) => ({ ...prev, [key]: value }));
   }
@@ -310,12 +358,12 @@ export function PengaturanClient({
         title="Pengaturan brand & staf"
         subtitle="Aturan poin, level, parameter WA & akun staf"
         actions={
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2 w-full lg:w-auto">
             <select
               aria-label="Pilih Brand"
               value={selectedBrandId}
               onChange={(e) => router.push(`/admin/pengaturan?brandId=${e.target.value}`)}
-              className="border border-[var(--line)] bg-[var(--card)] text-[var(--ink)] rounded-[12px] px-3.5 py-2 text-[13.5px] font-semibold"
+              className="w-full sm:w-auto max-w-full min-h-[40px] border border-[var(--line)] bg-[var(--card)] text-[var(--ink)] rounded-[12px] px-3.5 py-2 text-[13.5px] font-semibold"
             >
               {brands.map((b) => (
                 <option key={b.id} value={b.id}>
@@ -323,7 +371,7 @@ export function PengaturanClient({
                 </option>
               ))}
             </select>
-            <span className="inline-flex items-center gap-2 font-semibold text-[13px] px-3.5 py-2 rounded-[12px] bg-[var(--warnbg)] text-[var(--warn)]">
+            <span className="inline-flex items-center gap-2 min-h-[38px] font-semibold text-[13px] px-3.5 py-2 rounded-[12px] bg-[var(--warnbg)] text-[var(--warn)]">
               <Info size={16} />
               Berlaku per brand
             </span>
@@ -334,12 +382,12 @@ export function PengaturanClient({
       {/* Form 3 Kolom Pengaturan */}
       <form
         onSubmit={handleSaveSettings}
-        className="bg-[var(--card)] border border-[var(--line)] rounded-[20px] px-5 py-[18px]"
+        className="bg-[var(--card)] border border-[var(--line)] rounded-[20px] p-4 sm:px-5 sm:py-[18px] min-w-0"
         style={{ boxShadow: "var(--sh)" }}
       >
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
           {/* Kolom 1: Aturan Poin */}
-          <div className="space-y-3.5">
+          <div className="space-y-3.5 min-w-0">
             <h2 className="text-[16.5px] font-bold tracking-[-0.02em] text-[var(--ink)] pb-2 border-b border-[var(--line)]">
               Aturan poin &amp; penukaran
             </h2>
@@ -349,7 +397,7 @@ export function PengaturanClient({
                 min={1000}
                 value={settings.earn_rupiah_unit}
                 onChange={(e) => updateField("earn_rupiah_unit", e.target.value)}
-                className="border border-[var(--line)] bg-[var(--in)] text-[var(--ink)] rounded-[12px] px-3.5 py-2.5 text-[14px]"
+                className="w-full min-w-0 min-h-[42px] border border-[var(--line)] bg-[var(--in)] text-[var(--ink)] rounded-[12px] px-3.5 py-2.5 text-[14px]"
               />
             </FormField>
             <FormField label="Poin per unit" hint="earn_points_per_unit">
@@ -358,7 +406,7 @@ export function PengaturanClient({
                 min={1}
                 value={settings.earn_points_per_unit}
                 onChange={(e) => updateField("earn_points_per_unit", e.target.value)}
-                className="border border-[var(--line)] bg-[var(--in)] text-[var(--ink)] rounded-[12px] px-3.5 py-2.5 text-[14px]"
+                className="w-full min-w-0 min-h-[42px] border border-[var(--line)] bg-[var(--in)] text-[var(--ink)] rounded-[12px] px-3.5 py-2.5 text-[14px]"
               />
             </FormField>
             <FormField label="Bonus daftar" hint="signup_bonus">
@@ -367,7 +415,7 @@ export function PengaturanClient({
                 min={0}
                 value={settings.signup_bonus}
                 onChange={(e) => updateField("signup_bonus", e.target.value)}
-                className="border border-[var(--line)] bg-[var(--in)] text-[var(--ink)] rounded-[12px] px-3.5 py-2.5 text-[14px]"
+                className="w-full min-w-0 min-h-[42px] border border-[var(--line)] bg-[var(--in)] text-[var(--ink)] rounded-[12px] px-3.5 py-2.5 text-[14px]"
               />
             </FormField>
             <FormField label="Minimal tukar poin" hint="redeem_min_points">
@@ -376,7 +424,7 @@ export function PengaturanClient({
                 min={1}
                 value={settings.redeem_min_points}
                 onChange={(e) => updateField("redeem_min_points", e.target.value)}
-                className="border border-[var(--line)] bg-[var(--in)] text-[var(--ink)] rounded-[12px] px-3.5 py-2.5 text-[14px]"
+                className="w-full min-w-0 min-h-[42px] border border-[var(--line)] bg-[var(--in)] text-[var(--ink)] rounded-[12px] px-3.5 py-2.5 text-[14px]"
               />
             </FormField>
             <FormField label="Batas tukar harian" hint="redeem_daily_limit (0 = tanpa batas)">
@@ -386,13 +434,13 @@ export function PengaturanClient({
                 step={1}
                 value={settings.redeem_daily_limit}
                 onChange={(e) => updateField("redeem_daily_limit", e.target.value)}
-                className="border border-[var(--line)] bg-[var(--in)] text-[var(--ink)] rounded-[12px] px-3.5 py-2.5 text-[14px]"
+                className="w-full min-w-0 min-h-[42px] border border-[var(--line)] bg-[var(--in)] text-[var(--ink)] rounded-[12px] px-3.5 py-2.5 text-[14px]"
               />
             </FormField>
           </div>
 
           {/* Kolom 2: Level Member */}
-          <div className="space-y-3.5">
+          <div className="space-y-3.5 min-w-0">
             <h2 className="text-[16.5px] font-bold tracking-[-0.02em] text-[var(--ink)] pb-2 border-b border-[var(--line)]">
               Ambang level member
             </h2>
@@ -402,7 +450,7 @@ export function PengaturanClient({
                 min={0}
                 value={settings.level_silver_min}
                 onChange={(e) => updateField("level_silver_min", e.target.value)}
-                className="border border-[var(--line)] bg-[var(--in)] text-[var(--ink)] rounded-[12px] px-3.5 py-2.5 text-[14px]"
+                className="w-full min-w-0 min-h-[42px] border border-[var(--line)] bg-[var(--in)] text-[var(--ink)] rounded-[12px] px-3.5 py-2.5 text-[14px]"
               />
             </FormField>
             <FormField label="Minimum gold" hint="level_gold_min">
@@ -411,7 +459,7 @@ export function PengaturanClient({
                 min={1}
                 value={settings.level_gold_min}
                 onChange={(e) => updateField("level_gold_min", e.target.value)}
-                className="border border-[var(--line)] bg-[var(--in)] text-[var(--ink)] rounded-[12px] px-3.5 py-2.5 text-[14px]"
+                className="w-full min-w-0 min-h-[42px] border border-[var(--line)] bg-[var(--in)] text-[var(--ink)] rounded-[12px] px-3.5 py-2.5 text-[14px]"
               />
             </FormField>
             <FormField label="Minimum platinum" hint="level_platinum_min">
@@ -420,13 +468,13 @@ export function PengaturanClient({
                 min={2}
                 value={settings.level_platinum_min}
                 onChange={(e) => updateField("level_platinum_min", e.target.value)}
-                className="border border-[var(--line)] bg-[var(--in)] text-[var(--ink)] rounded-[12px] px-3.5 py-2.5 text-[14px]"
+                className="w-full min-w-0 min-h-[42px] border border-[var(--line)] bg-[var(--in)] text-[var(--ink)] rounded-[12px] px-3.5 py-2.5 text-[14px]"
               />
             </FormField>
           </div>
 
           {/* Kolom 3: Parameter Hari WhatsApp Comeback */}
-          <div className="space-y-3.5">
+          <div className="space-y-3.5 min-w-0">
             <h2 className="text-[16.5px] font-bold tracking-[-0.02em] text-[var(--ink)] pb-2 border-b border-[var(--line)]">
               Parameter WhatsApp ajakan kembali
             </h2>
@@ -438,7 +486,7 @@ export function PengaturanClient({
                 required
                 value={settings.wa_inactive_days}
                 onChange={(e) => updateField("wa_inactive_days", e.target.value)}
-                className="border border-[var(--line)] bg-[var(--in)] text-[var(--ink)] rounded-[12px] px-3.5 py-2.5 text-[14px]"
+                className="w-full min-w-0 min-h-[42px] border border-[var(--line)] bg-[var(--in)] text-[var(--ink)] rounded-[12px] px-3.5 py-2.5 text-[14px]"
               />
             </FormField>
             <FormField label="Cooldown kirim WA (hari)" hint="wa_cooldown_days (minimal 1 hari, default 7)">
@@ -449,7 +497,7 @@ export function PengaturanClient({
                 required
                 value={settings.wa_cooldown_days}
                 onChange={(e) => updateField("wa_cooldown_days", e.target.value)}
-                className="border border-[var(--line)] bg-[var(--in)] text-[var(--ink)] rounded-[12px] px-3.5 py-2.5 text-[14px]"
+                className="w-full min-w-0 min-h-[42px] border border-[var(--line)] bg-[var(--in)] text-[var(--ink)] rounded-[12px] px-3.5 py-2.5 text-[14px]"
               />
             </FormField>
           </div>
@@ -460,7 +508,7 @@ export function PengaturanClient({
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div>
               <h2 className="text-[16.5px] font-bold tracking-[-0.02em] text-[var(--ink)] flex items-center gap-2">
-                <MessageCircle size={18} className="text-[var(--brand)]" />
+                <MessageCircle size={18} className="text-[var(--brand)] shrink-0" />
                 Saklar pengiriman pesan WhatsApp otomatis
               </h2>
               <p className="text-[13px] text-[var(--mut)]">
@@ -471,154 +519,94 @@ export function PengaturanClient({
 
           {/* Grid 4 Saklar */}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
-            {/* 1. Ajakan Kembali */}
-            <div className="flex items-start justify-between gap-3 p-3.5 rounded-[16px] border border-[var(--line)] bg-[var(--in)]">
-              <div className="space-y-1">
-                <div className="flex items-center gap-2">
-                  <span className="text-[14px] font-bold text-[var(--ink)]">Ajakan kembali (comeback)</span>
-                  <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-[var(--mint)] text-[var(--brand)]">
-                    Default Aktif
-                  </span>
+            {(
+              [
+                {
+                  key: "wa_enable_comeback",
+                  title: "Ajakan kembali (comeback)",
+                  badge: "Default Aktif",
+                  badgeActive: true,
+                  ariaLabel: "Aktifkan pesan ajakan kembali",
+                  description: `Kirim otomatis ke member yang ${settings.wa_inactive_days || 3} hari tidak berkunjung (jadwal Vercel Cron pukul 10.00 WIB).`,
+                },
+                {
+                  key: "wa_enable_welcome",
+                  title: "Selamat datang (welcome)",
+                  badge: "Default Mati",
+                  badgeActive: false,
+                  ariaLabel: "Aktifkan pesan selamat datang",
+                  description:
+                    "Kirim WhatsApp ucapan selamat datang dan info bonus daftar saat pendaftaran member baru.",
+                },
+                {
+                  key: "wa_enable_transaction",
+                  title: "Poin transaksi kasir",
+                  badge: "Default Mati",
+                  badgeActive: false,
+                  ariaLabel: "Aktifkan pesan poin transaksi kasir",
+                  description:
+                    "Kirim notifikasi setiap kali kasir memasukkan transaksi belanja dan menerbitkan poin member.",
+                },
+                {
+                  key: "wa_enable_redemption",
+                  title: "Klaim voucher reward",
+                  badge: "Default Mati",
+                  badgeActive: false,
+                  ariaLabel: "Aktifkan pesan klaim voucher reward",
+                  description:
+                    "Kirim rincian kode voucher digital saat member berhasil menukarkan poin reward.",
+                },
+              ] as const
+            ).map((item) => {
+              const checked = settings[item.key] === "true";
+              return (
+                <div
+                  key={item.key}
+                  className="flex items-start justify-between gap-3 p-3.5 rounded-[16px] border border-[var(--line)] bg-[var(--in)] min-w-0"
+                >
+                  <div className="space-y-1 min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="text-[14px] font-bold text-[var(--ink)]">
+                        {item.title}
+                      </span>
+                      <span
+                        className={`text-[11px] font-bold px-2 py-0.5 rounded-full whitespace-nowrap ${
+                          item.badgeActive
+                            ? "bg-[var(--mint)] text-[var(--brand)]"
+                            : "bg-[var(--bg)] text-[var(--mut)] border border-[var(--line)]"
+                        }`}
+                      >
+                        {item.badge}
+                      </span>
+                    </div>
+                    <p className="text-[12px] text-[var(--mut)] leading-relaxed">
+                      {item.description}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-label={item.ariaLabel}
+                    aria-checked={checked}
+                    onClick={() => updateField(item.key, checked ? "false" : "true")}
+                    className="min-w-[44px] min-h-[44px] inline-flex items-center justify-center shrink-0 cursor-pointer"
+                  >
+                    <span
+                      aria-hidden="true"
+                      className={`relative inline-flex h-6 w-11 items-center rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out ${
+                        checked ? "bg-[var(--brand)]" : "bg-[#B8C4BC]"
+                      }`}
+                    >
+                      <span
+                        className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out ${
+                          checked ? "translate-x-5" : "translate-x-0"
+                        }`}
+                      />
+                    </span>
+                  </button>
                 </div>
-                <p className="text-[12px] text-[var(--mut)] leading-relaxed">
-                  Kirim otomatis ke member yang {settings.wa_inactive_days || 3} hari tidak berkunjung
-                  (jadwal Vercel Cron pukul 10.00 WIB).
-                </p>
-              </div>
-              <button
-                type="button"
-                role="switch"
-                aria-checked={settings.wa_enable_comeback === "true"}
-                onClick={() =>
-                  updateField(
-                    "wa_enable_comeback",
-                    settings.wa_enable_comeback === "true" ? "false" : "true"
-                  )
-                }
-                className={`relative inline-flex h-6 w-11 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out ${
-                  settings.wa_enable_comeback === "true"
-                    ? "bg-[var(--brand)]"
-                    : "bg-gray-300 dark:bg-gray-700"
-                }`}
-              >
-                <span
-                  className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out ${
-                    settings.wa_enable_comeback === "true" ? "translate-x-5" : "translate-x-0"
-                  }`}
-                />
-              </button>
-            </div>
-
-            {/* 2. Selamat Datang (Welcome) */}
-            <div className="flex items-start justify-between gap-3 p-3.5 rounded-[16px] border border-[var(--line)] bg-[var(--in)]">
-              <div className="space-y-1">
-                <div className="flex items-center gap-2">
-                  <span className="text-[14px] font-bold text-[var(--ink)]">Selamat datang (welcome)</span>
-                  <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-gray-200 dark:bg-gray-800 text-gray-600 dark:text-gray-400">
-                    Default Mati
-                  </span>
-                </div>
-                <p className="text-[12px] text-[var(--mut)] leading-relaxed">
-                  Kirim WhatsApp ucapan selamat datang dan info bonus daftar saat pendaftaran member baru.
-                </p>
-              </div>
-              <button
-                type="button"
-                role="switch"
-                aria-checked={settings.wa_enable_welcome === "true"}
-                onClick={() =>
-                  updateField(
-                    "wa_enable_welcome",
-                    settings.wa_enable_welcome === "true" ? "false" : "true"
-                  )
-                }
-                className={`relative inline-flex h-6 w-11 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out ${
-                  settings.wa_enable_welcome === "true"
-                    ? "bg-[var(--brand)]"
-                    : "bg-gray-300 dark:bg-gray-700"
-                }`}
-              >
-                <span
-                  className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out ${
-                    settings.wa_enable_welcome === "true" ? "translate-x-5" : "translate-x-0"
-                  }`}
-                />
-              </button>
-            </div>
-
-            {/* 3. Poin Transaksi Kasir */}
-            <div className="flex items-start justify-between gap-3 p-3.5 rounded-[16px] border border-[var(--line)] bg-[var(--in)]">
-              <div className="space-y-1">
-                <div className="flex items-center gap-2">
-                  <span className="text-[14px] font-bold text-[var(--ink)]">Poin transaksi kasir</span>
-                  <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-gray-200 dark:bg-gray-800 text-gray-600 dark:text-gray-400">
-                    Default Mati
-                  </span>
-                </div>
-                <p className="text-[12px] text-[var(--mut)] leading-relaxed">
-                  Kirim notifikasi setiap kali kasir memasukkan transaksi belanja dan menerbitkan poin member.
-                </p>
-              </div>
-              <button
-                type="button"
-                role="switch"
-                aria-checked={settings.wa_enable_transaction === "true"}
-                onClick={() =>
-                  updateField(
-                    "wa_enable_transaction",
-                    settings.wa_enable_transaction === "true" ? "false" : "true"
-                  )
-                }
-                className={`relative inline-flex h-6 w-11 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out ${
-                  settings.wa_enable_transaction === "true"
-                    ? "bg-[var(--brand)]"
-                    : "bg-gray-300 dark:bg-gray-700"
-                }`}
-              >
-                <span
-                  className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out ${
-                    settings.wa_enable_transaction === "true" ? "translate-x-5" : "translate-x-0"
-                  }`}
-                />
-              </button>
-            </div>
-
-            {/* 4. Voucher & Penukaran Reward */}
-            <div className="flex items-start justify-between gap-3 p-3.5 rounded-[16px] border border-[var(--line)] bg-[var(--in)]">
-              <div className="space-y-1">
-                <div className="flex items-center gap-2">
-                  <span className="text-[14px] font-bold text-[var(--ink)]">Klaim voucher reward</span>
-                  <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-gray-200 dark:bg-gray-800 text-gray-600 dark:text-gray-400">
-                    Default Mati
-                  </span>
-                </div>
-                <p className="text-[12px] text-[var(--mut)] leading-relaxed">
-                  Kirim rincian kode voucher digital saat member berhasil menukarkan poin reward.
-                </p>
-              </div>
-              <button
-                type="button"
-                role="switch"
-                aria-checked={settings.wa_enable_redemption === "true"}
-                onClick={() =>
-                  updateField(
-                    "wa_enable_redemption",
-                    settings.wa_enable_redemption === "true" ? "false" : "true"
-                  )
-                }
-                className={`relative inline-flex h-6 w-11 flex-shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out ${
-                  settings.wa_enable_redemption === "true"
-                    ? "bg-[var(--brand)]"
-                    : "bg-gray-300 dark:bg-gray-700"
-                }`}
-              >
-                <span
-                  className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out ${
-                    settings.wa_enable_redemption === "true" ? "translate-x-5" : "translate-x-0"
-                  }`}
-                />
-              </button>
-            </div>
+              );
+            })}
           </div>
         </div>
 
@@ -626,7 +614,7 @@ export function PengaturanClient({
           <button
             type="submit"
             disabled={isPending}
-            className="inline-flex items-center gap-2 bg-[var(--btn)] text-white rounded-[12px] px-5 py-2.5 text-[14px] font-semibold cursor-pointer disabled:opacity-50"
+            className="w-full sm:w-auto min-h-[44px] inline-flex items-center justify-center gap-2 bg-[var(--btn)] text-white rounded-[12px] px-5 py-2.5 text-[14px] font-semibold cursor-pointer disabled:opacity-50"
           >
             {isPending ? <Loader2 size={16} className="animate-spin" /> : <Save size={16} />}
             Simpan pengaturan
@@ -636,13 +624,13 @@ export function PengaturanClient({
 
       {/* Nomor WhatsApp SM per Outlet (Eskalasi Chat Member) */}
       <section
-        className="bg-[var(--card)] border border-[var(--line)] rounded-[20px] px-5 py-[18px] mt-4 space-y-4"
+        className="bg-[var(--card)] border border-[var(--line)] rounded-[20px] p-4 sm:px-5 sm:py-[18px] mt-4 space-y-4 min-w-0"
         style={{ boxShadow: "var(--sh)" }}
       >
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div className="flex items-start gap-2.5">
+          <div className="flex items-start gap-2.5 min-w-0">
             <Phone size={18} className="text-[var(--brand)] mt-0.5 flex-shrink-0" />
-            <div>
+            <div className="min-w-0">
               <h2 className="text-[16.5px] font-bold tracking-[-0.02em] text-[var(--ink)]">
                 Nomor WhatsApp Store Manager (SM) per Outlet
               </h2>
@@ -654,39 +642,45 @@ export function PengaturanClient({
           <button
             type="button"
             onClick={() => setShowAllBrandOutlets((prev) => !prev)}
-            className="self-start sm:self-auto border border-[var(--line)] bg-[var(--in)] text-[var(--ink)] rounded-[10px] px-3 py-1.5 text-[12.5px] font-semibold cursor-pointer"
+            className="self-start sm:self-auto min-h-[40px] border border-[var(--line)] bg-[var(--in)] text-[var(--ink)] rounded-[10px] px-3.5 py-2 text-[12.5px] font-semibold cursor-pointer shrink-0"
           >
             {showAllBrandOutlets ? "Hanya brand terpilih" : "Tampilkan semua brand"}
           </button>
         </div>
 
-        <DataTable
-          columns={["Outlet", "Status", "Nomor WhatsApp SM", "Aksi"]}
-          isEmpty={visibleSmPhoneOutlets.length === 0}
-          empty={<p className="text-center text-[var(--mut)] py-6">Tidak ada outlet pada brand ini.</p>}
-        >
-          {visibleSmPhoneOutlets.map((outlet) => {
-            const isSavingThis = savingBranchId === outlet.id && isPending;
-            const draft = smPhoneDrafts[outlet.id] ?? "";
-            return (
-              <tr key={outlet.id}>
-                <td className="px-3.5 py-3">
-                  <div className="font-semibold text-[var(--ink)]">{outlet.name}</div>
-                  {showAllBrandOutlets && (
-                    <div className="text-[11.5px] text-[var(--mut)]">
-                      {brandNameById[outlet.brandId] ?? "-"}
+        {/* Kartu Mobile SM Phone (< 640px) */}
+        <div className="sm:hidden space-y-2.5">
+          {visibleSmPhoneOutlets.length === 0 ? (
+            <p className="text-center text-[var(--mut)] py-6 text-[13px]">
+              Tidak ada outlet pada brand ini.
+            </p>
+          ) : (
+            visibleSmPhoneOutlets.map((outlet) => {
+              const isSavingThis = savingBranchId === outlet.id && isPending;
+              const draft = smPhoneDrafts[outlet.id] ?? "";
+              return (
+                <div
+                  key={outlet.id}
+                  className="rounded-[16px] border border-[var(--line)] bg-[var(--in)] p-3.5 space-y-2.5"
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <div className="font-semibold text-[14px] text-[var(--ink)] truncate">
+                        {outlet.name}
+                      </div>
+                      {showAllBrandOutlets && (
+                        <div className="text-[11.5px] text-[var(--mut)] truncate">
+                          {brandNameById[outlet.brandId] ?? "-"}
+                        </div>
+                      )}
                     </div>
-                  )}
-                </td>
-                <td className="px-3.5 py-3">
-                  <StatusPill variant={outlet.isActive ? "success" : "neutral"}>
-                    {outlet.isActive ? "Aktif" : "Nonaktif"}
-                  </StatusPill>
-                </td>
-                <td className="px-3.5 py-3 min-w-[220px]">
+                    <StatusPill variant={outlet.isActive ? "success" : "neutral"}>
+                      {outlet.isActive ? "Aktif" : "Nonaktif"}
+                    </StatusPill>
+                  </div>
                   <input
                     type="tel"
-                    aria-label={`Nomor WhatsApp SM ${outlet.name}`}
+                    aria-label={`Nomor WhatsApp SM ${outlet.name} (mobile)`}
                     value={draft}
                     onChange={(e) =>
                       setSmPhoneDrafts((prev) => ({
@@ -695,15 +689,13 @@ export function PengaturanClient({
                       }))
                     }
                     placeholder="Contoh: 081234567890"
-                    className="w-full border border-[var(--line)] bg-[var(--in)] text-[var(--ink)] rounded-[10px] px-3 py-2 text-[13.5px] font-mono"
+                    className="w-full min-w-0 min-h-[42px] border border-[var(--line)] bg-[var(--card)] text-[var(--ink)] rounded-[10px] px-3 py-2 text-[13.5px] font-mono"
                   />
-                </td>
-                <td className="px-3.5 py-3 whitespace-nowrap">
                   <button
                     type="button"
                     onClick={() => handleSaveSmPhone(outlet)}
                     disabled={isPending}
-                    className="inline-flex items-center gap-1.5 bg-[var(--btn)] text-white rounded-[10px] px-3.5 py-2 text-[12.5px] font-semibold cursor-pointer disabled:opacity-50"
+                    className="w-full min-h-[40px] inline-flex items-center justify-center gap-1.5 bg-[var(--btn)] text-white rounded-[10px] px-3.5 py-2 text-[13px] font-semibold cursor-pointer disabled:opacity-50"
                   >
                     {isSavingThis ? (
                       <Loader2 size={14} className="animate-spin" />
@@ -712,22 +704,82 @@ export function PengaturanClient({
                     )}
                     Simpan
                   </button>
-                </td>
-              </tr>
-            );
-          })}
-        </DataTable>
+                </div>
+              );
+            })
+          )}
+        </div>
+
+        <div className="hidden sm:block min-w-0">
+          <DataTable
+            columns={["Outlet", "Status", "Nomor WhatsApp SM", "Aksi"]}
+            isEmpty={visibleSmPhoneOutlets.length === 0}
+            empty={<p className="text-center text-[var(--mut)] py-6">Tidak ada outlet pada brand ini.</p>}
+          >
+            {visibleSmPhoneOutlets.map((outlet) => {
+              const isSavingThis = savingBranchId === outlet.id && isPending;
+              const draft = smPhoneDrafts[outlet.id] ?? "";
+              return (
+                <tr key={outlet.id}>
+                  <td className="px-3.5 py-3">
+                    <div className="font-semibold text-[var(--ink)]">{outlet.name}</div>
+                    {showAllBrandOutlets && (
+                      <div className="text-[11.5px] text-[var(--mut)]">
+                        {brandNameById[outlet.brandId] ?? "-"}
+                      </div>
+                    )}
+                  </td>
+                  <td className="px-3.5 py-3">
+                    <StatusPill variant={outlet.isActive ? "success" : "neutral"}>
+                      {outlet.isActive ? "Aktif" : "Nonaktif"}
+                    </StatusPill>
+                  </td>
+                  <td className="px-3.5 py-3 min-w-[220px]">
+                    <input
+                      type="tel"
+                      aria-label={`Nomor WhatsApp SM ${outlet.name}`}
+                      value={draft}
+                      onChange={(e) =>
+                        setSmPhoneDrafts((prev) => ({
+                          ...prev,
+                          [outlet.id]: e.target.value,
+                        }))
+                      }
+                      placeholder="Contoh: 081234567890"
+                      className="w-full min-w-0 min-h-[40px] border border-[var(--line)] bg-[var(--in)] text-[var(--ink)] rounded-[10px] px-3 py-2 text-[13.5px] font-mono"
+                    />
+                  </td>
+                  <td className="px-3.5 py-3 whitespace-nowrap">
+                    <button
+                      type="button"
+                      onClick={() => handleSaveSmPhone(outlet)}
+                      disabled={isPending}
+                      className="inline-flex items-center gap-1.5 min-h-[40px] bg-[var(--btn)] text-white rounded-[10px] px-3.5 py-2 text-[12.5px] font-semibold cursor-pointer disabled:opacity-50"
+                    >
+                      {isSavingThis ? (
+                        <Loader2 size={14} className="animate-spin" />
+                      ) : (
+                        <Save size={14} />
+                      )}
+                      Simpan
+                    </button>
+                  </td>
+                </tr>
+              );
+            })}
+          </DataTable>
+        </div>
       </section>
 
       {/* WhatsApp Manager (Embed WAGateway khusus GM) */}
       <section
-        className="bg-[var(--card)] border border-[var(--line)] rounded-[20px] px-5 py-[18px] mt-4 space-y-3.5"
+        className="bg-[var(--card)] border border-[var(--line)] rounded-[20px] p-4 sm:px-5 sm:py-[18px] mt-4 space-y-3.5 min-w-0"
         style={{ boxShadow: "var(--sh)" }}
       >
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-          <div className="flex items-start gap-2.5">
+          <div className="flex items-start gap-2.5 min-w-0">
             <MessageCircle size={18} className="text-[var(--brand)] mt-0.5 flex-shrink-0" />
-            <div>
+            <div className="min-w-0">
               <h2 className="text-[16.5px] font-bold tracking-[-0.02em] text-[var(--ink)]">
                 WhatsApp Manager (WAGateway)
               </h2>
@@ -741,7 +793,7 @@ export function PengaturanClient({
               href={waManagerEmbedUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className="self-start sm:self-auto border border-[var(--line)] bg-[var(--in)] text-[var(--ink)] rounded-[10px] px-3 py-1.5 text-[12.5px] font-semibold hover:opacity-85"
+              className="self-start sm:self-auto inline-flex items-center min-h-[40px] border border-[var(--line)] bg-[var(--in)] text-[var(--ink)] rounded-[10px] px-3.5 py-2 text-[12.5px] font-semibold hover:opacity-85 shrink-0"
             >
               Buka di tab baru
             </a>
@@ -752,15 +804,13 @@ export function PengaturanClient({
           <div className="rounded-[14px] overflow-hidden border border-[var(--line)] bg-white">
             <iframe
               src={waManagerEmbedUrl}
-              width="100%"
-              height={600}
               allow="clipboard-read; clipboard-write"
               title="WhatsApp Manager"
-              className="w-full border-0 block"
+              className="w-full h-[400px] sm:h-[600px] border-0 block"
             />
           </div>
         ) : (
-          <div className="rounded-[14px] border border-dashed border-[var(--line)] bg-[var(--in)] px-4 py-5 text-[13px] text-[var(--mut)] leading-relaxed">
+          <div className="rounded-[14px] border border-dashed border-[var(--line)] bg-[var(--in)] px-4 py-5 text-[13px] text-[var(--mut)] leading-relaxed break-words">
             Embed WhatsApp Manager belum aktif. Tambahkan environment variable{" "}
             <code className="font-mono text-[var(--ink)]">WA_MANAGER_EMBED_URL</code>{" "}
             berisi URL embed lengkap (termasuk token JWT utuh tanpa{" "}
@@ -771,10 +821,10 @@ export function PengaturanClient({
       </section>
 
       {/* Kelola User Kasir */}
-      <section className="grid grid-cols-1 lg:grid-cols-[1fr_1.6fr] gap-4 mt-4">
+      <section className="grid grid-cols-1 lg:grid-cols-[1fr_1.6fr] gap-4 mt-4 min-w-0">
         <form
           onSubmit={handleCreateCashier}
-          className="bg-[var(--card)] border border-[var(--line)] rounded-[20px] px-5 py-[18px] space-y-3.5 min-w-0"
+          className="bg-[var(--card)] border border-[var(--line)] rounded-[20px] p-4 sm:px-5 sm:py-[18px] space-y-3.5 min-w-0"
           style={{ boxShadow: "var(--sh)" }}
         >
           <h2 className="text-[16.5px] font-bold tracking-[-0.02em] text-[var(--ink)]">
@@ -786,7 +836,7 @@ export function PengaturanClient({
               <select
                 value={newRole}
                 onChange={(e) => setNewRole(e.target.value as "CASHIER" | "SM")}
-                className="w-full min-w-0 border border-[var(--line)] bg-[var(--in)] text-[var(--ink)] rounded-[12px] px-3.5 py-2.5 text-[14px]"
+                className="w-full min-w-0 min-h-[42px] border border-[var(--line)] bg-[var(--in)] text-[var(--ink)] rounded-[12px] px-3.5 py-2.5 text-[14px]"
               >
                 <option value="CASHIER">Kasir</option>
                 <option value="SM">Store Manager (SM)</option>
@@ -797,7 +847,7 @@ export function PengaturanClient({
               <select
                 value={newBranchId}
                 onChange={(e) => setNewBranchId(e.target.value)}
-                className="w-full min-w-0 border border-[var(--line)] bg-[var(--in)] text-[var(--ink)] rounded-[12px] px-3.5 py-2.5 text-[14px]"
+                className="w-full min-w-0 min-h-[42px] border border-[var(--line)] bg-[var(--in)] text-[var(--ink)] rounded-[12px] px-3.5 py-2.5 text-[14px]"
               >
                 {outlets.map((o) => (
                   <option key={o.id} value={o.id}>
@@ -815,7 +865,7 @@ export function PengaturanClient({
               value={newName}
               onChange={(e) => setNewName(e.target.value)}
               placeholder="Kasir Shift Siang"
-              className="w-full min-w-0 border border-[var(--line)] bg-[var(--in)] text-[var(--ink)] rounded-[12px] px-3.5 py-2.5 text-[14px]"
+              className="w-full min-w-0 min-h-[42px] border border-[var(--line)] bg-[var(--in)] text-[var(--ink)] rounded-[12px] px-3.5 py-2.5 text-[14px]"
             />
           </FormField>
 
@@ -826,7 +876,7 @@ export function PengaturanClient({
               value={newUsername}
               onChange={(e) => setNewUsername(e.target.value)}
               placeholder="kasir2"
-              className="w-full min-w-0 border border-[var(--line)] bg-[var(--in)] text-[var(--ink)] rounded-[12px] px-3.5 py-2.5 text-[14px]"
+              className="w-full min-w-0 min-h-[42px] border border-[var(--line)] bg-[var(--in)] text-[var(--ink)] rounded-[12px] px-3.5 py-2.5 text-[14px]"
             />
           </FormField>
 
@@ -838,14 +888,14 @@ export function PengaturanClient({
               value={newPassword}
               onChange={(e) => setNewPassword(e.target.value)}
               placeholder="••••••"
-              className="w-full min-w-0 border border-[var(--line)] bg-[var(--in)] text-[var(--ink)] rounded-[12px] px-3.5 py-2.5 text-[14px]"
+              className="w-full min-w-0 min-h-[42px] border border-[var(--line)] bg-[var(--in)] text-[var(--ink)] rounded-[12px] px-3.5 py-2.5 text-[14px]"
             />
           </FormField>
 
           <button
             type="submit"
             disabled={isPending}
-            className="w-full inline-flex items-center justify-center gap-2 bg-[var(--btn)] text-white rounded-[12px] py-3 text-[14px] font-semibold cursor-pointer disabled:opacity-50"
+            className="w-full min-h-[44px] inline-flex items-center justify-center gap-2 bg-[var(--btn)] text-white rounded-[12px] py-3 px-4 text-[14px] font-semibold cursor-pointer disabled:opacity-50"
           >
             {isPending ? <Loader2 size={16} className="animate-spin" /> : <UserPlus size={16} />}
             Buat akun staf
@@ -853,86 +903,82 @@ export function PengaturanClient({
         </form>
 
         <div
-          className="bg-[var(--card)] border border-[var(--line)] rounded-[20px] px-5 py-[18px] min-w-0"
+          className="bg-[var(--card)] border border-[var(--line)] rounded-[20px] p-4 sm:px-5 sm:py-[18px] min-w-0"
           style={{ boxShadow: "var(--sh)" }}
         >
           <h2 className="text-[16.5px] font-bold tracking-[-0.02em] text-[var(--ink)] mb-3.5">
             Daftar akun staf ({initialUsers.length})
           </h2>
 
-          <DataTable
-            columns={["Nama", "Username", "Role", "Outlet", "Status", "Aksi"]}
-            isEmpty={initialUsers.length === 0}
-            empty={<p className="text-center text-[var(--mut)] py-6">Belum ada akun staf.</p>}
-          >
-            {initialUsers.map((u) => (
-              <tr key={u.id}>
-                <td className="px-3.5 py-3 font-medium text-[var(--ink)]">{u.name}</td>
-                <td className="px-3.5 py-3 font-mono text-[13px] text-[var(--mut)]">
-                  {u.username}
-                </td>
-                <td className="px-3.5 py-3">
-                  <StatusPill variant={u.role === "GM" ? "success" : u.role === "SM" ? "warn" : "neutral"}>
-                    {u.role === "GM" ? "GM" : u.role === "SM" ? "SM" : "Kasir"}
-                  </StatusPill>
-                </td>
-                <td className="px-3.5 py-3 text-[12.5px] text-[var(--mut)]">
-                  {u.branch?.name ?? "Semua Outlet"}
-                </td>
-                <td className="px-3.5 py-3">
-                  <StatusPill variant={u.isActive ? "success" : "danger"}>
-                    {u.isActive ? "Aktif" : "Nonaktif"}
-                  </StatusPill>
-                </td>
-                <td className="px-3.5 py-3 whitespace-nowrap">
-                  {u.role !== "GM" ? (
-                    <div className="flex items-center gap-2">
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setResetTarget(u);
-                          setResetPass("");
-                        }}
-                        className="inline-flex items-center gap-1.5 border border-[var(--line)] bg-[var(--card)] text-[var(--ink)] rounded-[10px] px-2.5 py-1.5 text-[12.5px] font-semibold cursor-pointer"
-                      >
-                        <KeyRound size={13} /> Reset password
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => handleToggleStatus(u)}
-                        disabled={isPending}
-                        className={`inline-flex items-center gap-1 border border-[var(--line)] bg-[var(--card)] rounded-[10px] px-2.5 py-1.5 text-[12.5px] font-semibold cursor-pointer ${
-                          u.isActive ? "text-[var(--bad)]" : "text-[var(--brand)]"
-                        }`}
-                      >
-                        {u.isActive ? "Nonaktifkan" : "Aktifkan"}
-                      </button>
-                      {!u.isActive && !u.hasActivity && (
-                        <button
-                          type="button"
-                          onClick={() => setDeleteTarget(u)}
-                          disabled={isPending}
-                          className="inline-flex items-center gap-1 border border-[var(--bad)]/30 bg-[var(--badbg)] text-[var(--bad)] rounded-[10px] px-2.5 py-1.5 text-[12.5px] font-semibold cursor-pointer disabled:opacity-50"
-                        >
-                          <Trash2 size={13} /> Hapus
-                        </button>
-                      )}
-                      {!u.isActive && u.hasActivity && (
-                        <span
-                          title="Akun nonaktif ini memiliki riwayat transaksi atau audit sehingga dipertahankan demi keutuhan data"
-                          className="text-[11.5px] text-[var(--mut)]"
-                        >
-                          Ada riwayat, tidak dapat dihapus
-                        </span>
-                      )}
+          {/* Kartu Mobile Staf (< 640px) */}
+          <div className="sm:hidden space-y-2.5">
+            {initialUsers.length === 0 ? (
+              <p className="text-center text-[var(--mut)] py-6 text-[13px]">Belum ada akun staf.</p>
+            ) : (
+              initialUsers.map((u) => (
+                <div
+                  key={u.id}
+                  className="rounded-[16px] border border-[var(--line)] bg-[var(--in)] p-3.5 space-y-2.5"
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <div className="font-semibold text-[14px] text-[var(--ink)] truncate">
+                        {u.name}
+                      </div>
+                      <div className="text-[12px] font-mono text-[var(--mut)] truncate">
+                        @{u.username} · {u.branch?.name ?? "Semua Outlet"}
+                      </div>
                     </div>
-                  ) : (
-                    <span className="text-[12.5px] text-[var(--mut)]">Dikelola via CLI</span>
-                  )}
-                </td>
-              </tr>
-            ))}
-          </DataTable>
+                    <div className="flex flex-wrap items-center justify-end gap-1.5 shrink-0">
+                      <StatusPill variant={u.role === "GM" ? "success" : u.role === "SM" ? "warn" : "neutral"}>
+                        {u.role === "GM" ? "GM" : u.role === "SM" ? "SM" : "Kasir"}
+                      </StatusPill>
+                      <StatusPill variant={u.isActive ? "success" : "danger"}>
+                        {u.isActive ? "Aktif" : "Nonaktif"}
+                      </StatusPill>
+                    </div>
+                  </div>
+
+                  <div className={u.role !== "GM" ? "pt-2 border-t border-[var(--line)]" : "pt-1 border-t border-[var(--line)]"}>
+                    {renderStaffActions(u)}
+                  </div>
+                </div>
+              ))
+            )}
+          </div>
+
+          <div className="hidden sm:block min-w-0">
+            <DataTable
+              columns={["Nama", "Username", "Role", "Outlet", "Status", "Aksi"]}
+              isEmpty={initialUsers.length === 0}
+              empty={<p className="text-center text-[var(--mut)] py-6">Belum ada akun staf.</p>}
+            >
+              {initialUsers.map((u) => (
+                <tr key={u.id}>
+                  <td className="px-3.5 py-3 font-medium text-[var(--ink)]">{u.name}</td>
+                  <td className="px-3.5 py-3 font-mono text-[13px] text-[var(--mut)]">
+                    {u.username}
+                  </td>
+                  <td className="px-3.5 py-3">
+                    <StatusPill variant={u.role === "GM" ? "success" : u.role === "SM" ? "warn" : "neutral"}>
+                      {u.role === "GM" ? "GM" : u.role === "SM" ? "SM" : "Kasir"}
+                    </StatusPill>
+                  </td>
+                  <td className="px-3.5 py-3 text-[12.5px] text-[var(--mut)]">
+                    {u.branch?.name ?? "Semua Outlet"}
+                  </td>
+                  <td className="px-3.5 py-3">
+                    <StatusPill variant={u.isActive ? "success" : "danger"}>
+                      {u.isActive ? "Aktif" : "Nonaktif"}
+                    </StatusPill>
+                  </td>
+                  <td className="px-3.5 py-3 whitespace-nowrap">
+                    {renderStaffActions(u)}
+                  </td>
+                </tr>
+              ))}
+            </DataTable>
+          </div>
         </div>
       </section>
 
@@ -940,13 +986,13 @@ export function PengaturanClient({
       <section className="mt-4">
         <form
           onSubmit={handleUpdateGmCredentials}
-          className="bg-[var(--card)] border border-[var(--line)] rounded-[20px] px-5 py-[18px] space-y-4"
+          className="bg-[var(--card)] border border-[var(--line)] rounded-[20px] p-4 sm:px-5 sm:py-[18px] space-y-4 min-w-0"
           style={{ boxShadow: "var(--sh)" }}
         >
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-2">
-              <ShieldCheck size={18} className="text-[var(--brand)]" />
-              <div>
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+            <div className="flex items-start gap-2 min-w-0">
+              <ShieldCheck size={18} className="text-[var(--brand)] shrink-0 mt-0.5" />
+              <div className="min-w-0">
                 <h2 className="text-[16.5px] font-bold tracking-[-0.02em] text-[var(--ink)]">
                   Keamanan Akun GM
                 </h2>
@@ -955,12 +1001,12 @@ export function PengaturanClient({
                 </p>
               </div>
             </div>
-            <span className="inline-flex items-center gap-1.5 font-mono text-[12.5px] font-semibold px-3 py-1.5 rounded-[10px] bg-[var(--in)] border border-[var(--line)] text-[var(--ink)]">
+            <span className="inline-flex items-center gap-1.5 font-mono text-[12.5px] font-semibold px-3 py-1.5 rounded-[10px] bg-[var(--in)] border border-[var(--line)] text-[var(--ink)] max-w-full break-all self-start sm:self-auto">
               Username saat ini: {currentUsername}
             </span>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 min-w-0">
             <FormField label="Sandi Saat Ini" hint="Wajib diisi untuk verifikasi keamanan">
               <input
                 type="password"
@@ -969,7 +1015,7 @@ export function PengaturanClient({
                 onChange={(e) => setGmCurrentPassword(e.target.value)}
                 placeholder="Masukkan sandi saat ini"
                 autoComplete="current-password"
-                className="border border-[var(--line)] bg-[var(--in)] text-[var(--ink)] rounded-[12px] px-3.5 py-2.5 text-[14px]"
+                className="w-full min-w-0 min-h-[42px] border border-[var(--line)] bg-[var(--in)] text-[var(--ink)] rounded-[12px] px-3.5 py-2.5 text-[14px]"
               />
             </FormField>
 
@@ -983,7 +1029,7 @@ export function PengaturanClient({
                 onChange={(e) => setGmNewUsername(e.target.value)}
                 placeholder={currentUsername}
                 autoComplete="username"
-                className="border border-[var(--line)] bg-[var(--in)] text-[var(--ink)] rounded-[12px] px-3.5 py-2.5 text-[14px]"
+                className="w-full min-w-0 min-h-[42px] border border-[var(--line)] bg-[var(--in)] text-[var(--ink)] rounded-[12px] px-3.5 py-2.5 text-[14px]"
               />
             </FormField>
 
@@ -997,7 +1043,7 @@ export function PengaturanClient({
                 onChange={(e) => setGmNewPassword(e.target.value)}
                 placeholder="Minimal 8 karakter"
                 autoComplete="new-password"
-                className="border border-[var(--line)] bg-[var(--in)] text-[var(--ink)] rounded-[12px] px-3.5 py-2.5 text-[14px]"
+                className="w-full min-w-0 min-h-[42px] border border-[var(--line)] bg-[var(--in)] text-[var(--ink)] rounded-[12px] px-3.5 py-2.5 text-[14px]"
               />
             </FormField>
 
@@ -1008,7 +1054,7 @@ export function PengaturanClient({
                 onChange={(e) => setGmConfirmPassword(e.target.value)}
                 placeholder="Ulangi sandi baru"
                 autoComplete="new-password"
-                className="border border-[var(--line)] bg-[var(--in)] text-[var(--ink)] rounded-[12px] px-3.5 py-2.5 text-[14px]"
+                className="w-full min-w-0 min-h-[42px] border border-[var(--line)] bg-[var(--in)] text-[var(--ink)] rounded-[12px] px-3.5 py-2.5 text-[14px]"
               />
             </FormField>
           </div>
@@ -1017,7 +1063,7 @@ export function PengaturanClient({
             <button
               type="submit"
               disabled={isPending}
-              className="inline-flex items-center gap-2 bg-[var(--btn)] text-white rounded-[12px] px-5 py-2.5 text-[14px] font-semibold cursor-pointer disabled:opacity-50"
+              className="w-full sm:w-auto min-h-[44px] inline-flex items-center justify-center gap-2 bg-[var(--btn)] text-white rounded-[12px] px-5 py-2.5 text-[14px] font-semibold cursor-pointer disabled:opacity-50"
             >
               {isPending ? <Loader2 size={16} className="animate-spin" /> : <ShieldCheck size={16} />}
               Simpan Kredensial GM
@@ -1046,21 +1092,21 @@ export function PengaturanClient({
               value={resetPass}
               onChange={(e) => setResetPass(e.target.value)}
               placeholder="Password baru (min 6 karakter)"
-              className="w-full border border-[var(--line)] bg-[var(--in)] text-[var(--ink)] rounded-[12px] px-3.5 py-2.5 text-[14px]"
+              className="w-full min-w-0 min-h-[42px] border border-[var(--line)] bg-[var(--in)] text-[var(--ink)] rounded-[12px] px-3.5 py-2.5 text-[14px]"
             />
-            <div className="flex justify-end gap-2">
+            <div className="flex flex-wrap justify-end gap-2">
               <button
                 type="button"
                 onClick={() => setResetTarget(null)}
                 disabled={isPending}
-                className="px-4 py-2 text-[13.5px] font-semibold text-[var(--mut)] cursor-pointer disabled:opacity-50"
+                className="min-h-[40px] px-4 py-2 text-[13.5px] font-semibold text-[var(--mut)] cursor-pointer disabled:opacity-50"
               >
                 Batal
               </button>
               <button
                 type="submit"
                 disabled={isPending}
-                className="bg-[var(--btn)] text-white rounded-[12px] px-4 py-2 text-[13.5px] font-semibold cursor-pointer disabled:opacity-50"
+                className="min-h-[40px] bg-[var(--btn)] text-white rounded-[12px] px-4 py-2 text-[13.5px] font-semibold cursor-pointer disabled:opacity-50"
               >
                 Simpan password
               </button>
@@ -1086,12 +1132,12 @@ export function PengaturanClient({
             <span className="font-mono text-[var(--ink)]">{deleteTarget.username}</span>
             )? Tindakan ini tidak dapat dibatalkan.
           </p>
-          <div className="flex justify-end gap-2">
+          <div className="flex flex-wrap justify-end gap-2">
             <button
               type="button"
               onClick={() => setDeleteTarget(null)}
               disabled={isPending}
-              className="px-4 py-2 text-[13.5px] font-semibold text-[var(--mut)] cursor-pointer disabled:opacity-50"
+              className="min-h-[40px] px-4 py-2 text-[13.5px] font-semibold text-[var(--mut)] cursor-pointer disabled:opacity-50"
             >
               Batal
             </button>
@@ -1099,7 +1145,7 @@ export function PengaturanClient({
               type="button"
               onClick={handleDeleteStaff}
               disabled={isPending}
-              className="inline-flex items-center gap-1.5 bg-[var(--bad)] text-white rounded-[12px] px-4 py-2 text-[13.5px] font-semibold cursor-pointer disabled:opacity-50"
+              className="min-h-[40px] inline-flex items-center gap-1.5 bg-[var(--bad)] text-white rounded-[12px] px-4 py-2 text-[13.5px] font-semibold cursor-pointer disabled:opacity-50"
             >
               {isPending ? <Loader2 size={14} className="animate-spin" /> : <Trash2 size={14} />}
               Hapus permanen
@@ -1125,15 +1171,15 @@ function ModalDialog({
   children: ReactNode;
 }) {
   return (
-    <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
+    <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-3 min-[380px]:p-4">
       <div
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
-        className="bg-[var(--card)] border border-[var(--line)] rounded-[20px] max-w-sm w-full p-6 space-y-4"
+        className="bg-[var(--card)] border border-[var(--line)] rounded-[20px] max-w-sm w-full p-4 min-[380px]:p-6 space-y-4 max-h-[90dvh] overflow-y-auto"
         style={{ boxShadow: "var(--sh)" }}
       >
-        <div className="flex items-center justify-between">
+        <div className="flex items-center justify-between gap-2">
           <h3
             id={titleId}
             className="text-[16.5px] font-bold tracking-[-0.02em] text-[var(--ink)]"
@@ -1142,9 +1188,10 @@ function ModalDialog({
           </h3>
           <button
             type="button"
+            aria-label="Tutup dialog"
             onClick={onClose}
             disabled={closeDisabled}
-            className="text-[var(--mut)] cursor-pointer disabled:opacity-50"
+            className="w-10 h-10 min-w-[40px] min-h-[40px] flex items-center justify-center rounded-lg text-[var(--mut)] hover:text-[var(--ink)] hover:bg-[var(--in)] cursor-pointer disabled:opacity-50 shrink-0"
           >
             <X size={18} />
           </button>

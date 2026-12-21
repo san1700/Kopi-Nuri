@@ -177,7 +177,7 @@ function RepeatVisitAlertBanner({ report }: { report: LaporanRepeatVisitData }) 
   return (
     <section
       aria-label="Peringatan Kunjungan Ulang Member"
-      className={`bg-[var(--card)] border ${theme.borderClass} rounded-[20px] px-5 py-4 mt-4`}
+      className={`bg-[var(--card)] border ${theme.borderClass} rounded-[20px] p-4 sm:px-5 sm:py-4 mt-4 min-w-0`}
       style={{ boxShadow: "var(--sh)" }}
     >
       <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
@@ -204,7 +204,7 @@ function RepeatVisitAlertBanner({ report }: { report: LaporanRepeatVisitData }) 
           </div>
         </div>
 
-        <div className="lg:min-w-[260px] rounded-[14px] bg-[var(--in)] border border-[var(--line)] px-4 py-3 shrink-0">
+        <div className="w-full lg:w-auto lg:min-w-[260px] rounded-[14px] bg-[var(--in)] border border-[var(--line)] px-4 py-3 shrink-0">
           <div className="flex items-baseline justify-between gap-3">
             <span className="text-[12px] font-medium text-[var(--mut)]">
               Hari ini ({formatShortDateId(today.date)})
@@ -347,7 +347,7 @@ export function LaporanClient({ data }: LaporanProps) {
             <button
               type="button"
               onClick={() => exportCsv("transactions")}
-              className="inline-flex items-center gap-2 bg-[var(--btn)] text-white rounded-[12px] px-4 py-2.5 text-[14px] font-semibold cursor-pointer hover:opacity-95"
+              className="w-full sm:w-auto inline-flex items-center justify-center gap-2 bg-[var(--btn)] text-white rounded-[12px] px-4 py-2.5 min-h-[40px] text-[13.5px] sm:text-[14px] font-semibold cursor-pointer hover:opacity-95"
             >
               <Download size={16} />
               Export transaksi (CSV)
@@ -355,7 +355,7 @@ export function LaporanClient({ data }: LaporanProps) {
             <button
               type="button"
               onClick={() => exportCsv("ledger")}
-              className="inline-flex items-center gap-2 bg-[var(--side)] text-white rounded-[12px] px-4 py-2.5 text-[14px] font-semibold cursor-pointer hover:opacity-95"
+              className="w-full sm:w-auto inline-flex items-center justify-center gap-2 bg-[var(--side)] text-white rounded-[12px] px-4 py-2.5 min-h-[40px] text-[13.5px] sm:text-[14px] font-semibold cursor-pointer hover:opacity-95"
             >
               <Download size={16} />
               Export riwayat poin (CSV)
@@ -367,33 +367,33 @@ export function LaporanClient({ data }: LaporanProps) {
       {/* Filter Bar */}
       <form
         onSubmit={applyFilter}
-        className="bg-[var(--card)] border border-[var(--line)] rounded-[20px] px-5 py-4"
+        className="bg-[var(--card)] border border-[var(--line)] rounded-[20px] p-4 sm:px-5 sm:py-4 min-w-0"
         style={{ boxShadow: "var(--sh)" }}
       >
-        <div className="flex flex-wrap items-end gap-3">
-          <FormField label="Dari tanggal" className="min-w-[160px]">
+        <div className="flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-end gap-3">
+          <FormField label="Dari tanggal" className="w-full sm:w-auto flex-1 min-w-0 sm:min-w-[155px]">
             <input
               type="date"
               value={from}
               onChange={(e) => setFrom(e.target.value)}
-              className="border border-[var(--line)] bg-[var(--in)] text-[var(--ink)] rounded-[12px] px-3.5 py-2.5 text-[14px]"
+              className="w-full min-w-0 min-h-[42px] border border-[var(--line)] bg-[var(--in)] text-[var(--ink)] rounded-[12px] px-3.5 py-2.5 text-[14px]"
             />
           </FormField>
 
-          <FormField label="Sampai tanggal" className="min-w-[160px]">
+          <FormField label="Sampai tanggal" className="w-full sm:w-auto flex-1 min-w-0 sm:min-w-[155px]">
             <input
               type="date"
               value={to}
               onChange={(e) => setTo(e.target.value)}
-              className="border border-[var(--line)] bg-[var(--in)] text-[var(--ink)] rounded-[12px] px-3.5 py-2.5 text-[14px]"
+              className="w-full min-w-0 min-h-[42px] border border-[var(--line)] bg-[var(--in)] text-[var(--ink)] rounded-[12px] px-3.5 py-2.5 text-[14px]"
             />
           </FormField>
 
-          <FormField label="Shift" className="min-w-[160px]">
+          <FormField label="Shift" className="w-full sm:w-auto flex-1 min-w-0 sm:min-w-[155px]">
             <select
               value={shift}
               onChange={(e) => setShift(e.target.value)}
-              className="border border-[var(--line)] bg-[var(--in)] text-[var(--ink)] rounded-[12px] px-3.5 py-2.5 text-[14px]"
+              className="w-full min-w-0 min-h-[42px] border border-[var(--line)] bg-[var(--in)] text-[var(--ink)] rounded-[12px] px-3.5 py-2.5 text-[14px]"
             >
               <option value="ALL">Semua shift</option>
               <option value="PAGI">Pagi (06–14)</option>
@@ -404,14 +404,14 @@ export function LaporanClient({ data }: LaporanProps) {
 
           {isGM && (
             <>
-              <FormField label="Brand" className="min-w-[170px]">
+              <FormField label="Brand" className="w-full sm:w-auto flex-1 min-w-0 sm:min-w-[165px]">
                 <select
                   value={brandId}
                   onChange={(e) => {
                     setBrandId(e.target.value);
                     setBranchId("ALL");
                   }}
-                  className="border border-[var(--line)] bg-[var(--in)] text-[var(--ink)] rounded-[12px] px-3.5 py-2.5 text-[14px]"
+                  className="w-full min-w-0 min-h-[42px] border border-[var(--line)] bg-[var(--in)] text-[var(--ink)] rounded-[12px] px-3.5 py-2.5 text-[14px]"
                 >
                   <option value="ALL">Semua brand</option>
                   {data.brands.map((b) => (
@@ -421,11 +421,11 @@ export function LaporanClient({ data }: LaporanProps) {
                   ))}
                 </select>
               </FormField>
-              <FormField label="Outlet" className="min-w-[170px]">
+              <FormField label="Outlet" className="w-full sm:w-auto flex-1 min-w-0 sm:min-w-[165px]">
                 <select
                   value={branchId}
                   onChange={(e) => setBranchId(e.target.value)}
-                  className="border border-[var(--line)] bg-[var(--in)] text-[var(--ink)] rounded-[12px] px-3.5 py-2.5 text-[14px]"
+                  className="w-full min-w-0 min-h-[42px] border border-[var(--line)] bg-[var(--in)] text-[var(--ink)] rounded-[12px] px-3.5 py-2.5 text-[14px]"
                 >
                   <option value="ALL">Semua outlet</option>
                   {visibleOutlets.map((o) => (
@@ -440,7 +440,7 @@ export function LaporanClient({ data }: LaporanProps) {
 
           <button
             type="submit"
-            className="inline-flex items-center gap-2 bg-[var(--btn)] text-white rounded-[12px] px-4 py-2.5 text-[14px] font-semibold cursor-pointer"
+            className="w-full sm:w-auto inline-flex items-center justify-center gap-2 bg-[var(--btn)] text-white rounded-[12px] px-4 py-2.5 min-h-[42px] text-[14px] font-semibold cursor-pointer shrink-0"
           >
             <Search size={16} />
             Terapkan filter
@@ -453,20 +453,23 @@ export function LaporanClient({ data }: LaporanProps) {
       )}
 
       {/* 3 Kartu Ringkasan Per Shift */}
-      <section className="grid grid-cols-1 md:grid-cols-3 gap-4 mt-4">
+      <section className="grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-4 mt-4">
         {(["PAGI", "SIANG", "MALAM"] as const).map((s) => {
           const item = data.shiftSummary[s];
           return (
             <div
               key={s}
-              className="bg-[var(--card)] border border-[var(--line)] rounded-[20px] px-5 py-[18px]"
+              className="bg-[var(--card)] border border-[var(--line)] rounded-[20px] p-4 sm:px-5 sm:py-[18px] min-w-0"
               style={{ boxShadow: "var(--sh)" }}
             >
-              <div className="flex items-center justify-between text-[var(--mut)] text-[13px] font-medium">
+              <div className="flex flex-wrap items-center justify-between gap-1 text-[var(--mut)] text-[13px] font-medium">
                 <span>Shift {s.toLowerCase()}</span>
                 <span className="text-[11.5px] font-normal">{item.count} transaksi</span>
               </div>
-              <div className="text-[29px] font-bold tracking-[-0.025em] leading-[1.15] mt-2 mb-1 text-[var(--ink)] tabular-nums">
+              <div
+                className="text-[24px] sm:text-[20px] md:text-[23px] xl:text-[29px] font-bold tracking-[-0.025em] leading-[1.15] mt-2 mb-1 text-[var(--ink)] tabular-nums truncate"
+                title={formatRupiah(item.omzet)}
+              >
                 {formatRupiah(item.omzet)}
               </div>
               <div className="text-[11.5px] font-normal text-[var(--mut)]">
@@ -479,7 +482,7 @@ export function LaporanClient({ data }: LaporanProps) {
 
       {/* Tab Transaksi / Riwayat Poin */}
       <div
-        className="bg-[var(--card)] border border-[var(--line)] rounded-[20px] px-5 py-[18px] mt-4"
+        className="bg-[var(--card)] border border-[var(--line)] rounded-[20px] p-4 sm:px-5 sm:py-[18px] mt-4 min-w-0"
         style={{ boxShadow: "var(--sh)" }}
       >
         <div className="mb-3.5">
@@ -571,7 +574,7 @@ export function LaporanClient({ data }: LaporanProps) {
                           });
                           setVoidReason("");
                         }}
-                        className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-[10px] border border-[var(--bad)]/30 bg-[var(--badbg)] text-[var(--bad)] text-[12px] font-semibold hover:opacity-90 cursor-pointer"
+                        className="inline-flex items-center justify-center gap-1.5 min-h-[40px] px-3 py-2 rounded-[10px] border border-[var(--bad)]/30 bg-[var(--badbg)] text-[var(--bad)] text-[12px] font-semibold hover:opacity-90 cursor-pointer whitespace-nowrap"
                       >
                         <Ban size={13} />
                         Void
@@ -629,7 +632,7 @@ export function LaporanClient({ data }: LaporanProps) {
             ))}
           </DataTable>
         ) : (
-          <div className="space-y-6">
+          <div className="space-y-6 min-w-0">
             {/* Ringkasan Penukaran Per Shift */}
             {data.redemptionShiftSummary && (
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
@@ -638,9 +641,9 @@ export function LaporanClient({ data }: LaporanProps) {
                   return (
                     <div
                       key={s}
-                      className="rounded-[14px] bg-[var(--in)] border border-[var(--line)] px-4 py-3"
+                      className="rounded-[14px] bg-[var(--in)] border border-[var(--line)] px-4 py-3 min-w-0"
                     >
-                      <div className="flex items-center justify-between text-[12px] font-medium text-[var(--mut)]">
+                      <div className="flex flex-wrap items-center justify-between gap-1 text-[12px] font-medium text-[var(--mut)]">
                         <span>Penukaran Shift {s.toLowerCase()}</span>
                         <span className="font-semibold text-[var(--ink)]">{rs.count} voucher</span>
                       </div>
@@ -654,7 +657,7 @@ export function LaporanClient({ data }: LaporanProps) {
             )}
 
             {/* Tabel Agregasi Per Item yang Dipilih & Per Shift */}
-            <div>
+            <div className="min-w-0">
               <h3 className="text-[16.5px] font-bold tracking-[-0.02em] text-[var(--ink)] mb-2">
                 Jumlah Penukaran per Item Dipilih &amp; per Shift (Aktif)
               </h3>
@@ -687,7 +690,7 @@ export function LaporanClient({ data }: LaporanProps) {
             </div>
 
             {/* Tabel Detail Penukaran */}
-            <div>
+            <div className="min-w-0">
               <h3 className="text-[16.5px] font-bold tracking-[-0.02em] text-[var(--ink)] mb-2">
                 Daftar Penukaran &amp; Isi Paket
               </h3>
@@ -757,20 +760,21 @@ export function LaporanClient({ data }: LaporanProps) {
       </div>
 
       {voidTarget && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-3 min-[380px]:p-4 bg-black/60 backdrop-blur-xs">
           <form
             onSubmit={handleVoidSubmit}
-            className="bg-[var(--card)] border border-[var(--line)] rounded-[20px] max-w-md w-full p-5 space-y-4"
+            className="bg-[var(--card)] border border-[var(--line)] rounded-[20px] max-w-md w-full p-4 min-[380px]:p-5 space-y-4 max-h-[90dvh] overflow-y-auto"
             style={{ boxShadow: "var(--sh)" }}
           >
-            <div className="flex items-center justify-between">
+            <div className="flex items-center justify-between gap-2">
               <h3 className="text-[16px] font-bold text-[var(--ink)]">
                 Void Transaksi Belanja
               </h3>
               <button
                 type="button"
+                aria-label="Tutup dialog void"
                 onClick={() => setVoidTarget(null)}
-                className="p-1 text-[var(--mut)] hover:text-[var(--ink)]"
+                className="w-10 h-10 min-w-[40px] min-h-[40px] flex items-center justify-center rounded-lg text-[var(--mut)] hover:text-[var(--ink)] hover:bg-[var(--in)] cursor-pointer shrink-0"
               >
                 <X size={18} />
               </button>
@@ -803,19 +807,19 @@ export function LaporanClient({ data }: LaporanProps) {
               />
             </FormField>
 
-            <div className="flex justify-end gap-2 pt-2">
+            <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-2 pt-2">
               <button
                 type="button"
                 disabled={isPendingVoid}
                 onClick={() => setVoidTarget(null)}
-                className="px-4 py-2 rounded-[12px] border border-[var(--line)] text-[13.5px] font-semibold text-[var(--ink)]"
+                className="w-full sm:w-auto min-h-[42px] px-4 py-2 rounded-[12px] border border-[var(--line)] text-[13.5px] font-semibold text-[var(--ink)] cursor-pointer"
               >
                 Batal
               </button>
               <button
                 type="submit"
                 disabled={isPendingVoid}
-                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-[12px] bg-[var(--bad)] text-white text-[13.5px] font-semibold cursor-pointer disabled:opacity-50"
+                className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 min-h-[42px] px-4 py-2 rounded-[12px] bg-[var(--bad)] text-white text-[13.5px] font-semibold cursor-pointer disabled:opacity-50"
               >
                 {isPendingVoid && <Loader2 size={15} className="animate-spin" />}
                 Konfirmasi Void Transaksi
