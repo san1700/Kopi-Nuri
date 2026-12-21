@@ -196,7 +196,7 @@ export default function AdminRewardPage() {
                 setSelectedBrandId(e.target.value);
               }}
               aria-label="Pilih Brand"
-              className="border border-[var(--line)] bg-[var(--card)] text-[var(--ink)] rounded-[12px] px-3.5 py-2.5 text-[14px] font-semibold cursor-pointer"
+              className="w-full sm:w-auto max-w-full min-w-0 min-h-[44px] sm:min-h-0 border border-[var(--line)] bg-[var(--card)] text-[var(--ink)] rounded-[12px] px-3.5 py-2.5 text-[14px] font-semibold cursor-pointer"
               style={{ boxShadow: "var(--sh)" }}
             >
               <option value="ALL">Semua Brand</option>
@@ -214,7 +214,7 @@ export default function AdminRewardPage() {
                 loadData();
               }}
               disabled={loading}
-              className="inline-flex items-center gap-2 border border-[var(--line)] bg-[var(--card)] text-[var(--ink)] rounded-[12px] px-3.5 py-2.5 text-[14px] font-semibold cursor-pointer disabled:opacity-50"
+              className="flex-1 sm:flex-none min-w-[115px] inline-flex items-center justify-center gap-2 border border-[var(--line)] bg-[var(--card)] text-[var(--ink)] rounded-[12px] px-3.5 py-2.5 min-h-[44px] sm:min-h-0 text-[14px] font-semibold cursor-pointer disabled:opacity-50"
               style={{ boxShadow: "var(--sh)" }}
             >
               <RefreshCw size={16} className={loading ? "animate-spin" : ""} />
@@ -227,7 +227,7 @@ export default function AdminRewardPage() {
                 setFormModalOpen(true);
               }}
               disabled={brands.length === 0}
-              className="inline-flex items-center gap-2 bg-[var(--btn)] text-white rounded-[12px] px-4 py-2.5 text-[14px] font-semibold cursor-pointer hover:opacity-95 disabled:opacity-50"
+              className="flex-1 sm:flex-none min-w-[160px] inline-flex items-center justify-center gap-2 bg-[var(--btn)] text-white rounded-[12px] px-4 py-2.5 min-h-[44px] sm:min-h-0 text-[14px] font-semibold cursor-pointer hover:opacity-95 disabled:opacity-50"
             >
               <Plus size={17} />
               Tambah reward baru
@@ -273,12 +273,12 @@ export default function AdminRewardPage() {
           {filteredRewards.map((r) => (
             <div
               key={r.id}
-              className={`bg-[var(--card)] border border-[var(--line)] rounded-[20px] px-5 py-[18px] flex flex-col justify-between gap-4 transition-opacity ${
+              className={`bg-[var(--card)] border border-[var(--line)] rounded-[20px] p-4 sm:px-5 sm:py-[18px] flex flex-col justify-between gap-4 min-w-0 transition-opacity ${
                 r.isActive ? "" : "opacity-70"
               }`}
               style={{ boxShadow: "var(--sh)" }}
             >
-              <div>
+              <div className="min-w-0">
                 <div className="flex items-center justify-between gap-2">
                   <span className="w-9 h-9 rounded-[11px] bg-[var(--in)] border border-[var(--line)] text-[var(--brand)] grid place-items-center shrink-0">
                     <Gift size={18} />
@@ -315,7 +315,7 @@ export default function AdminRewardPage() {
                   )}
                 </div>
 
-                <h3 className="font-bold text-[16px] tracking-[-0.015em] text-[var(--ink)] mt-3 leading-snug">
+                <h3 className="font-bold text-[16px] tracking-[-0.015em] text-[var(--ink)] mt-3 leading-snug break-words">
                   {r.name}
                 </h3>
                 {r.description && (
@@ -328,7 +328,7 @@ export default function AdminRewardPage() {
                   {r.pointsCost.toLocaleString("id-ID")} poin
                 </b>
 
-                <div className="text-[12.5px] text-[var(--mut)] mt-1 flex items-center gap-1.5">
+                <div className="text-[12.5px] text-[var(--mut)] mt-1 flex flex-wrap items-center gap-1.5">
                   <span>
                     {r.stock !== null
                       ? r.stock > 0
@@ -341,12 +341,12 @@ export default function AdminRewardPage() {
                 </div>
               </div>
 
-              <div className="pt-3 border-t border-[var(--line)] flex items-center justify-between gap-2">
+              <div className="pt-3 border-t border-[var(--line)] flex flex-wrap items-center justify-between gap-2">
                 <button
                   type="button"
                   onClick={() => handleToggle(r)}
                   disabled={actionId === r.id}
-                  className={`inline-flex items-center gap-1.5 text-[12.5px] font-semibold px-2.5 py-1.5 rounded-[10px] cursor-pointer transition-colors ${
+                  className={`min-h-[40px] sm:min-h-0 inline-flex items-center gap-1.5 text-[12.5px] font-semibold px-3 py-2 sm:px-2.5 sm:py-1.5 rounded-[10px] cursor-pointer transition-colors ${
                     r.isActive
                       ? "text-[var(--mut)] hover:text-[var(--bad)] hover:bg-[var(--badbg)]"
                       : "text-[var(--brand)] hover:bg-[var(--mint)]"
@@ -356,15 +356,16 @@ export default function AdminRewardPage() {
                   {r.isActive ? "Nonaktifkan" : "Aktifkan"}
                 </button>
 
-                <div className="flex items-center gap-1">
+                <div className="flex items-center gap-1.5">
                   <button
                     type="button"
                     onClick={() => {
                       setEditingReward(r);
                       setFormModalOpen(true);
                     }}
-                    className="p-2 rounded-[10px] text-[var(--mut)] hover:text-[var(--ink)] hover:bg-[var(--bg)] cursor-pointer"
+                    className="min-w-[40px] min-h-[40px] sm:min-w-0 sm:min-h-0 p-2.5 sm:p-2 inline-flex items-center justify-center rounded-[10px] text-[var(--mut)] hover:text-[var(--ink)] hover:bg-[var(--bg)] cursor-pointer"
                     title="Edit Reward"
+                    aria-label={`Edit ${r.name}`}
                   >
                     <Edit size={15} />
                   </button>
@@ -372,8 +373,9 @@ export default function AdminRewardPage() {
                     type="button"
                     onClick={() => handleDelete(r)}
                     disabled={actionId === r.id}
-                    className="p-2 rounded-[10px] text-[var(--mut)] hover:text-[var(--bad)] hover:bg-[var(--badbg)] cursor-pointer"
+                    className="min-w-[40px] min-h-[40px] sm:min-w-0 sm:min-h-0 p-2.5 sm:p-2 inline-flex items-center justify-center rounded-[10px] text-[var(--mut)] hover:text-[var(--bad)] hover:bg-[var(--badbg)] cursor-pointer"
                     title="Hapus Reward"
+                    aria-label={`Hapus ${r.name}`}
                   >
                     <Trash2 size={15} />
                   </button>

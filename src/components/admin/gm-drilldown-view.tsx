@@ -292,32 +292,32 @@ export function GmDrilldownView({
                 key={brand.id}
                 type="button"
                 onClick={() => handleSelectBrand(brand.id)}
-                className="text-left bg-[var(--card)] border border-[var(--line)] rounded-[20px] p-5 hover:border-[var(--brand)] transition-colors cursor-pointer flex flex-col justify-between gap-4 group"
+                className="text-left bg-[var(--card)] border border-[var(--line)] rounded-[20px] p-4 sm:p-5 hover:border-[var(--brand)] transition-colors cursor-pointer flex flex-col justify-between gap-4 group min-w-0"
                 style={{ boxShadow: "var(--sh)" }}
               >
-                <div className="flex items-start justify-between gap-3">
-                  <div className="flex items-center gap-3 min-w-0">
+                <div className="min-w-0">
+                  <div className="flex items-center justify-between gap-2.5">
                     <BrandAvatar
                       name={brand.name}
                       logoUrl={brand.logoUrl}
                       primaryColor={brand.primaryColor}
                     />
-                    <div className="min-w-0">
-                      <h3 className="font-bold text-[15.5px] text-[var(--ink)] truncate">
-                        {brand.name}
-                      </h3>
-                      <p className="text-[12px] text-[var(--mut)]">
-                        {brand.outletCount} Outlet ({brand.activeOutletCount} aktif)
-                      </p>
-                    </div>
+                    <StatusPill variant={brand.isActive ? "success" : "neutral"}>
+                      {brand.isActive ? "Aktif" : "Nonaktif"}
+                    </StatusPill>
                   </div>
-                  <StatusPill variant={brand.isActive ? "success" : "neutral"}>
-                    {brand.isActive ? "Aktif" : "Nonaktif"}
-                  </StatusPill>
+                  <div className="min-w-0 mt-3">
+                    <h3 className="font-bold text-[15.5px] text-[var(--ink)] leading-snug break-words">
+                      {brand.name}
+                    </h3>
+                    <p className="text-[12px] text-[var(--mut)] mt-0.5">
+                      {brand.outletCount} Outlet ({brand.activeOutletCount} aktif)
+                    </p>
+                  </div>
                 </div>
 
                 <div className="grid grid-cols-2 gap-3 pt-3 border-t border-[var(--line)]">
-                  <div>
+                  <div className="min-w-0">
                     <div className="text-[11.5px] text-[var(--mut)]">
                       Total Member
                     </div>
@@ -325,7 +325,7 @@ export function GmDrilldownView({
                       {brand.totalMembers.toLocaleString("id-ID")}
                     </div>
                   </div>
-                  <div>
+                  <div className="min-w-0">
                     <div className="text-[11.5px] text-[var(--mut)]">
                       {mode === "ledger" ? "Mutasi Poin" : "Member Aktif"}
                     </div>
@@ -342,7 +342,7 @@ export function GmDrilldownView({
                   <span>Lihat daftar Outlet</span>
                   <ChevronRight
                     size={16}
-                    className="transition-transform group-hover:translate-x-0.5"
+                    className="transition-transform group-hover:translate-x-0.5 shrink-0"
                   />
                 </div>
               </button>
@@ -368,7 +368,7 @@ export function GmDrilldownView({
             <button
               type="button"
               onClick={handleBackToBrands}
-              className="inline-flex items-center gap-1.5 border border-[var(--line)] bg-[var(--card)] text-[var(--ink)] rounded-[12px] px-3.5 py-2 text-[13.5px] font-semibold cursor-pointer hover:border-[var(--brand)] transition-colors"
+              className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 border border-[var(--line)] bg-[var(--card)] text-[var(--ink)] rounded-[12px] px-3.5 py-2 min-h-[42px] sm:min-h-0 text-[13.5px] font-semibold cursor-pointer hover:border-[var(--brand)] transition-colors"
               style={{ boxShadow: "var(--sh)" }}
             >
               <ArrowLeft size={16} />
@@ -422,11 +422,11 @@ export function GmDrilldownView({
                 key={outlet.id}
                 type="button"
                 onClick={() => handleSelectOutlet(outlet.id)}
-                className="text-left bg-[var(--card)] border border-[var(--line)] rounded-[20px] p-5 hover:border-[var(--brand)] transition-colors cursor-pointer flex flex-col justify-between gap-4 group"
+                className="text-left bg-[var(--card)] border border-[var(--line)] rounded-[20px] p-4 sm:p-5 hover:border-[var(--brand)] transition-colors cursor-pointer flex flex-col justify-between gap-4 group min-w-0"
                 style={{ boxShadow: "var(--sh)" }}
               >
-                <div className="flex items-start justify-between gap-3">
-                  <div className="flex items-center gap-3 min-w-0">
+                <div className="min-w-0">
+                  <div className="flex items-center justify-between gap-2.5">
                     {outletData.brand.logoUrl ? (
                       <BrandAvatar
                         name={outletData.brand.name}
@@ -434,32 +434,32 @@ export function GmDrilldownView({
                         primaryColor={outletData.brand.primaryColor}
                       />
                     ) : (
-                      <div className="w-10 h-10 rounded-[12px] bg-[var(--mint)] text-[var(--brand)] flex items-center justify-center shrink-0">
+                      <div className="w-11 h-11 rounded-[12px] bg-[var(--mint)] text-[var(--brand)] flex items-center justify-center shrink-0">
                         <Store size={19} />
                       </div>
                     )}
-                    <div className="min-w-0">
-                      <h3 className="font-bold text-[15px] text-[var(--ink)] truncate">
-                        {outlet.name}
-                      </h3>
-                      {outlet.address ? (
-                        <p className="text-[12px] text-[var(--mut)] truncate">
-                          {outlet.address}
-                        </p>
-                      ) : (
-                        <p className="text-[12px] text-[var(--mut)]">
-                          {brandName}
-                        </p>
-                      )}
-                    </div>
+                    <StatusPill variant={outlet.isActive ? "success" : "neutral"}>
+                      {outlet.isActive ? "Aktif" : "Nonaktif"}
+                    </StatusPill>
                   </div>
-                  <StatusPill variant={outlet.isActive ? "success" : "neutral"}>
-                    {outlet.isActive ? "Aktif" : "Nonaktif"}
-                  </StatusPill>
+                  <div className="min-w-0 mt-3">
+                    <h3 className="font-bold text-[15px] text-[var(--ink)] leading-snug break-words">
+                      {outlet.name}
+                    </h3>
+                    {outlet.address ? (
+                      <p className="text-[12px] text-[var(--mut)] mt-0.5 line-clamp-2">
+                        {outlet.address}
+                      </p>
+                    ) : (
+                      <p className="text-[12px] text-[var(--mut)] mt-0.5">
+                        {brandName}
+                      </p>
+                    )}
+                  </div>
                 </div>
 
                 <div className="grid grid-cols-2 gap-3 pt-3 border-t border-[var(--line)]">
-                  <div>
+                  <div className="min-w-0">
                     <div className="text-[11.5px] text-[var(--mut)]">
                       Total Member
                     </div>
@@ -467,7 +467,7 @@ export function GmDrilldownView({
                       {outlet.totalMembers.toLocaleString("id-ID")}
                     </div>
                   </div>
-                  <div>
+                  <div className="min-w-0">
                     <div className="text-[11.5px] text-[var(--mut)]">
                       {mode === "ledger" ? "Mutasi Poin" : "Member Aktif"}
                     </div>
@@ -488,7 +488,7 @@ export function GmDrilldownView({
                   </span>
                   <ChevronRight
                     size={16}
-                    className="transition-transform group-hover:translate-x-0.5"
+                    className="transition-transform group-hover:translate-x-0.5 shrink-0"
                   />
                 </div>
               </button>
@@ -518,7 +518,7 @@ export function GmDrilldownView({
           <button
             type="button"
             onClick={handleBackToOutlets}
-            className="inline-flex items-center gap-1.5 border border-[var(--line)] bg-[var(--card)] text-[var(--ink)] rounded-[12px] px-3.5 py-2 text-[13.5px] font-semibold cursor-pointer hover:border-[var(--brand)] transition-colors"
+            className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 border border-[var(--line)] bg-[var(--card)] text-[var(--ink)] rounded-[12px] px-3.5 py-2 min-h-[42px] sm:min-h-0 text-[13.5px] font-semibold cursor-pointer hover:border-[var(--brand)] transition-colors"
             style={{ boxShadow: "var(--sh)" }}
           >
             <ArrowLeft size={16} />
@@ -567,7 +567,7 @@ export function GmDrilldownView({
         </div>
       ) : outletSummary ? (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 mb-4">
-          <div className="lg:col-span-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-1 gap-4">
+          <div className="lg:col-span-4 min-w-0 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-1 gap-4">
             <StatCard
               label="Total Member"
               value={outletSummary.totalMembers.toLocaleString("id-ID")}
@@ -583,11 +583,11 @@ export function GmDrilldownView({
           </div>
 
           <div
-            className="lg:col-span-8 bg-[var(--card)] border border-[var(--line)] rounded-[20px] px-5 py-[18px] min-w-0"
+            className="lg:col-span-8 bg-[var(--card)] border border-[var(--line)] rounded-[20px] p-4 sm:px-5 sm:py-[18px] min-w-0"
             style={{ boxShadow: "var(--sh)" }}
           >
             <div className="flex items-center justify-between gap-2 mb-3">
-              <div>
+              <div className="min-w-0">
                 <h2 className="text-[16px] font-bold tracking-[-0.02em] text-[var(--ink)]">
                   Top 10 Member
                 </h2>
@@ -608,51 +608,106 @@ export function GmDrilldownView({
                 description="Belum ada member aktif terdaftar di outlet ini."
               />
             ) : (
-              <div className="overflow-x-auto">
-                <table className="w-full text-left border-collapse">
-                  <thead>
-                    <tr className="border-b border-[var(--line)] text-[11.5px] font-medium text-[var(--mut)]">
-                      <th className="py-2 pr-2.5 w-8 font-medium">#</th>
-                      <th className="py-2 pr-3 font-medium">Member</th>
-                      <th className="py-2 pr-3 font-medium">Level</th>
-                      <th className="py-2 pr-3 text-right font-medium">
-                        Total Perolehan
-                      </th>
-                      <th className="py-2 text-right font-medium">Saldo Poin</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-[var(--line)]">
-                    {outletSummary.top10Members.map((m) => (
-                      <tr key={m.id}>
-                        <td className="py-2 pr-2.5 align-middle">
-                          <span className="w-6 h-6 rounded-[7px] bg-[var(--in)] border border-[var(--line)] text-[11.5px] font-semibold text-[var(--mut)] grid place-items-center tabular-nums">
+              <>
+                {/* Tampilan Kartu Mobile (< 640px) */}
+                <div className="sm:hidden space-y-2.5">
+                  {outletSummary.top10Members.map((m) => (
+                    <div
+                      key={m.id}
+                      className="rounded-[14px] border border-[var(--line)] bg-[var(--in)]/45 p-3 space-y-2 min-w-0"
+                    >
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="flex items-center gap-2.5 min-w-0 flex-1">
+                          <span className="w-7 h-7 rounded-[8px] bg-[var(--card)] border border-[var(--line)] text-[12px] font-bold text-[var(--brand)] grid place-items-center shrink-0 tabular-nums">
                             {m.rank}
                           </span>
-                        </td>
-                        <td className="py-2 pr-3 align-middle min-w-0">
-                          <div className="text-[13px] font-semibold text-[var(--ink)] truncate max-w-[180px] sm:max-w-[240px]">
-                            {m.name}
+                          <div className="min-w-0">
+                            <div className="text-[13.5px] font-semibold text-[var(--ink)] truncate">
+                              {m.name}
+                            </div>
+                            <div className="text-[11.5px] font-mono text-[var(--mut)]">
+                              {m.code}
+                            </div>
                           </div>
-                          <div className="text-[11px] font-mono text-[var(--mut)]">
-                            {m.code}
-                          </div>
-                        </td>
-                        <td className="py-2 pr-3 align-middle whitespace-nowrap">
+                        </div>
+                        <div className="shrink-0">
                           <StatusPill variant={levelPillVariant(m.level)}>
                             {m.level}
                           </StatusPill>
-                        </td>
-                        <td className="py-2 pr-3 align-middle text-right text-[13px] font-semibold text-[var(--brand)] whitespace-nowrap tabular-nums">
-                          {m.totalEarned.toLocaleString("id-ID")} poin
-                        </td>
-                        <td className="py-2 align-middle text-right text-[13px] font-semibold text-[var(--ink)] whitespace-nowrap tabular-nums">
-                          {m.balance.toLocaleString("id-ID")} poin
-                        </td>
+                        </div>
+                      </div>
+
+                      <div className="grid grid-cols-2 gap-2 pt-2 border-t border-[var(--line)] text-[12px]">
+                        <div className="min-w-0">
+                          <div className="text-[11px] text-[var(--mut)]">
+                            Perolehan Poin
+                          </div>
+                          <div className="font-semibold text-[var(--brand)] tabular-nums">
+                            {m.totalEarned.toLocaleString("id-ID")} poin
+                          </div>
+                        </div>
+                        <div className="min-w-0">
+                          <div className="text-[11px] text-[var(--mut)]">
+                            Saldo Poin
+                          </div>
+                          <div className="font-semibold text-[var(--ink)] tabular-nums">
+                            {m.balance.toLocaleString("id-ID")} poin
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+
+                {/* Tampilan Tabel Penuh (>= 640px) */}
+                <div className="hidden sm:block overflow-x-auto">
+                  <table className="w-full text-left border-collapse">
+                    <thead>
+                      <tr className="border-b border-[var(--line)] text-[11.5px] font-medium text-[var(--mut)]">
+                        <th className="py-2 pr-2.5 w-8 font-medium">#</th>
+                        <th className="py-2 pr-3 font-medium">Member</th>
+                        <th className="py-2 pr-3 font-medium">Level Member</th>
+                        <th className="py-2 pr-3 text-right font-medium">
+                          Perolehan Poin
+                        </th>
+                        <th className="py-2 text-right font-medium">
+                          Saldo Poin
+                        </th>
                       </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+                    </thead>
+                    <tbody className="divide-y divide-[var(--line)]">
+                      {outletSummary.top10Members.map((m) => (
+                        <tr key={m.id}>
+                          <td className="py-2 pr-2.5 align-middle">
+                            <span className="w-6 h-6 rounded-[7px] bg-[var(--in)] border border-[var(--line)] text-[11.5px] font-semibold text-[var(--mut)] grid place-items-center tabular-nums">
+                              {m.rank}
+                            </span>
+                          </td>
+                          <td className="py-2 pr-3 align-middle min-w-0">
+                            <div className="text-[13px] font-semibold text-[var(--ink)] truncate max-w-[180px] sm:max-w-[240px]">
+                              {m.name}
+                            </div>
+                            <div className="text-[11px] font-mono text-[var(--mut)]">
+                              {m.code}
+                            </div>
+                          </td>
+                          <td className="py-2 pr-3 align-middle whitespace-nowrap">
+                            <StatusPill variant={levelPillVariant(m.level)}>
+                              {m.level}
+                            </StatusPill>
+                          </td>
+                          <td className="py-2 pr-3 align-middle text-right text-[13px] font-semibold text-[var(--brand)] whitespace-nowrap tabular-nums">
+                            {m.totalEarned.toLocaleString("id-ID")} poin
+                          </td>
+                          <td className="py-2 align-middle text-right text-[13px] font-semibold text-[var(--ink)] whitespace-nowrap tabular-nums">
+                            {m.balance.toLocaleString("id-ID")} poin
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </>
             )}
           </div>
         </div>

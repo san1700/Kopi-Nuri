@@ -64,13 +64,13 @@ function MerchStockCard({
 }: MerchStockCardProps) {
   return (
     <div
-      className="bg-[var(--card)] border border-[var(--line)] rounded-[20px] p-5 flex flex-col justify-between gap-4"
+      className="bg-[var(--card)] border border-[var(--line)] rounded-[20px] p-4 sm:p-5 flex flex-col justify-between gap-4 min-w-0"
       style={{ boxShadow: "var(--sh)" }}
     >
-      <div>
-        <div className="flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
-            <span className="w-9 h-9 rounded-[11px] bg-[var(--in)] border border-[var(--line)] text-[var(--brand)] grid place-items-center">
+      <div className="min-w-0">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2 min-w-0">
+            <span className="w-9 h-9 rounded-[11px] bg-[var(--in)] border border-[var(--line)] text-[var(--brand)] grid place-items-center shrink-0">
               {icon}
             </span>
             {typeLabel && (
@@ -83,7 +83,7 @@ function MerchStockCard({
             {item.isActive ? "Aktif di Katalog" : "Nonaktif"}
           </StatusPill>
         </div>
-        <h3 className="font-bold text-[16px] tracking-[-0.015em] text-[var(--ink)] mt-3">
+        <h3 className="font-bold text-[16px] tracking-[-0.015em] text-[var(--ink)] mt-3 break-words">
           {item.name}
         </h3>
         {item.description && (
@@ -97,29 +97,29 @@ function MerchStockCard({
       </div>
 
       {role === "SM" ? (
-        <div className="pt-3 border-t border-[var(--line)] flex items-end gap-2">
-          <label className="flex-1 text-[12px] font-semibold text-[var(--mut)]">
+        <div className="pt-3 border-t border-[var(--line)] flex flex-col min-[360px]:flex-row min-[360px]:items-end gap-2.5 min-w-0">
+          <label className="flex-1 min-w-0 text-[12px] font-semibold text-[var(--mut)]">
             Stok outlet ini
             <input
               type="number"
               min={0}
               value={draftValue}
               onChange={(e) => onDraftChange(item.rewardId, e.target.value)}
-              className="mt-1 w-full border border-[var(--line)] bg-[var(--in)] text-[var(--ink)] rounded-[10px] px-3 py-2 text-[14px] font-mono font-bold"
+              className="mt-1 w-full min-w-0 min-h-[44px] sm:min-h-0 border border-[var(--line)] bg-[var(--in)] text-[var(--ink)] rounded-[10px] px-3 py-2 text-[14px] font-mono font-bold"
             />
           </label>
           <button
             type="button"
             disabled={isPending}
             onClick={() => onSave(item.rewardId)}
-            className="inline-flex items-center gap-1.5 bg-[var(--btn)] text-white rounded-[10px] px-3.5 py-2.5 text-[13px] font-semibold cursor-pointer disabled:opacity-50"
+            className="w-full min-[360px]:w-auto shrink-0 min-h-[44px] sm:min-h-0 inline-flex items-center justify-center gap-1.5 bg-[var(--btn)] text-white rounded-[10px] px-4 py-2.5 text-[13px] font-semibold cursor-pointer disabled:opacity-50"
           >
             <Save size={15} />
             Simpan
           </button>
         </div>
       ) : (
-        <div className="pt-3 border-t border-[var(--line)] flex items-center justify-between">
+        <div className="pt-3 border-t border-[var(--line)] flex flex-wrap items-center justify-between gap-2">
           <div>
             <span className="block text-[11.5px] font-semibold text-[var(--mut)]">
               Stok outlet ini
@@ -224,7 +224,7 @@ export default function AdminStokMerchPage() {
             : "Kelola ketersediaan stok Kaos, Topi, dan Tumbler outlet"
         }
         actions={
-          <div className="flex flex-wrap items-center gap-2">
+          <>
             {role === "GM" && branches.length > 0 && (
               <select
                 aria-label="Pilih Outlet"
@@ -233,7 +233,8 @@ export default function AdminStokMerchPage() {
                   setLoading(true);
                   loadData(e.target.value);
                 }}
-                className="border border-[var(--line)] bg-[var(--card)] text-[var(--ink)] rounded-[12px] px-3 py-2 text-[13.5px] font-semibold"
+                className="w-full sm:w-auto max-w-full min-w-0 min-h-[44px] sm:min-h-0 border border-[var(--line)] bg-[var(--card)] text-[var(--ink)] rounded-[12px] px-3.5 py-2.5 text-[13.5px] font-semibold cursor-pointer"
+                style={{ boxShadow: "var(--sh)" }}
               >
                 {branches.map((b) => (
                   <option key={b.id} value={b.id}>
@@ -249,12 +250,13 @@ export default function AdminStokMerchPage() {
                 loadData(role === "GM" ? branchId : undefined);
               }}
               disabled={loading}
-              className="inline-flex items-center gap-2 border border-[var(--line)] bg-[var(--card)] text-[var(--ink)] rounded-[12px] px-3.5 py-2.5 text-[14px] font-semibold cursor-pointer disabled:opacity-50"
+              className="w-full sm:w-auto inline-flex items-center justify-center gap-2 border border-[var(--line)] bg-[var(--card)] text-[var(--ink)] rounded-[12px] px-3.5 py-2.5 min-h-[44px] sm:min-h-0 text-[14px] font-semibold cursor-pointer disabled:opacity-50"
+              style={{ boxShadow: "var(--sh)" }}
             >
               <RefreshCw size={16} className={loading ? "animate-spin" : ""} />
               Segarkan
             </button>
-          </div>
+          </>
         }
       />
 
@@ -274,9 +276,9 @@ export default function AdminStokMerchPage() {
               aria-labelledby={`merch-group-${group.type.toLowerCase()}`}
               className="space-y-3"
             >
-              <div className="flex items-center justify-between gap-3">
-                <div className="flex items-center gap-2.5">
-                  <span className="w-8 h-8 rounded-[10px] bg-[var(--mint)] text-[var(--brand)] grid place-items-center">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <span className="w-8 h-8 rounded-[10px] bg-[var(--mint)] text-[var(--brand)] grid place-items-center shrink-0">
                     {SECTION_ICONS[group.type]}
                   </span>
                   <h2
@@ -303,7 +305,7 @@ export default function AdminStokMerchPage() {
                   />
                 </div>
               ) : (
-                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
                   {group.items.map((it) => (
                     <MerchStockCard
                       key={it.rewardId}
@@ -324,9 +326,9 @@ export default function AdminStokMerchPage() {
 
           {uncategorized.length > 0 && (
             <section aria-labelledby="merch-group-lainnya" className="space-y-3">
-              <div className="flex items-center justify-between gap-3">
-                <div className="flex items-center gap-2.5">
-                  <span className="w-8 h-8 rounded-[10px] bg-[var(--in)] border border-[var(--line)] text-[var(--mut)] grid place-items-center">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <span className="w-8 h-8 rounded-[10px] bg-[var(--in)] border border-[var(--line)] text-[var(--mut)] grid place-items-center shrink-0">
                     <PackageCheck size={18} />
                   </span>
                   <h2
@@ -340,7 +342,7 @@ export default function AdminStokMerchPage() {
                   {uncategorized.length} item
                 </StatusPill>
               </div>
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
                 {uncategorized.map((it) => (
                   <MerchStockCard
                     key={it.rewardId}
