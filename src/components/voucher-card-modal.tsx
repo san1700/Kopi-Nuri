@@ -83,7 +83,7 @@ export function VoucherCardModal({ voucher, onClose }: VoucherCardModalProps) {
                 <h3 className="font-bold text-xs tracking-wider uppercase text-white print:text-black">
                   KOPI NURI
                 </h3>
-                <p className="text-[9px] text-gray-300 print:text-gray-600">
+                <p className="text-[9px] text-white/80 print:text-gray-600">
                   COFFEE &amp; SPACE
                 </p>
               </div>
@@ -91,7 +91,7 @@ export function VoucherCardModal({ voucher, onClose }: VoucherCardModalProps) {
 
             {/* Nama Reward */}
             <div className="py-2 border-y border-white/15 print:border-black/20 my-2">
-              <p className="text-[10px] uppercase tracking-wider text-gray-300 print:text-gray-600">
+              <p className="text-[10px] uppercase tracking-wider text-white/80 print:text-gray-600">
                 Reward Ditukar
               </p>
               <h4 className="text-lg font-extrabold text-white print:text-black mt-0.5">
@@ -124,7 +124,7 @@ export function VoucherCardModal({ voucher, onClose }: VoucherCardModalProps) {
                     className="w-[130px] h-[130px] block"
                   />
                 ) : (
-                  <div className="w-[130px] h-[130px] flex items-center justify-center bg-gray-100 text-gray-400">
+                  <div className="w-[130px] h-[130px] flex items-center justify-center bg-gray-100 text-gray-600">
                     <QrCode size={40} />
                   </div>
                 )}
@@ -133,7 +133,7 @@ export function VoucherCardModal({ voucher, onClose }: VoucherCardModalProps) {
 
             {/* Kode Voucher Unik */}
             <div className="bg-black/30 print:bg-gray-100 rounded-lg p-2.5 my-2">
-              <p className="text-[9px] uppercase tracking-wider text-gray-300 print:text-gray-600">
+              <p className="text-[9px] uppercase tracking-wider text-white/80 print:text-gray-600">
                 Kode Voucher
               </p>
               <p className="font-mono text-lg min-[380px]:text-xl font-black tracking-widest text-amber-300 print:text-black mt-0.5 break-all">
@@ -154,7 +154,7 @@ export function VoucherCardModal({ voucher, onClose }: VoucherCardModalProps) {
               </p>
             )}
 
-            <p className="text-[10px] text-gray-400 print:text-gray-500 mt-1">
+            <p className="text-[10px] text-white/75 print:text-gray-500 mt-1">
               Diterbitkan: {formatTanggalWaktu(voucher.createdAt)}
             </p>
 

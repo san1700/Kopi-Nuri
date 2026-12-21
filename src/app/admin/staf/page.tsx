@@ -255,7 +255,7 @@ export default function AdminStafPage() {
                             }}
                             className="min-h-[42px] inline-flex items-center justify-center gap-1.5 border border-[var(--line)] bg-[var(--card)] text-[var(--ink)] rounded-[10px] px-3 py-2 text-[12.5px] font-semibold cursor-pointer"
                           >
-                            <KeyRound size={14} /> Reset password
+                            <KeyRound size={14} /> Reset sandi
                           </button>
                           <button
                             type="button"
@@ -309,7 +309,7 @@ export default function AdminStafPage() {
                             }}
                             className="inline-flex items-center gap-1.5 border border-[var(--line)] bg-[var(--card)] text-[var(--ink)] rounded-[10px] px-2.5 py-1.5 text-[12.5px] font-semibold cursor-pointer"
                           >
-                            <KeyRound size={13} /> Reset password
+                            <KeyRound size={13} /> Reset sandi
                           </button>
                           <button
                             type="button"

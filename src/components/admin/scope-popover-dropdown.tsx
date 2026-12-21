@@ -96,7 +96,7 @@ export function ScopePopoverDropdown({
           <div
             role="listbox"
             aria-label={ariaLabel}
-            className={`fixed inset-x-3 bottom-3 max-h-[75dvh] sm:max-h-none sm:bottom-auto sm:inset-x-auto sm:right-0 sm:top-full sm:mt-2.5 sm:w-[420px] ${panelWidthClass} z-50 rounded-[20px] sm:rounded-[16px] border border-[var(--line)] bg-[var(--card)] p-3 pb-[max(0.75rem,env(safe-area-inset-bottom,0.75rem))] sm:p-2.5 flex flex-col`}
+            className={`fixed inset-x-3 bottom-3 max-h-[75dvh] sm:absolute sm:inset-auto sm:left-0 sm:top-full sm:mt-2.5 sm:w-[420px] sm:max-h-none lg:left-auto lg:right-0 ${panelWidthClass} z-50 rounded-[20px] sm:rounded-[16px] border border-[var(--line)] bg-[var(--card)] p-3 pb-[max(0.75rem,env(safe-area-inset-bottom,0.75rem))] sm:p-2.5 flex flex-col`}
             style={{
               boxShadow:
                 "0 12px 36px -8px rgba(16, 51, 31, 0.25), 0 4px 12px -2px rgba(16, 51, 31, 0.08)",
