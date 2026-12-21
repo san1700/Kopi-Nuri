@@ -13,7 +13,8 @@ interface PageHeaderState {
 interface PageHeaderContextValue {
   header: PageHeaderState | null;
   actionsEl: HTMLDivElement | null;
-  setActionsEl: (el: HTMLDivElement | null) => void;
+  setDesktopActionsEl: (el: HTMLDivElement | null) => void;
+  setMobileActionsEl: (el: HTMLDivElement | null) => void;
   setHeader: (
     id: string,
     title: string,
@@ -27,7 +28,18 @@ const PageHeaderContext = createContext<PageHeaderContextValue | null>(null);
 
 export function PageHeaderProvider({ children }: { children: React.ReactNode }) {
   const [header, setHeaderState] = useState<PageHeaderState | null>(null);
-  const [actionsEl, setActionsEl] = useState<HTMLDivElement | null>(null);
+  const [desktopActionsEl, setDesktopActionsEl] = useState<HTMLDivElement | null>(null);
+  const [mobileActionsEl, setMobileActionsEl] = useState<HTMLDivElement | null>(null);
+  const [isDesktop, setIsDesktop] = useState(true);
+
+  useEffect(() => {
+    if (typeof window === "undefined" || !window.matchMedia) return;
+    const mq = window.matchMedia("(min-width: 768px)");
+    const sync = () => setIsDesktop(mq.matches);
+    sync();
+    mq.addEventListener("change", sync);
+    return () => mq.removeEventListener("change", sync);
+  }, []);
 
   const setHeader = useCallback(
     (id: string, title: string, subtitle?: string, titleClassName?: string) => {
@@ -40,9 +52,18 @@ export function PageHeaderProvider({ children }: { children: React.ReactNode }) 
     setHeaderState((prev) => (prev?.id === id ? null : prev));
   }, []);
 
+  const actionsEl = isDesktop ? desktopActionsEl : mobileActionsEl;
+
   return (
     <PageHeaderContext.Provider
-      value={{ header, actionsEl, setActionsEl, setHeader, clearHeader }}
+      value={{
+        header,
+        actionsEl,
+        setDesktopActionsEl,
+        setMobileActionsEl,
+        setHeader,
+        clearHeader,
+      }}
     >
       {children}
     </PageHeaderContext.Provider>
@@ -82,13 +103,13 @@ export function PageHeaderBridge({
           <h1
             className={
               titleClassName ??
-              "text-[25px] md:text-[31px] font-bold tracking-[-0.025em] text-[var(--ink)] leading-[1.2] text-balance"
+              "text-[20px] sm:text-[24px] md:text-[31px] font-bold tracking-[-0.025em] text-[var(--ink)] leading-[1.2] text-balance"
             }
           >
             {title}
           </h1>
           {subtitle && (
-            <p className="text-[13px] md:text-[13.5px] font-normal leading-[1.4] text-[var(--mut)] mt-0.5 text-pretty">
+            <p className="text-[12.5px] md:text-[13.5px] font-normal leading-[1.4] text-[var(--mut)] mt-0.5 text-pretty">
               {subtitle}
             </p>
           )}

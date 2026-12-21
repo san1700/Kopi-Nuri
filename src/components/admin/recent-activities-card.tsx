@@ -175,7 +175,7 @@ export function buildActivityHistoryHref(
   return qs ? `/admin/riwayat?${qs}` : "/admin/riwayat";
 }
 
-function ActivitySemanticIcon({
+export function ActivitySemanticIcon({
   iconKind,
 }: {
   iconKind: ActivityPresentation["iconKind"];

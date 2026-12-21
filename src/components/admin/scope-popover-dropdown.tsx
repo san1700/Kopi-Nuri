@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useEffect, useRef, useState } from "react";
-import { Check, ChevronDown } from "lucide-react";
+import { Check, ChevronDown, X } from "lucide-react";
 
 export interface ScopeDropdownOption {
   value: string;
@@ -12,7 +12,7 @@ export interface ScopeDropdownOption {
 }
 
 /**
- * Popover dropdown 2-kolom bergaya navigasi modern (Sekeco reference)
+ * Popover dropdown 2-kolom pada desktop dan Bottom Sheet native pada layar HP
  * untuk filter Brand & Outlet pada Dashboard GM.
  */
 export function ScopePopoverDropdown({
@@ -67,14 +67,16 @@ export function ScopePopoverDropdown({
         aria-haspopup="listbox"
         aria-expanded={open}
         onClick={() => setOpen((prev) => !prev)}
-        className={`inline-flex items-center gap-2 rounded-[12px] px-3.5 py-2 text-[13.5px] font-medium border transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand)]/35 ${
+        className={`inline-flex items-center justify-between gap-2 min-h-[40px] md:min-h-0 rounded-[12px] px-3.5 py-2 text-[13px] md:text-[13.5px] font-medium border transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand)]/35 ${
           open
             ? "bg-[var(--in)] border-[var(--brand)]/45 text-[var(--ink)]"
             : "bg-[var(--card)] border-[var(--line)] text-[var(--ink)] hover:border-[var(--brand)]/40"
         }`}
         style={!open ? { boxShadow: "var(--sh)" } : undefined}
       >
-        <span className="max-w-[160px] truncate">{selectedOption?.title}</span>
+        <span className="max-w-[140px] sm:max-w-[160px] truncate">
+          {selectedOption?.title}
+        </span>
         <ChevronDown
           size={15}
           className={`text-[var(--mut)] shrink-0 transition-transform duration-150 ${
@@ -84,76 +86,99 @@ export function ScopePopoverDropdown({
       </button>
 
       {open && (
-        <div
-          role="listbox"
-          aria-label={ariaLabel}
-          className={`fixed inset-x-4 top-[72px] max-w-[540px] mx-auto lg:mx-0 lg:max-w-none lg:inset-auto lg:absolute lg:right-0 lg:top-full lg:mt-2.5 ${panelWidthClass} z-50 rounded-[16px] border border-[var(--line)] bg-[var(--card)] p-2.5`}
-          style={{
-            boxShadow:
-              "0 12px 36px -8px rgba(16, 51, 31, 0.22), 0 4px 12px -2px rgba(16, 51, 31, 0.08)",
-          }}
-        >
-          {/* Caret pointer ke trigger */}
-          <span
+        <>
+          <div
+            className="fixed inset-0 bg-black/35 backdrop-blur-[1px] z-40 sm:hidden"
+            onClick={() => setOpen(false)}
             aria-hidden="true"
-            className="hidden lg:block absolute -top-1.5 right-6 w-3 h-3 rotate-45 bg-[var(--card)] border-l border-t border-[var(--line)]"
           />
 
-          <div className="relative grid grid-cols-1 sm:grid-cols-2 gap-1 max-h-[360px] overflow-y-auto">
-            {options.map((opt) => {
-              const selected = opt.value === value;
-              return (
-                <button
-                  key={opt.value}
-                  type="button"
-                  role="option"
-                  aria-selected={selected}
-                  onClick={() => {
-                    onChange(opt.value);
-                    setOpen(false);
-                  }}
-                  className={`group flex items-start gap-2.5 rounded-[11px] px-3 py-2.5 text-left transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand)]/35 ${
-                    selected
-                      ? "bg-[var(--mint)]/70"
-                      : "hover:bg-[var(--in)]"
-                  }`}
-                >
-                  <span
-                    className={`mt-0.5 shrink-0 ${
+          <div
+            role="listbox"
+            aria-label={ariaLabel}
+            className={`fixed inset-x-3 bottom-3 max-h-[75vh] sm:max-h-none sm:bottom-auto sm:inset-x-auto sm:right-0 sm:top-full sm:mt-2.5 sm:w-[420px] ${panelWidthClass} z-50 rounded-[20px] sm:rounded-[16px] border border-[var(--line)] bg-[var(--card)] p-3 sm:p-2.5 flex flex-col`}
+            style={{
+              boxShadow:
+                "0 12px 36px -8px rgba(16, 51, 31, 0.25), 0 4px 12px -2px rgba(16, 51, 31, 0.08)",
+            }}
+          >
+            {/* Header Bottom Sheet Khusus Mobile */}
+            <div className="sm:hidden flex items-center justify-between px-1 pb-2.5 mb-2 border-b border-[var(--line)]">
+              <span className="text-[13.5px] font-bold text-[var(--ink)]">
+                {ariaLabel}
+              </span>
+              <button
+                type="button"
+                onClick={() => setOpen(false)}
+                aria-label="Tutup pilihan"
+                className="w-8 h-8 rounded-full bg-[var(--in)] text-[var(--mut)] grid place-items-center"
+              >
+                <X size={16} />
+              </button>
+            </div>
+
+            {/* Caret pointer ke trigger (Desktop) */}
+            <span
+              aria-hidden="true"
+              className="hidden lg:block absolute -top-1.5 right-6 w-3 h-3 rotate-45 bg-[var(--card)] border-l border-t border-[var(--line)]"
+            />
+
+            <div className="relative grid grid-cols-1 sm:grid-cols-2 gap-1.5 sm:gap-1 max-h-[58vh] sm:max-h-[360px] overflow-y-auto">
+              {options.map((opt) => {
+                const selected = opt.value === value;
+                return (
+                  <button
+                    key={opt.value}
+                    type="button"
+                    role="option"
+                    aria-selected={selected}
+                    onClick={() => {
+                      onChange(opt.value);
+                      setOpen(false);
+                    }}
+                    className={`group flex items-start gap-2.5 rounded-[12px] sm:rounded-[11px] px-3 py-3 sm:py-2.5 text-left transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand)]/35 ${
                       selected
-                        ? "text-[var(--brand)]"
-                        : "text-[var(--mut)] group-hover:text-[var(--ink)]"
+                        ? "bg-[var(--mint)]/70"
+                        : "hover:bg-[var(--in)] active:bg-[var(--in)]"
                     }`}
                   >
-                    {opt.icon}
-                  </span>
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-center justify-between gap-1.5">
-                      <span className="text-[13px] font-semibold text-[var(--ink)] leading-snug truncate">
-                        {opt.title}
-                      </span>
-                      {selected ? (
-                        <Check
-                          size={14}
-                          className="text-[var(--brand)] shrink-0"
-                        />
-                      ) : (
-                        opt.badge && (
-                          <span className="text-[10.5px] font-medium text-[var(--mut)] shrink-0">
-                            {opt.badge}
-                          </span>
-                        )
-                      )}
+                    <span
+                      className={`mt-0.5 shrink-0 ${
+                        selected
+                          ? "text-[var(--brand)]"
+                          : "text-[var(--mut)] group-hover:text-[var(--ink)]"
+                      }`}
+                    >
+                      {opt.icon}
+                    </span>
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center justify-between gap-1.5">
+                        <span className="text-[13px] font-semibold text-[var(--ink)] leading-snug truncate">
+                          {opt.title}
+                        </span>
+                        {selected ? (
+                          <Check
+                            size={14}
+                            className="text-[var(--brand)] shrink-0"
+                          />
+                        ) : (
+                          opt.badge && (
+                            <span className="text-[10.5px] font-medium text-[var(--mut)] shrink-0">
+                              {opt.badge}
+                            </span>
+                          )
+                        )}
+                      </div>
+                      <p className="text-[11.5px] leading-snug text-[var(--mut)] mt-0.5 line-clamp-2 text-pretty">
+                        {opt.description}
+                      </p>
                     </div>
-                    <p className="text-[11.5px] leading-snug text-[var(--mut)] mt-0.5 line-clamp-2 text-pretty">
-                      {opt.description}
-                    </p>
-                  </div>
-                </button>
-              );
-            })}
+                  </button>
+                );
+              })}
+            </div>
           </div>
-        </div>
+        </>
       )}
     </div>
   );

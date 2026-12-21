@@ -210,7 +210,7 @@ function LedgerTableSection({
     <>
       {/* Filter Bar */}
       <div
-        className="bg-[var(--card)] border border-[var(--line)] rounded-[20px] px-5 py-4"
+        className="bg-[var(--card)] border border-[var(--line)] rounded-[20px] p-4 sm:px-5 sm:py-4"
         style={{ boxShadow: "var(--sh)" }}
       >
         <div className="flex flex-wrap items-center gap-2.5">
@@ -280,7 +280,7 @@ function LedgerTableSection({
 
       {/* Tabel Mutasi */}
       <div
-        className="bg-[var(--card)] border border-[var(--line)] rounded-[20px] px-5 py-[18px] mt-4"
+        className="bg-[var(--card)] border border-[var(--line)] rounded-[20px] p-4 sm:px-5 sm:py-[18px] mt-3.5 sm:mt-4"
         style={{ boxShadow: "var(--sh)" }}
       >
         {loading ? (

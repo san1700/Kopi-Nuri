@@ -49,15 +49,10 @@ import {
   GmOutletRankingSummaryCard,
   SmOutletRankingCard,
 } from "@/components/admin/outlet-ranking-cards";
+import { type TopMemberItem } from "@/components/admin/top-members-card";
+import { type RecentActivityItem } from "@/components/admin/recent-activities-card";
 import {
-  TopMembersCard,
-  type TopMemberItem,
-} from "@/components/admin/top-members-card";
-import {
-  RecentActivitiesCard,
-  type RecentActivityItem,
-} from "@/components/admin/recent-activities-card";
-import {
+  RotatingRecentActivityCard,
   RotatingTopMemberCard,
   RotatingTopSmCard,
 } from "@/components/admin/top-rotating-cards";
@@ -454,9 +449,9 @@ export function DashboardClient({ data }: { data: DashboardData }) {
     <div>
       <PageHeader
         title={isGM ? "Dashboard General Manager" : "Dashboard Outlet"}
-        titleClassName="text-[25px] md:text-[31px] font-bold tracking-[-0.025em] text-[var(--ink)] leading-[1.2] truncate"
+        titleClassName="text-[18px] sm:text-[22px] md:text-[31px] font-bold tracking-[-0.025em] text-[var(--ink)] leading-[1.2] truncate"
         actions={
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2 w-full md:w-auto">
             {isGM && (
               <>
                 <ScopePopoverDropdown
@@ -479,7 +474,7 @@ export function DashboardClient({ data }: { data: DashboardData }) {
             )}
             <Link
               href={laporanHref}
-              className="inline-flex items-center gap-2 bg-[var(--btn)] text-white rounded-[12px] px-3.5 py-2 text-[13px] font-semibold hover:opacity-95 transition-opacity"
+              className="inline-flex items-center justify-center gap-2 min-h-[40px] md:min-h-0 bg-[var(--btn)] text-white rounded-[12px] px-3.5 py-2 text-[13px] font-semibold hover:opacity-95 transition-opacity"
             >
               Buka laporan &amp; export
             </Link>
@@ -490,10 +485,10 @@ export function DashboardClient({ data }: { data: DashboardData }) {
       {/* Filter Periode Terpadu (Harian / Mingguan / Bulanan / Dari–Sampai) */}
       <section
         aria-label="Filter periode dashboard"
-        className="mb-4 bg-[var(--card)] border border-[var(--line)] rounded-[18px] px-4 py-3 flex flex-wrap items-center justify-between gap-3"
+        className="mb-3.5 sm:mb-4 bg-[var(--card)] border border-[var(--line)] rounded-[18px] p-3.5 sm:px-4 sm:py-3 flex flex-wrap items-center justify-between gap-2.5 sm:gap-3"
         style={{ boxShadow: "var(--sh)" }}
       >
-        <div className="flex flex-wrap items-center gap-2.5">
+        <div className="flex flex-wrap items-center gap-2.5 w-full sm:w-auto">
           <SegmentedControl
             options={PERIOD_OPTIONS}
             value={activePeriodTab}
@@ -502,31 +497,31 @@ export function DashboardClient({ data }: { data: DashboardData }) {
           {activePeriodTab === "CUSTOM" && (
             <form
               onSubmit={handleCustomRangeSubmit}
-              className="flex flex-wrap items-center gap-2"
+              className="grid grid-cols-2 sm:flex sm:flex-wrap items-end gap-2 w-full sm:w-auto"
             >
-              <label className="inline-flex items-center gap-1.5 text-[12px] font-medium text-[var(--mut)]">
+              <label className="grid sm:inline-flex sm:items-center gap-1 sm:gap-1.5 text-[11.5px] sm:text-[12px] font-medium text-[var(--mut)]">
                 <span>Dari</span>
                 <input
                   type="date"
                   value={customFrom}
                   onChange={(e) => setCustomFrom(e.target.value)}
                   required
-                  className="rounded-[10px] border border-[var(--line)] bg-[var(--in)] px-2.5 py-1.5 text-[12.5px] font-medium text-[var(--ink)] tabular-nums"
+                  className="w-full sm:w-auto min-h-[38px] rounded-[10px] border border-[var(--line)] bg-[var(--in)] px-2.5 py-1.5 text-[12.5px] font-medium text-[var(--ink)] tabular-nums"
                 />
               </label>
-              <label className="inline-flex items-center gap-1.5 text-[12px] font-medium text-[var(--mut)]">
+              <label className="grid sm:inline-flex sm:items-center gap-1 sm:gap-1.5 text-[11.5px] sm:text-[12px] font-medium text-[var(--mut)]">
                 <span>Sampai</span>
                 <input
                   type="date"
                   value={customTo}
                   onChange={(e) => setCustomTo(e.target.value)}
                   required
-                  className="rounded-[10px] border border-[var(--line)] bg-[var(--in)] px-2.5 py-1.5 text-[12.5px] font-medium text-[var(--ink)] tabular-nums"
+                  className="w-full sm:w-auto min-h-[38px] rounded-[10px] border border-[var(--line)] bg-[var(--in)] px-2.5 py-1.5 text-[12.5px] font-medium text-[var(--ink)] tabular-nums"
                 />
               </label>
               <button
                 type="submit"
-                className="rounded-[10px] bg-[var(--btn)] text-white px-3 py-1.5 text-[12.5px] font-semibold hover:opacity-95 transition-opacity cursor-pointer"
+                className="col-span-2 sm:col-span-1 min-h-[40px] sm:min-h-0 rounded-[10px] bg-[var(--btn)] text-white px-3.5 py-2 sm:py-1.5 text-[12.5px] font-semibold hover:opacity-95 transition-opacity cursor-pointer"
               >
                 Terapkan
               </button>
@@ -549,13 +544,11 @@ export function DashboardClient({ data }: { data: DashboardData }) {
         </div>
       </section>
 
-      {/* Bento Grid Metrik Utama: Kiri (Total member) + Tengah (3 Metrik) + Kanan (Top 5 SM & Member Rotating khusus GM) */}
+      {/* Bento Grid Metrik Utama: Kiri (Total member) + Tengah (3 Metrik) + Kanan (Kartu Spotlight Rotating untuk GM & SM) */}
       <section className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
         {/* Kolom Kiri: Total member */}
         <div
-          className={`${
-            isGM ? "lg:col-span-4" : "lg:col-span-5"
-          } bg-[var(--card)] border border-[var(--line)] rounded-[20px] p-4 flex flex-col justify-between gap-4 min-w-0`}
+          className="lg:col-span-4 bg-[var(--card)] border border-[var(--line)] rounded-[20px] p-4 flex flex-col justify-between gap-4 min-w-0"
           style={{ boxShadow: "var(--sh)" }}
         >
           <div className="space-y-3">
@@ -663,9 +656,7 @@ export function DashboardClient({ data }: { data: DashboardData }) {
 
         {/* Kolom Tengah: Wadah 3 Metrik Utama (1 Kartu Panjang + 2 Kotak Bawah) */}
         <div
-          className={`${
-            isGM ? "lg:col-span-5" : "lg:col-span-7"
-          } bg-[var(--card)] border border-[var(--line)] rounded-[20px] p-4 flex flex-col justify-between min-w-0`}
+          className="lg:col-span-5 bg-[var(--card)] border border-[var(--line)] rounded-[20px] p-4 flex flex-col justify-between min-w-0"
           style={{ boxShadow: "var(--sh)" }}
         >
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 h-full">
@@ -793,27 +784,24 @@ export function DashboardClient({ data }: { data: DashboardData }) {
           </div>
         </div>
 
-        {/* Kolom Kanan (Khusus GM): Top 5 SM (atas) + Top 5 Member (bawah) bergantian */}
-        {isGM && (
-          <div className="lg:col-span-3 flex flex-col gap-3 min-w-0">
+        {/* Kolom Kanan: GM (5 SM & 5 Member Teratas) | SM (5 Aktivitas Terbaru & 5 Member Teratas) */}
+        <div className="lg:col-span-3 flex flex-col gap-3 min-w-0">
+          {isGM ? (
             <RotatingTopSmCard
               managers={topStoreManagers}
               onSelectOutlet={handleScopeChange}
             />
-            <RotatingTopMemberCard members={topMembers} />
-          </div>
-        )}
+          ) : (
+            <RotatingRecentActivityCard activities={recentActivities} />
+          )}
+          <RotatingTopMemberCard members={topMembers} />
+        </div>
       </section>
 
-      {/* Kartu Peringkat Outlet Bulanan (Khusus SM) */}
-      {!isGM && smOutletRanking && (
-        <SmOutletRankingCard ranking={smOutletRanking} />
-      )}
-
       {/* Grafik Utama (GM: Brand/Outlet Comparison, SM: Tren Outlet) + Ringkasan WA */}
-      <section className="grid grid-cols-1 lg:grid-cols-[1.9fr_1fr] gap-4 mt-4">
+      <section className="grid grid-cols-1 lg:grid-cols-[1.9fr_1fr] gap-3.5 sm:gap-4 mt-3.5 sm:mt-4">
         <div
-          className="bg-[var(--card)] border border-[var(--line)] rounded-[20px] px-5 py-[18px] min-w-0"
+          className="bg-[var(--card)] border border-[var(--line)] rounded-[20px] p-4 sm:px-5 sm:py-[18px] min-w-0"
           style={{ boxShadow: "var(--sh)" }}
         >
           {isGM ? (
@@ -894,7 +882,7 @@ export function DashboardClient({ data }: { data: DashboardData }) {
 
         {/* Kartu WhatsApp Bulan Ini & 7 Hari */}
         <div
-          className="bg-[var(--card)] border border-[var(--line)] rounded-[20px] px-5 py-[18px] flex flex-col justify-between min-w-0"
+          className="bg-[var(--card)] border border-[var(--line)] rounded-[20px] p-4 sm:px-5 sm:py-[18px] flex flex-col justify-between min-w-0"
           style={{ boxShadow: "var(--sh)" }}
         >
           <div>
@@ -993,7 +981,7 @@ export function DashboardClient({ data }: { data: DashboardData }) {
         </div>
       </section>
 
-      {/* Perbandingan Antar Brand & Outlet & Rekap Peringkat Outlet (GM); Top 5 Member & Aktivitas Terbaru (SM) */}
+      {/* Perbandingan Antar Brand & Outlet & Rekap Peringkat Outlet (GM); Peringkat Outlet Bulanan (SM) */}
       {isGM ? (
         <>
           <section className="grid grid-cols-1 lg:grid-cols-2 gap-4 mt-4 items-stretch">
@@ -1018,15 +1006,7 @@ export function DashboardClient({ data }: { data: DashboardData }) {
           />
         </>
       ) : (
-        <section className="grid grid-cols-1 lg:grid-cols-2 gap-4 mt-4">
-          <TopMembersCard members={topMembers} />
-
-          <RecentActivitiesCard
-            activities={recentActivities}
-            role={role}
-            scopedBranchId={scope.branchId}
-          />
-        </section>
+        smOutletRanking && <SmOutletRankingCard ranking={smOutletRanking} />
       )}
     </div>
   );

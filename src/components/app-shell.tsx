@@ -203,6 +203,33 @@ function AppShellInner({
       : session?.user?.logoUrl || "/logo.png";
   const initial = userName.charAt(0).toUpperCase();
 
+  const mobileTabs: Array<{ label: string; href: string; icon: React.ReactNode }> =
+    role === "GM"
+      ? [
+          { label: "Beranda", href: "/admin", icon: <LayoutDashboard size={18} /> },
+          { label: "Member", href: "/admin/member", icon: <Users size={18} /> },
+          { label: "Riwayat", href: "/admin/riwayat", icon: <History size={18} /> },
+          { label: "Laporan", href: "/admin/laporan", icon: <BarChart3 size={18} /> },
+        ]
+      : role === "SM"
+      ? [
+          { label: "Beranda", href: "/admin", icon: <LayoutDashboard size={18} /> },
+          { label: "Member", href: "/admin/member", icon: <Users size={18} /> },
+          { label: "Kasir", href: "/kasir", icon: <ScanQrCode size={18} /> },
+          { label: "Laporan", href: "/admin/laporan", icon: <BarChart3 size={18} /> },
+        ]
+      : [
+          { label: "Kasir", href: "/kasir", icon: <ScanQrCode size={18} /> },
+          { label: "Voucher", href: "/kasir/voucher", icon: <TicketCheck size={18} /> },
+          { label: "Tukar", href: "/kasir/tukar", icon: <Gift size={18} /> },
+          { label: "Riwayat", href: "/kasir/riwayat", icon: <History size={18} /> },
+        ];
+
+  const isDrawerRouteActive =
+    role !== "CASHIER" &&
+    Boolean(activeHref) &&
+    !mobileTabs.some((t) => t.href === activeHref);
+
   return (
     <div className="min-h-screen grid grid-cols-1 md:grid-cols-[260px_1fr] bg-[var(--bg)] md:bg-[var(--side)] text-[var(--ink)]">
       {sidebarOpen && (
@@ -369,28 +396,28 @@ function AppShellInner({
       </aside>
 
       <div className="min-w-0 flex flex-col bg-[var(--bg)] md:my-3 md:mr-3 md:rounded-[26px] md:border-y md:border-r md:border-white/10 md:shadow-[0_18px_48px_rgba(0,0,0,0.28)] md:overflow-clip">
-        <header className="sticky top-0 z-20 flex flex-wrap items-center justify-between gap-x-4 gap-y-2.5 px-5 md:px-7 py-3 bg-[var(--bg)]/85 backdrop-blur-md border-b border-[var(--line)] min-h-[64px] md:rounded-t-[26px]">
-          <div className="flex items-center gap-3 min-w-0 flex-1">
+        <header className="sticky top-0 z-20 flex items-center justify-between gap-3 px-3.5 sm:px-5 md:px-7 py-2 md:py-3 bg-[var(--bg)]/90 backdrop-blur-md border-b border-[var(--line)] min-h-[54px] md:min-h-[64px] md:rounded-t-[26px]">
+          <div className="flex items-center gap-2.5 md:gap-3 min-w-0 flex-1">
             <button
               type="button"
               onClick={() => setSidebarOpen(true)}
-              className="md:hidden p-2 rounded-[10px] border border-[var(--line)] bg-[var(--card)] text-[var(--ink)] shrink-0"
+              className="md:hidden w-10 h-10 rounded-[11px] border border-[var(--line)] bg-[var(--card)] text-[var(--ink)] grid place-items-center shrink-0 active:scale-95 transition-transform"
               aria-label="Buka menu"
             >
               <Menu size={18} />
             </button>
             {pageHeader?.header && (
-              <div className="min-w-0">
+              <div className="min-w-0 flex-1">
                 <h1
                   className={
                     pageHeader.header.titleClassName ??
-                    "text-[25px] md:text-[31px] font-bold tracking-[-0.025em] text-[var(--ink)] leading-[1.2] truncate"
+                    "text-[18px] sm:text-[21px] md:text-[31px] font-bold tracking-[-0.025em] text-[var(--ink)] leading-[1.2] truncate"
                   }
                 >
                   {pageHeader.header.title}
                 </h1>
                 {pageHeader.header.subtitle && (
-                  <p className="text-[12.5px] md:text-[13px] font-normal leading-[1.4] text-[var(--mut)] truncate mt-0.5">
+                  <p className="hidden md:block text-[13px] font-normal leading-[1.4] text-[var(--mut)] truncate mt-0.5">
                     {pageHeader.header.subtitle}
                   </p>
                 )}
@@ -398,17 +425,77 @@ function AppShellInner({
             )}
           </div>
 
-          <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+          <div className="hidden md:flex flex-wrap items-center gap-2.5 shrink-0">
             <div
-              ref={pageHeader?.setActionsEl}
+              ref={pageHeader?.setDesktopActionsEl}
               className="flex flex-wrap items-center gap-2 empty:hidden"
             />
           </div>
         </header>
 
-        <main className="flex-1 px-5 md:px-7 pb-10 pt-5 max-w-[1280px] w-full">
+        <main className="flex-1 px-3.5 sm:px-5 md:px-7 pb-24 md:pb-10 pt-3.5 md:pt-5 max-w-[1280px] w-full">
+          {pageHeader?.header?.subtitle && (
+            <p className="md:hidden text-[12px] font-normal leading-[1.4] text-[var(--mut)] mb-2.5">
+              {pageHeader.header.subtitle}
+            </p>
+          )}
+          <div
+            ref={pageHeader?.setMobileActionsEl}
+            className="flex md:hidden flex-wrap items-center gap-2 mb-3.5 empty:hidden"
+          />
           {children}
         </main>
+
+        {/* Bottom Navigation Bar Mobile ala Aplikasi Native */}
+        <nav
+          aria-label="Navigasi cepat mobile"
+          className="md:hidden fixed bottom-0 inset-x-0 z-25 bg-[var(--card)]/92 backdrop-blur-xl border-t border-[var(--line)] px-2 pt-1.5 shadow-[0_-6px_24px_rgba(16,51,31,0.08)]"
+          style={{
+            paddingBottom: "max(0.5rem, env(safe-area-inset-bottom, 0.5rem))",
+          }}
+        >
+          <div
+            className={`grid gap-1 max-w-md mx-auto ${
+              role === "CASHIER" ? "grid-cols-4" : "grid-cols-5"
+            }`}
+          >
+            {mobileTabs.map((tab) => {
+              const active = activeHref === tab.href;
+              return (
+                <Link
+                  key={tab.href}
+                  href={tab.href}
+                  onClick={() => setPendingHref(tab.href)}
+                  aria-current={active ? "page" : undefined}
+                  className={`flex flex-col items-center justify-center gap-0.5 min-h-[46px] rounded-[12px] px-1 py-1 text-[10.5px] leading-tight transition-colors ${
+                    active
+                      ? "bg-[var(--mint)]/85 text-[var(--brand)] font-bold"
+                      : "text-[var(--mut)] hover:text-[var(--ink)] font-medium"
+                  }`}
+                >
+                  <span aria-hidden="true">{tab.icon}</span>
+                  <span className="truncate max-w-full">{tab.label}</span>
+                </Link>
+              );
+            })}
+
+            {role !== "CASHIER" && (
+              <button
+                type="button"
+                onClick={() => setSidebarOpen(true)}
+                aria-label="Buka semua menu"
+                className={`flex flex-col items-center justify-center gap-0.5 min-h-[46px] rounded-[12px] px-1 py-1 text-[10.5px] leading-tight transition-colors cursor-pointer ${
+                  isDrawerRouteActive
+                    ? "bg-[var(--mint)]/85 text-[var(--brand)] font-bold"
+                    : "text-[var(--mut)] hover:text-[var(--ink)] font-medium"
+                }`}
+              >
+                <Menu size={18} aria-hidden="true" />
+                <span>Lainnya</span>
+              </button>
+            )}
+          </div>
+        </nav>
       </div>
     </div>
   );

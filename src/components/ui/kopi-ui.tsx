@@ -48,7 +48,7 @@ export function StatCard({
 }) {
   return (
     <div
-      className={`rounded-[20px] px-5 py-[18px] flex flex-col justify-between min-w-0 border ${
+      className={`rounded-[20px] p-4 sm:px-5 sm:py-[18px] flex flex-col justify-between min-w-0 border ${
         cardClassName || "bg-[var(--card)] border-[var(--line)]"
       }`}
       style={{ boxShadow: "var(--sh)" }}
@@ -224,7 +224,7 @@ export function SegmentedControl<T extends string>({
 }) {
   return (
     <div
-      className="inline-flex bg-[var(--bg)] rounded-[12px] p-[3px]"
+      className="w-full sm:w-auto grid grid-cols-4 sm:inline-flex bg-[var(--bg)] rounded-[12px] p-[3px] gap-0.5 sm:gap-0"
       style={{ boxShadow: "var(--sh)" }}
     >
       {options.map((opt) => {
@@ -235,7 +235,7 @@ export function SegmentedControl<T extends string>({
             type="button"
             aria-pressed={active}
             onClick={() => onChange(opt.value)}
-            className={`px-4 py-[7px] rounded-[9px] text-[13px] font-semibold transition-colors cursor-pointer ${
+            className={`px-1.5 sm:px-4 py-2 sm:py-[7px] rounded-[9px] text-[11.5px] sm:text-[13px] font-semibold whitespace-nowrap text-center transition-colors cursor-pointer ${
               active
                 ? "bg-[var(--btn)] text-white"
                 : "text-[var(--mut)] hover:text-[var(--ink)]"

@@ -189,7 +189,7 @@ function ComparisonCardShell({
 }) {
   return (
     <div
-      className="bg-[var(--card)] border border-[var(--line)] rounded-[20px] px-5 py-[18px] min-w-0 flex flex-col h-full"
+      className="bg-[var(--card)] border border-[var(--line)] rounded-[20px] p-4 sm:px-5 sm:py-[18px] min-w-0 flex flex-col h-full"
       style={{ boxShadow: "var(--sh)" }}
     >
       <div className="flex flex-wrap items-start justify-between gap-2.5 mb-3">
@@ -401,8 +401,8 @@ export function BrandComparisonCard({
         <div className="flex-1 flex flex-col justify-between gap-3">
           <div className="grid grid-cols-1 md:grid-cols-[215px_minmax(0,1fr)] items-center gap-5 flex-1">
             {/* Donut Chart (Kiri) */}
-            <div className="relative h-[215px] w-full max-w-[220px] mx-auto">
-              <ResponsiveContainer width="100%" height="100%">
+            <div className="relative h-[195px] sm:h-[215px] w-full max-w-[220px] mx-auto">
+              <ResponsiveContainer width="100%" height="100%" minWidth={0}>
                 <PieChart>
                   {donutData.length > 0 && groupTotal > 0 ? (
                     <>
@@ -838,7 +838,7 @@ export function OutletComparisonCard({
                 setRankScope("all");
               }
             }}
-            className="w-full rounded-[12px] border border-[var(--line)] bg-[var(--card)] hover:bg-[var(--in)]/70 px-3.5 py-2 text-[12px] font-medium text-[var(--mut)] hover:text-[var(--ink)] flex items-center justify-center gap-1 transition-colors cursor-pointer"
+            className="w-full rounded-[12px] border border-[var(--line)] bg-[var(--card)] hover:bg-[var(--in)]/70 px-3.5 py-2.5 sm:py-2 text-[12px] font-medium text-[var(--mut)] hover:text-[var(--ink)] flex flex-wrap items-center justify-center gap-1 text-center transition-colors cursor-pointer"
           >
             {isShowingFullAll ? (
               <>

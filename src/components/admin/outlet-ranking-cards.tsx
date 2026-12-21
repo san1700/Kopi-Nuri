@@ -88,15 +88,14 @@ export function SmOutletRankingCard({
 }: {
   ranking: OutletMonthlyRanking;
 }) {
-  const style = TIER_STYLES[ranking.tier];
-  const totalPct = Math.min(
-    100,
-    Math.round((ranking.totalScore / ranking.maxTotalScore) * 100)
-  );
   const repeatPct = Math.min(100, Math.round((ranking.repeatScore / 75) * 100));
   const newMemberPct = Math.min(
     100,
     Math.round((ranking.newMemberScore / 75) * 100)
+  );
+  const totalPct = Math.min(
+    100,
+    Math.round((ranking.totalScore / ranking.maxTotalScore) * 100)
   );
 
   const nextTierHint =
@@ -109,7 +108,7 @@ export function SmOutletRankingCard({
   return (
     <section
       aria-label="Peringkat Outlet Bulanan"
-      className="mt-4 bg-[var(--card)] border border-[var(--line)] rounded-[20px] px-5 py-[18px]"
+      className="mt-3.5 sm:mt-4 bg-[var(--card)] border border-[var(--line)] rounded-[20px] p-4 sm:px-5 sm:py-[18px]"
       style={{ boxShadow: "var(--sh)" }}
     >
       {/* Header Peringkat Outlet */}
@@ -120,23 +119,23 @@ export function SmOutletRankingCard({
           </div>
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
-              <h2 className="text-[17px] font-bold tracking-[-0.02em] text-[var(--ink)]">
+              <h2 className="text-[16.5px] font-bold tracking-[-0.02em] text-[var(--ink)]">
                 Peringkat Outlet
               </h2>
               <OutletTierBadge tier={ranking.tier} size="lg" />
             </div>
-            <p className="text-[12.5px] text-[var(--mut)] mt-0.5">
+            <p className="text-[12px] text-[var(--mut)] mt-0.5">
               {ranking.branchName} · Bulan {ranking.monthLabel} (WIB)
             </p>
           </div>
         </div>
 
         <div className="text-left sm:text-right shrink-0">
-          <div className="text-[28px] font-bold tracking-[-0.025em] leading-none text-[var(--ink)] tabular-nums">
+          <div className="text-[26px] font-bold tracking-[-0.025em] leading-none text-[var(--ink)] tabular-nums">
             {ranking.totalScore}
-            <span className="text-[15px] font-semibold text-[var(--mut)]">
+            <span className="text-[14.5px] font-semibold text-[var(--mut)]">
               {" "}
-              / {ranking.maxTotalScore}
+              / {ranking.maxTotalScore} ({totalPct}%)
             </span>
           </div>
           <div className="text-[11.5px] text-[var(--mut)] mt-1">
@@ -145,33 +144,35 @@ export function SmOutletRankingCard({
         </div>
       </div>
 
-      {/* Bar Progres Total Skor & Skala Tingkat */}
-      <div className="mt-4 space-y-1.5">
-        <div
-          role="progressbar"
-          aria-valuenow={ranking.totalScore}
-          aria-valuemin={0}
-          aria-valuemax={ranking.maxTotalScore}
-          aria-label={`Total skor peringkat ${ranking.branchName}: ${ranking.totalScore} dari ${ranking.maxTotalScore}`}
-          className="h-2.5 rounded-full bg-[var(--in)] border border-[var(--line)] overflow-hidden"
-        >
-          <div
-            className={`h-full rounded-full transition-all duration-300 ${style.bar}`}
-            style={{ width: `${totalPct}%` }}
-          />
-        </div>
+      {/* Bar Progres Total Skor (Stacked selaras GM) & Skala Tingkat */}
+      <div className="mt-4 space-y-2">
+        <StackedOutletScoreBar item={ranking} />
         <div className="flex flex-wrap items-center justify-between gap-2 text-[11.5px]">
           <span className="font-medium text-[var(--ink)]">{nextTierHint}</span>
-          <span className="text-[var(--mut)] tabular-nums">
-            Putih 0–99 · Silver 100–149 · Gold 150
-          </span>
+          <div className="flex flex-wrap items-center gap-3 text-[var(--mut)] tabular-nums">
+            <span className="inline-flex items-center gap-1.5">
+              <span
+                aria-hidden="true"
+                className="w-2 h-2 rounded-full bg-[#1E6B35] shrink-0"
+              />
+              <span>Hari Hijau: {ranking.repeatScore}/75</span>
+            </span>
+            <span className="inline-flex items-center gap-1.5">
+              <span
+                aria-hidden="true"
+                className="w-2 h-2 rounded-full bg-[#727912] shrink-0"
+              />
+              <span>Member Baru: {ranking.newMemberScore}/75</span>
+            </span>
+            <span>Putih 0–99 · Silver 100–149 · Gold 150</span>
+          </div>
         </div>
       </div>
 
       {/* 2 Indikator Skor */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-3 mt-4">
         {/* Indikator 1: Hari Hijau Repeat */}
-        <div className="rounded-[14px] bg-[var(--in)]/70 border border-[var(--line)] p-3.5 space-y-2">
+        <div className="rounded-[16px] bg-[#F7FAF7] border border-[#DCE4DC] p-3.5 space-y-2">
           <div className="flex items-start justify-between gap-2">
             <div className="flex items-center gap-2 min-w-0">
               <CalendarCheck2
@@ -206,7 +207,7 @@ export function SmOutletRankingCard({
             aria-valuemin={0}
             aria-valuemax={75}
             aria-label={`Skor hari hijau kunjungan ulang: ${ranking.repeatScore} dari 75`}
-            className="h-2 rounded-full bg-[var(--bg)] border border-[var(--line)] overflow-hidden"
+            className="h-2 rounded-full bg-[var(--card)] border border-[var(--line)] overflow-hidden"
           >
             <div
               className="h-full rounded-full bg-[var(--brand)] transition-all duration-300"
@@ -226,7 +227,7 @@ export function SmOutletRankingCard({
         </div>
 
         {/* Indikator 2: Member Baru Bulanan */}
-        <div className="rounded-[14px] bg-[var(--in)]/70 border border-[var(--line)] p-3.5 space-y-2">
+        <div className="rounded-[16px] bg-[#F7FAF7] border border-[#DCE4DC] p-3.5 space-y-2">
           <div className="flex items-start justify-between gap-2">
             <div className="flex items-center gap-2 min-w-0">
               <UserPlus
@@ -241,7 +242,7 @@ export function SmOutletRankingCard({
                 Member Baru Bulan Ini
               </span>
             </div>
-            <span className="text-[13px] font-bold text-[var(--ink)] tabular-nums shrink-0">
+            <span className="text-[13px] font-bold text-[#626311] tabular-nums shrink-0">
               {ranking.newMemberScore} / 75 poin
             </span>
           </div>
@@ -261,7 +262,7 @@ export function SmOutletRankingCard({
             aria-valuemin={0}
             aria-valuemax={75}
             aria-label={`Skor member baru: ${ranking.newMemberScore} dari 75`}
-            className="h-2 rounded-full bg-[var(--bg)] border border-[var(--line)] overflow-hidden"
+            className="h-2 rounded-full bg-[var(--card)] border border-[var(--line)] overflow-hidden"
           >
             <div
               className="h-full rounded-full bg-[#727912] transition-all duration-300"
@@ -471,7 +472,7 @@ export function GmOutletRankingSummaryCard({
   return (
     <section
       aria-label="Rekap Peringkat Outlet"
-      className="mt-4 bg-[var(--card)] border border-[var(--line)] rounded-[20px] px-5 py-[18px] min-w-0"
+      className="mt-3.5 sm:mt-4 bg-[var(--card)] border border-[var(--line)] rounded-[20px] p-4 sm:px-5 sm:py-[18px] min-w-0"
       style={{ boxShadow: "var(--sh)" }}
     >
       <div className="flex flex-wrap items-start justify-between gap-3 mb-4">

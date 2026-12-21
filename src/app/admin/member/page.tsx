@@ -175,7 +175,7 @@ function MemberTableSection({
     <>
       {/* Pencarian & Segarkan */}
       <div
-        className="bg-[var(--card)] border border-[var(--line)] rounded-[20px] px-5 py-4"
+        className="bg-[var(--card)] border border-[var(--line)] rounded-[20px] p-4 sm:px-5 sm:py-4"
         style={{ boxShadow: "var(--sh)" }}
       >
         <div className="flex flex-wrap items-center gap-2.5">
@@ -184,7 +184,7 @@ function MemberTableSection({
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Cari nama, kode (MBR-…), atau nomor HP"
-            className="flex-1 min-w-[220px] border border-[var(--line)] bg-[var(--in)] text-[var(--ink)] rounded-[12px] px-3.5 py-2.5 text-[14px] focus:outline-none focus:border-[var(--brand)]"
+            className="flex-1 min-w-[200px] border border-[var(--line)] bg-[var(--in)] text-[var(--ink)] rounded-[12px] px-3.5 py-2.5 text-[14px] focus:outline-none focus:border-[var(--brand)]"
           />
           <button
             type="button"
@@ -201,7 +201,7 @@ function MemberTableSection({
 
       {/* Tabel Member */}
       <div
-        className="bg-[var(--card)] border border-[var(--line)] rounded-[20px] px-5 py-[18px] mt-4"
+        className="bg-[var(--card)] border border-[var(--line)] rounded-[20px] p-4 sm:px-5 sm:py-[18px] mt-3.5 sm:mt-4"
         style={{ boxShadow: "var(--sh)" }}
       >
         {loading ? (
