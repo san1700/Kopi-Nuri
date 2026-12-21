@@ -39,7 +39,7 @@ const SWIPE_THRESHOLD_PX = 36;
 function useAutoRotateIndex(total: number, paused: boolean) {
   const [index, setIndex] = useState(0);
   const [touchPaused, setTouchPaused] = useState(false);
-  const touchStartXRef = useRef<number | null>(null);
+  const touchStartRef = useRef<{ x: number; y: number } | null>(null);
   const resumeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const safeIndex = total > 0 ? index % total : 0;
 
@@ -87,7 +87,10 @@ function useAutoRotateIndex(total: number, paused: boolean) {
 
   const onTouchStart = useCallback(
     (e: React.TouchEvent) => {
-      touchStartXRef.current = e.touches[0]?.clientX ?? null;
+      const touch = e.touches[0];
+      touchStartRef.current = touch
+        ? { x: touch.clientX, y: touch.clientY }
+        : null;
       pauseFromTouch();
     },
     [pauseFromTouch]
@@ -95,17 +98,25 @@ function useAutoRotateIndex(total: number, paused: boolean) {
 
   const onTouchEnd = useCallback(
     (e: React.TouchEvent) => {
-      if (touchStartXRef.current === null || total <= 1) return;
-      const endX = e.changedTouches[0]?.clientX ?? touchStartXRef.current;
-      const diff = touchStartXRef.current - endX;
-      touchStartXRef.current = null;
-      if (Math.abs(diff) >= SWIPE_THRESHOLD_PX) {
-        if (diff > 0) goNext();
+      const start = touchStartRef.current;
+      touchStartRef.current = null;
+      if (!start || total <= 1) return;
+      const touch = e.changedTouches[0];
+      if (!touch) return;
+      const diffX = start.x - touch.clientX;
+      const diffY = start.y - touch.clientY;
+      // Hanya picu geser slide bila gerakan horizontal dominan agar scroll vertikal tidak terganggu
+      if (Math.abs(diffX) >= SWIPE_THRESHOLD_PX && Math.abs(diffX) > Math.abs(diffY)) {
+        if (diffX > 0) goNext();
         else goPrev();
       }
     },
     [goNext, goPrev, total]
   );
+
+  const onTouchCancel = useCallback(() => {
+    touchStartRef.current = null;
+  }, []);
 
   return {
     safeIndex,
@@ -113,7 +124,7 @@ function useAutoRotateIndex(total: number, paused: boolean) {
     goPrev,
     goNext,
     pauseFromTouch,
-    touchHandlers: { onTouchStart, onTouchEnd },
+    touchHandlers: { onTouchStart, onTouchEnd, onTouchCancel },
   };
 }
 
@@ -161,12 +172,12 @@ function RotateHeaderControls({
       </span>
 
       {total > 1 && (
-        <div className="inline-flex items-center gap-1 md:gap-0.5">
+        <div className="inline-flex items-center gap-1 lg:gap-0.5">
           <button
             type="button"
             onClick={onPrev}
             aria-label={`${label} sebelumnya`}
-            className="w-8 h-8 md:w-6 md:h-6 rounded-[9px] md:rounded-[7px] border border-[var(--line)] bg-[var(--card)] hover:bg-[var(--in)] active:scale-95 text-[var(--mut)] hover:text-[var(--ink)] grid place-items-center transition-all cursor-pointer"
+            className="w-8 h-8 min-[360px]:w-9 min-[360px]:h-9 lg:w-6 lg:h-6 rounded-[9px] lg:rounded-[7px] border border-[var(--line)] bg-[var(--card)] hover:bg-[var(--in)] active:scale-95 text-[var(--mut)] hover:text-[var(--ink)] grid place-items-center transition-all cursor-pointer"
           >
             <ChevronLeft size={14} aria-hidden="true" />
           </button>
@@ -174,7 +185,7 @@ function RotateHeaderControls({
             type="button"
             onClick={onNext}
             aria-label={`${label} berikutnya`}
-            className="w-8 h-8 md:w-6 md:h-6 rounded-[9px] md:rounded-[7px] border border-[var(--line)] bg-[var(--card)] hover:bg-[var(--in)] active:scale-95 text-[var(--mut)] hover:text-[var(--ink)] grid place-items-center transition-all cursor-pointer"
+            className="w-8 h-8 min-[360px]:w-9 min-[360px]:h-9 lg:w-6 lg:h-6 rounded-[9px] lg:rounded-[7px] border border-[var(--line)] bg-[var(--card)] hover:bg-[var(--in)] active:scale-95 text-[var(--mut)] hover:text-[var(--ink)] grid place-items-center transition-all cursor-pointer"
           >
             <ChevronRight size={14} aria-hidden="true" />
           </button>
@@ -212,7 +223,7 @@ export function RotatingTopSmCard({
       onMouseLeave={() => setPaused(false)}
       onFocus={() => setPaused(true)}
       onBlur={() => setPaused(false)}
-      className="bg-[var(--card)] border border-[var(--line)] rounded-[20px] p-4 md:py-3.5 min-w-0 flex flex-col justify-between gap-2.5 flex-1"
+      className="bg-[var(--card)] border border-[var(--line)] rounded-[20px] p-4 lg:py-3.5 min-w-0 flex flex-col justify-between gap-2.5 flex-1"
       style={{ boxShadow: "var(--sh)" }}
     >
       <div className="flex items-center justify-between gap-2">
@@ -429,7 +440,7 @@ export function RotatingTopMemberCard({
       onMouseLeave={() => setPaused(false)}
       onFocus={() => setPaused(true)}
       onBlur={() => setPaused(false)}
-      className="bg-[var(--card)] border border-[var(--line)] rounded-[20px] p-4 md:py-3.5 min-w-0 flex flex-col justify-between gap-2.5 flex-1"
+      className="bg-[var(--card)] border border-[var(--line)] rounded-[20px] p-4 lg:py-3.5 min-w-0 flex flex-col justify-between gap-2.5 flex-1"
       style={{ boxShadow: "var(--sh)" }}
     >
       <div className="flex items-center justify-between gap-2">
@@ -594,7 +605,7 @@ export function RotatingRecentActivityCard({
       onMouseLeave={() => setPaused(false)}
       onFocus={() => setPaused(true)}
       onBlur={() => setPaused(false)}
-      className="bg-[var(--card)] border border-[var(--line)] rounded-[20px] p-4 md:py-3.5 min-w-0 flex flex-col justify-between gap-2.5 flex-1"
+      className="bg-[var(--card)] border border-[var(--line)] rounded-[20px] p-4 lg:py-3.5 min-w-0 flex flex-col justify-between gap-2.5 flex-1"
       style={{ boxShadow: "var(--sh)" }}
     >
       <div className="flex items-center justify-between gap-2">

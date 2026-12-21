@@ -219,7 +219,7 @@ export function SmOutletRankingCard({
             <span>Skor: min(75, round(hari hijau × 2,5))</span>
             <Link
               href="/admin/laporan"
-              className="font-semibold text-[var(--brand)] hover:underline"
+              className="inline-flex items-center py-1 font-semibold text-[var(--brand)] hover:underline"
             >
               Lihat laporan harian
             </Link>
@@ -559,7 +559,7 @@ export function GmOutletRankingSummaryCard({
               >
                 {/* Identitas Outlet & Peringkat */}
                 <div className="min-w-0 flex flex-col gap-2">
-                  <div className="flex items-center justify-between gap-2">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="flex items-center gap-2 min-w-0">
                       <span className="inline-flex items-center justify-center h-6 min-w-[26px] px-2 rounded-full bg-[var(--card)] border border-[var(--line)] text-[11px] font-bold text-[var(--mut)] tabular-nums shrink-0">
                         #{rank}
@@ -617,8 +617,8 @@ export function GmOutletRankingSummaryCard({
                 </div>
 
                 {/* Dua Kartu Metrik Inti */}
-                <div className="grid grid-cols-2 gap-2.5 tabular-nums">
-                  <div className="rounded-[12px] bg-[var(--card)] border border-[var(--line)] px-3 py-2 min-w-0">
+                <div className="grid grid-cols-2 gap-2 sm:gap-2.5 tabular-nums">
+                  <div className="rounded-[12px] bg-[var(--card)] border border-[var(--line)] px-2.5 sm:px-3 py-2 min-w-0">
                     <div
                       className="text-[11px] font-medium text-[var(--mut)] truncate"
                       title={`Target ≥${repeatDailyTarget} kunjungan ulang/hari`}
@@ -629,7 +629,7 @@ export function GmOutletRankingSummaryCard({
                       {item.greenDaysCount} hari
                     </div>
                   </div>
-                  <div className="rounded-[12px] bg-[var(--card)] border border-[var(--line)] px-3 py-2 min-w-0">
+                  <div className="rounded-[12px] bg-[var(--card)] border border-[var(--line)] px-2.5 sm:px-3 py-2 min-w-0">
                     <div className="text-[11px] font-medium text-[var(--mut)] truncate">
                       Member Baru
                     </div>
@@ -659,7 +659,7 @@ export function GmOutletRankingSummaryCard({
             type="button"
             aria-expanded={showInactiveDrawer}
             onClick={() => setShowInactiveDrawer((v) => !v)}
-            className="w-full flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-[12px] bg-[var(--bg)] border border-[var(--line)] text-[12.5px] font-semibold text-[var(--ink)] hover:bg-[var(--in)] transition-colors cursor-pointer"
+            className="w-full min-h-[44px] flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-[12px] bg-[var(--bg)] border border-[var(--line)] text-[12.5px] font-semibold text-[var(--ink)] hover:bg-[var(--in)] transition-colors cursor-pointer"
           >
             <span className="flex items-center gap-2">
               <Store
