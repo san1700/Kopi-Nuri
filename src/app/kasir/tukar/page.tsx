@@ -647,98 +647,59 @@ export default function KasirTukarRewardPage() {
               </button>
             </div>
 
-            {/* Slot 1: Minuman */}
-            <div className="space-y-1.5">
-              <label className="block text-[13px] font-bold text-[var(--ink)]">
-                1. Pilih Minuman (DRINK) <span className="text-[var(--bad)]">*</span>
-              </label>
-              <div className="grid grid-cols-1 min-[380px]:grid-cols-2 gap-2">
-                {drinkOptions.map((opt) => {
-                  const selected = bundleDrinkId === opt.id;
-                  const out = opt.stock !== null && opt.stock <= 0;
-                  return (
-                    <button
-                      key={opt.id}
-                      type="button"
-                      disabled={out}
-                      onClick={() => setBundleDrinkId(opt.id)}
-                      className={`min-h-[44px] min-w-0 text-left px-3 py-2.5 rounded-[12px] border text-[13px] font-semibold transition-colors cursor-pointer disabled:opacity-45 ${
-                        selected
-                          ? "bg-[var(--mint)] border-[var(--brand)] text-[var(--brand)]"
-                          : "bg-[var(--in)] border-[var(--line)] text-[var(--ink)] hover:border-[var(--brand)]/50"
-                      }`}
-                    >
-                      <div className="flex items-center justify-between gap-1">
-                        <span className="truncate">{opt.name}</span>
-                        {selected && <CheckCircle2 size={15} className="shrink-0" />}
-                      </div>
-                    </button>
-                  );
-                })}
+            {[
+              {
+                key: "DRINK",
+                label: "1. Pilih Minuman (DRINK)",
+                options: drinkOptions,
+                selectedId: bundleDrinkId,
+                onSelect: setBundleDrinkId,
+              },
+              {
+                key: "SNACK",
+                label: "2. Pilih Snack (SNACK)",
+                options: snackOptions,
+                selectedId: bundleSnackId,
+                onSelect: setBundleSnackId,
+              },
+              {
+                key: "FOOD",
+                label: "3. Pilih Makanan (FOOD)",
+                options: foodOptions,
+                selectedId: bundleFoodId,
+                onSelect: setBundleFoodId,
+              },
+            ].map((slotGroup) => (
+              <div key={slotGroup.key} className="space-y-1.5">
+                <label className="block text-[13px] font-bold text-[var(--ink)]">
+                  {slotGroup.label} <span className="text-[var(--bad)]">*</span>
+                </label>
+                <div className="grid grid-cols-1 min-[380px]:grid-cols-2 gap-2">
+                  {slotGroup.options.map((opt) => {
+                    const selected = slotGroup.selectedId === opt.id;
+                    const out = opt.stock !== null && opt.stock <= 0;
+                    return (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        disabled={out}
+                        onClick={() => slotGroup.onSelect(opt.id)}
+                        className={`min-h-[44px] min-w-0 text-left px-3 py-2.5 rounded-[12px] border text-[13px] font-semibold transition-colors cursor-pointer disabled:opacity-45 ${
+                          selected
+                            ? "bg-[var(--mint)] border-[var(--brand)] text-[var(--brand)]"
+                            : "bg-[var(--in)] border-[var(--line)] text-[var(--ink)] hover:border-[var(--brand)]/50"
+                        }`}
+                      >
+                        <div className="flex items-center justify-between gap-1">
+                          <span className="truncate">{opt.name}</span>
+                          {selected && <CheckCircle2 size={15} className="shrink-0" />}
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
-            </div>
-
-            {/* Slot 2: Snack */}
-            <div className="space-y-1.5">
-              <label className="block text-[13px] font-bold text-[var(--ink)]">
-                2. Pilih Snack (SNACK) <span className="text-[var(--bad)]">*</span>
-              </label>
-              <div className="grid grid-cols-1 min-[380px]:grid-cols-2 gap-2">
-                {snackOptions.map((opt) => {
-                  const selected = bundleSnackId === opt.id;
-                  const out = opt.stock !== null && opt.stock <= 0;
-                  return (
-                    <button
-                      key={opt.id}
-                      type="button"
-                      disabled={out}
-                      onClick={() => setBundleSnackId(opt.id)}
-                      className={`min-h-[44px] min-w-0 text-left px-3 py-2.5 rounded-[12px] border text-[13px] font-semibold transition-colors cursor-pointer disabled:opacity-45 ${
-                        selected
-                          ? "bg-[var(--mint)] border-[var(--brand)] text-[var(--brand)]"
-                          : "bg-[var(--in)] border-[var(--line)] text-[var(--ink)] hover:border-[var(--brand)]/50"
-                      }`}
-                    >
-                      <div className="flex items-center justify-between gap-1">
-                        <span className="truncate">{opt.name}</span>
-                        {selected && <CheckCircle2 size={15} className="shrink-0" />}
-                      </div>
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-
-            {/* Slot 3: Makanan */}
-            <div className="space-y-1.5">
-              <label className="block text-[13px] font-bold text-[var(--ink)]">
-                3. Pilih Makanan (FOOD) <span className="text-[var(--bad)]">*</span>
-              </label>
-              <div className="grid grid-cols-1 min-[380px]:grid-cols-2 gap-2">
-                {foodOptions.map((opt) => {
-                  const selected = bundleFoodId === opt.id;
-                  const out = opt.stock !== null && opt.stock <= 0;
-                  return (
-                    <button
-                      key={opt.id}
-                      type="button"
-                      disabled={out}
-                      onClick={() => setBundleFoodId(opt.id)}
-                      className={`min-h-[44px] min-w-0 text-left px-3 py-2.5 rounded-[12px] border text-[13px] font-semibold transition-colors cursor-pointer disabled:opacity-45 ${
-                        selected
-                          ? "bg-[var(--mint)] border-[var(--brand)] text-[var(--brand)]"
-                          : "bg-[var(--in)] border-[var(--line)] text-[var(--ink)] hover:border-[var(--brand)]/50"
-                      }`}
-                    >
-                      <div className="flex items-center justify-between gap-1">
-                        <span className="truncate">{opt.name}</span>
-                        {selected && <CheckCircle2 size={15} className="shrink-0" />}
-                      </div>
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
+            ))}
 
             <div className="flex flex-wrap justify-end gap-2 pt-3 border-t border-[var(--line)]">
               <button

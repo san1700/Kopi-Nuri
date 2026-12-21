@@ -145,7 +145,7 @@ export function PengaturanClient({
           }}
           className="inline-flex items-center justify-center gap-1.5 min-h-[40px] border border-[var(--line)] bg-[var(--card)] text-[var(--ink)] rounded-[10px] px-3 py-1.5 text-[12.5px] font-semibold cursor-pointer"
         >
-          <KeyRound size={13} /> Reset password
+          <KeyRound size={13} /> Reset sandi
         </button>
         <button
           type="button"
@@ -678,32 +678,20 @@ export function PengaturanClient({
                       {outlet.isActive ? "Aktif" : "Nonaktif"}
                     </StatusPill>
                   </div>
-                  <input
-                    type="tel"
-                    aria-label={`Nomor WhatsApp SM ${outlet.name} (mobile)`}
+                  <SmWhatsappPhoneControl
+                    outlet={outlet}
                     value={draft}
-                    onChange={(e) =>
+                    isSaving={isSavingThis}
+                    disabled={isPending}
+                    variant="mobile"
+                    onChange={(nextValue) =>
                       setSmPhoneDrafts((prev) => ({
                         ...prev,
-                        [outlet.id]: e.target.value,
+                        [outlet.id]: nextValue,
                       }))
                     }
-                    placeholder="Contoh: 081234567890"
-                    className="w-full min-w-0 min-h-[42px] border border-[var(--line)] bg-[var(--card)] text-[var(--ink)] rounded-[10px] px-3 py-2 text-[13.5px] font-mono"
+                    onSave={() => handleSaveSmPhone(outlet)}
                   />
-                  <button
-                    type="button"
-                    onClick={() => handleSaveSmPhone(outlet)}
-                    disabled={isPending}
-                    className="w-full min-h-[40px] inline-flex items-center justify-center gap-1.5 bg-[var(--btn)] text-white rounded-[10px] px-3.5 py-2 text-[13px] font-semibold cursor-pointer disabled:opacity-50"
-                  >
-                    {isSavingThis ? (
-                      <Loader2 size={14} className="animate-spin" />
-                    ) : (
-                      <Save size={14} />
-                    )}
-                    Simpan
-                  </button>
                 </div>
               );
             })
@@ -734,36 +722,20 @@ export function PengaturanClient({
                       {outlet.isActive ? "Aktif" : "Nonaktif"}
                     </StatusPill>
                   </td>
-                  <td className="px-3.5 py-3 min-w-[220px]">
-                    <input
-                      type="tel"
-                      aria-label={`Nomor WhatsApp SM ${outlet.name}`}
-                      value={draft}
-                      onChange={(e) =>
-                        setSmPhoneDrafts((prev) => ({
-                          ...prev,
-                          [outlet.id]: e.target.value,
-                        }))
-                      }
-                      placeholder="Contoh: 081234567890"
-                      className="w-full min-w-0 min-h-[40px] border border-[var(--line)] bg-[var(--in)] text-[var(--ink)] rounded-[10px] px-3 py-2 text-[13.5px] font-mono"
-                    />
-                  </td>
-                  <td className="px-3.5 py-3 whitespace-nowrap">
-                    <button
-                      type="button"
-                      onClick={() => handleSaveSmPhone(outlet)}
-                      disabled={isPending}
-                      className="inline-flex items-center gap-1.5 min-h-[40px] bg-[var(--btn)] text-white rounded-[10px] px-3.5 py-2 text-[12.5px] font-semibold cursor-pointer disabled:opacity-50"
-                    >
-                      {isSavingThis ? (
-                        <Loader2 size={14} className="animate-spin" />
-                      ) : (
-                        <Save size={14} />
-                      )}
-                      Simpan
-                    </button>
-                  </td>
+                  <SmWhatsappPhoneControl
+                    outlet={outlet}
+                    value={draft}
+                    isSaving={isSavingThis}
+                    disabled={isPending}
+                    variant="desktop"
+                    onChange={(nextValue) =>
+                      setSmPhoneDrafts((prev) => ({
+                        ...prev,
+                        [outlet.id]: nextValue,
+                      }))
+                    }
+                    onSave={() => handleSaveSmPhone(outlet)}
+                  />
                 </tr>
               );
             })}
@@ -1154,6 +1126,79 @@ export function PengaturanClient({
         </ModalDialog>
       )}
     </div>
+  );
+}
+
+function SmWhatsappPhoneControl({
+  outlet,
+  value,
+  isSaving,
+  disabled,
+  variant,
+  onChange,
+  onSave,
+}: {
+  outlet: OutletOption;
+  value: string;
+  isSaving: boolean;
+  disabled: boolean;
+  variant: "mobile" | "desktop";
+  onChange: (nextValue: string) => void;
+  onSave: () => void;
+}) {
+  const isMobile = variant === "mobile";
+
+  const inputEl = (
+    <input
+      type="tel"
+      aria-label={
+        isMobile
+          ? `Nomor WhatsApp SM ${outlet.name} (mobile)`
+          : `Nomor WhatsApp SM ${outlet.name}`
+      }
+      value={value}
+      onChange={(e) => onChange(e.target.value)}
+      placeholder="Contoh: 081234567890"
+      className={`w-full min-w-0 border border-[var(--line)] text-[var(--ink)] rounded-[10px] px-3 py-2 text-[13.5px] font-mono ${
+        isMobile
+          ? "min-h-[42px] bg-[var(--card)]"
+          : "min-h-[40px] bg-[var(--in)]"
+      }`}
+    />
+  );
+
+  const saveButtonEl = (
+    <button
+      type="button"
+      onClick={onSave}
+      disabled={disabled}
+      className={`inline-flex items-center justify-center gap-1.5 min-h-[40px] bg-[var(--btn)] text-white rounded-[10px] px-3.5 py-2 font-semibold cursor-pointer disabled:opacity-50 ${
+        isMobile ? "w-full text-[13px]" : "text-[12.5px]"
+      }`}
+    >
+      {isSaving ? (
+        <Loader2 size={14} className="animate-spin" />
+      ) : (
+        <Save size={14} />
+      )}
+      Simpan
+    </button>
+  );
+
+  if (isMobile) {
+    return (
+      <>
+        {inputEl}
+        {saveButtonEl}
+      </>
+    );
+  }
+
+  return (
+    <>
+      <td className="px-3.5 py-3 min-w-[220px]">{inputEl}</td>
+      <td className="px-3.5 py-3 whitespace-nowrap">{saveButtonEl}</td>
+    </>
   );
 }
 

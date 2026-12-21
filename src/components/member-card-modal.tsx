@@ -142,7 +142,7 @@ export function MemberCardModal({ member, onClose }: MemberCardModalProps) {
                   <h3 className="font-bold tracking-wide text-sm leading-tight text-white uppercase truncate">
                     {isDefaultKopiNuri ? "KOPI NURI" : brandName}
                   </h3>
-                  <p className="text-[10px] text-gray-300 tracking-wider uppercase truncate">
+                  <p className="text-[10px] text-white/80 tracking-wider uppercase truncate">
                     {isDefaultKopiNuri ? "COFFEE & SPACE" : brandSub}
                   </p>
                 </div>
@@ -158,7 +158,7 @@ export function MemberCardModal({ member, onClose }: MemberCardModalProps) {
             <div className="flex flex-col items-center justify-center my-3 relative z-10">
               <div className="bg-white p-2.5 min-[380px]:p-3 rounded-xl shadow-md flex items-center justify-center">
                 {loadingQr ? (
-                  <div className="w-[180px] h-[180px] flex items-center justify-center text-gray-400 text-xs">
+                  <div className="w-[180px] h-[180px] flex items-center justify-center text-gray-600 text-xs">
                     Memuat QR...
                   </div>
                 ) : (
@@ -183,19 +183,19 @@ export function MemberCardModal({ member, onClose }: MemberCardModalProps) {
                 <p className="font-semibold text-sm text-white truncate">
                   {member.name}
                 </p>
-                <p className="text-[11px] text-gray-300">
+                <p className="text-[11px] text-white/80">
                   {formatPhoneDisplay(member.phone)}
                 </p>
               </div>
               <div className="min-[420px]:text-right shrink-0">
-                <p className="text-[10px] text-gray-400">Saldo Poin</p>
+                <p className="text-[10px] text-white/75">Saldo Poin</p>
                 <p className="font-bold text-sm text-kopi-olive-light">
                   {member.balance.toLocaleString("id-ID")} pts
                 </p>
               </div>
             </div>
 
-            <div className="mt-2 text-[9px] text-gray-400 text-center relative z-10">
+            <div className="mt-2 text-[9px] text-white/75 text-center relative z-10">
               Member sejak {formatTanggal(member.createdAt)}
             </div>
           </div>

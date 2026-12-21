@@ -31,8 +31,6 @@ import {
   FormField,
 } from "@/components/ui/kopi-ui";
 
-const QUICK_AMOUNTS = [10000, 20000, 50000, 100000] as const;
-
 export default function KasirPage() {
   const [shift, setShift] = useState<Shift>(getDefaultWibShift);
   const [scanInput, setScanInput] = useState("");
@@ -325,27 +323,6 @@ export default function KasirPage() {
                   className="w-full min-w-0 border border-[var(--line)] bg-[var(--in)] text-[var(--ink)] rounded-[12px] px-3.5 py-2.5 text-[16px] font-bold focus:outline-none focus:border-[var(--brand)]"
                 />
               </FormField>
-
-              {/* Tombol Cepat Nominal */}
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-                {QUICK_AMOUNTS.map((amt) => {
-                  const active = amountNum === amt;
-                  return (
-                    <button
-                      key={amt}
-                      type="button"
-                      onClick={() => setAmountStr(String(amt))}
-                      className={`min-h-[44px] px-2.5 py-2 rounded-[12px] border text-[12.5px] font-semibold tabular-nums transition-colors cursor-pointer ${
-                        active
-                          ? "bg-[var(--mint)] border-[var(--brand)] text-[var(--brand)]"
-                          : "bg-[var(--in)] border-[var(--line)] text-[var(--ink)] hover:border-[var(--brand)]/50"
-                      }`}
-                    >
-                      {formatRupiah(amt)}
-                    </button>
-                  );
-                })}
-              </div>
 
               {/* Pratinjau Poin */}
               <div>
