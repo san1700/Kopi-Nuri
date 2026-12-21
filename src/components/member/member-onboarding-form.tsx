@@ -142,7 +142,7 @@ export function MemberOnboardingForm({
             type="button"
             onClick={handleSwitchGoogleAccount}
             disabled={isPending || isSwitchingAccount}
-            className="inline-flex items-center justify-center gap-1.5 text-[12.5px] font-medium text-[var(--mut)] hover:text-[var(--ink)] transition-colors py-1.5 px-3 rounded-[10px] hover:bg-[var(--in)] disabled:opacity-50 cursor-pointer"
+            className="inline-flex items-center justify-center gap-1.5 min-h-[40px] text-[12.5px] font-medium text-[var(--mut)] hover:text-[var(--ink)] transition-colors py-1.5 px-3 rounded-[10px] hover:bg-[var(--in)] disabled:opacity-50 cursor-pointer"
           >
             {isSwitchingAccount ? (
               <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -242,7 +242,7 @@ export function MemberOnboardingForm({
                   aria-checked={selected}
                   disabled={isPending}
                   onClick={() => setSegment(opt.value)}
-                  className={`rounded-[11px] border px-3 py-2 text-[13px] font-medium transition-colors cursor-pointer ${
+                  className={`min-h-[42px] min-w-0 rounded-[11px] border px-2.5 min-[360px]:px-3 py-2 text-[12.5px] min-[360px]:text-[13px] font-medium transition-colors cursor-pointer truncate ${
                     selected
                       ? "border-[var(--brand)] bg-[var(--brand)]/10 text-[var(--brand)]"
                       : "border-[var(--line)] bg-[var(--in)] text-[var(--ink)] hover:bg-[var(--card)]"
@@ -256,9 +256,9 @@ export function MemberOnboardingForm({
         </div>
 
         {hasSingleBranch ? (
-          <div className="flex items-center gap-2 rounded-[12px] border border-[var(--line)] bg-[var(--in)]/70 px-3.5 py-2.5 text-[12.5px] text-[var(--mut)]">
+          <div className="flex items-center gap-2 min-w-0 rounded-[12px] border border-[var(--line)] bg-[var(--in)]/70 px-3.5 py-2.5 text-[12.5px] text-[var(--mut)]">
             <MapPin className="w-4 h-4 text-[var(--brand)] shrink-0" />
-            <span>
+            <span className="min-w-0 break-words">
               Outlet terdaftar:{" "}
               <strong className="font-medium text-[var(--ink)]">
                 {branches[0].name}
@@ -291,8 +291,8 @@ export function MemberOnboardingForm({
           </div>
         )}
 
-        <div className="space-y-2.5 pt-1">
-          <label className="flex items-start gap-2.5 cursor-pointer select-none">
+        <div className="space-y-1.5 pt-1">
+          <label className="flex items-start gap-2.5 min-h-[40px] py-1 cursor-pointer select-none">
             <input
               type="checkbox"
               checked={acceptedTerms}
@@ -314,7 +314,7 @@ export function MemberOnboardingForm({
             </span>
           </label>
 
-          <label className="flex items-start gap-2.5 cursor-pointer select-none">
+          <label className="flex items-start gap-2.5 min-h-[40px] py-1 cursor-pointer select-none">
             <input
               type="checkbox"
               checked={waOptIn}
@@ -332,7 +332,7 @@ export function MemberOnboardingForm({
         <button
           type="submit"
           disabled={isPending}
-          className="w-full bg-[var(--btn)] text-white rounded-[12px] py-3.5 text-[14px] font-semibold shadow-sm hover:opacity-95 active:scale-[0.99] transition-all disabled:opacity-50 flex items-center justify-center gap-2 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand)]/35 mt-2"
+          className="w-full min-h-[46px] bg-[var(--btn)] text-white rounded-[12px] py-3.5 text-[14px] font-semibold shadow-sm hover:opacity-95 active:scale-[0.99] transition-all disabled:opacity-50 flex items-center justify-center gap-2 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand)]/35 mt-2"
         >
           {isPending && <Loader2 className="w-4 h-4 animate-spin" />}
           Simpan & Aktifkan Kartu Member

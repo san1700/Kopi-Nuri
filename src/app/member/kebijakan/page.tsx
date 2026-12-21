@@ -4,18 +4,18 @@ import { ArrowLeft, ShieldCheck, FileText, MessageCircle } from "lucide-react";
 
 export default function KebijakanPage() {
   return (
-    <div className="min-h-screen px-5 py-7 pb-14">
-      <div className="mb-5 flex items-center justify-between">
+    <div className="min-h-screen px-4 sm:px-5 py-6 sm:py-7 pb-14">
+      <div className="mb-5 flex flex-wrap items-center justify-between gap-2">
         <Link
           href="/member/daftar"
-          className="inline-flex items-center gap-1.5 text-[13px] font-bold text-[var(--brand)] hover:underline"
+          className="inline-flex items-center gap-1.5 min-h-[40px] px-1.5 text-[13px] font-bold text-[var(--brand)] hover:underline"
         >
           <ArrowLeft className="w-4 h-4" />
           Kembali
         </Link>
         <Link
           href="/member/login"
-          className="text-[12.5px] font-semibold text-[var(--mut)] hover:text-[var(--ink)]"
+          className="inline-flex items-center min-h-[40px] px-1.5 text-[12.5px] font-semibold text-[var(--mut)] hover:text-[var(--ink)]"
         >
           Masuk Portal
         </Link>
@@ -31,7 +31,7 @@ export default function KebijakanPage() {
             className="w-full h-full object-contain"
           />
         </div>
-        <h1 className="text-[20px] font-extrabold text-[var(--ink)]">
+        <h1 className="text-[18px] sm:text-[20px] font-extrabold text-[var(--ink)]">
           Syarat &amp; Ketentuan dan Kebijakan Privasi
         </h1>
         <p className="text-[12.5px] text-[var(--mut)] mt-1">
@@ -41,7 +41,7 @@ export default function KebijakanPage() {
 
       <div className="space-y-4">
         {/* Syarat & Ketentuan Program Poin */}
-        <section className="bg-[var(--card)] border border-[var(--line)] rounded-[20px] p-5 shadow-xs space-y-3">
+        <section className="bg-[var(--card)] border border-[var(--line)] rounded-[18px] sm:rounded-[20px] p-4 sm:p-5 shadow-xs space-y-3">
           <div className="flex items-center gap-2.5">
             <div className="w-8 h-8 rounded-[10px] bg-[var(--mint)] text-[var(--brand)] flex items-center justify-center shrink-0">
               <FileText className="w-4 h-4" />
@@ -81,7 +81,7 @@ export default function KebijakanPage() {
         </section>
 
         {/* Kebijakan Privasi UU PDP */}
-        <section className="bg-[var(--card)] border border-[var(--line)] rounded-[20px] p-5 shadow-xs space-y-3">
+        <section className="bg-[var(--card)] border border-[var(--line)] rounded-[18px] sm:rounded-[20px] p-4 sm:p-5 shadow-xs space-y-3">
           <div className="flex items-center gap-2.5">
             <div className="w-8 h-8 rounded-[10px] bg-[var(--mint)] text-[var(--brand)] flex items-center justify-center shrink-0">
               <ShieldCheck className="w-4 h-4" />
@@ -122,7 +122,7 @@ export default function KebijakanPage() {
         </section>
 
         {/* Pengaturan Persetujuan WhatsApp */}
-        <section className="bg-[var(--card)] border border-[var(--line)] rounded-[20px] p-5 shadow-xs space-y-2.5">
+        <section className="bg-[var(--card)] border border-[var(--line)] rounded-[18px] sm:rounded-[20px] p-4 sm:p-5 shadow-xs space-y-2.5">
           <div className="flex items-center gap-2.5">
             <div className="w-8 h-8 rounded-[10px] bg-[var(--mint)] text-[var(--brand)] flex items-center justify-center shrink-0">
               <MessageCircle className="w-4 h-4" />

@@ -233,11 +233,11 @@ export default function RewardPage() {
           onClick={() => setBundleReward(null)}
         >
           <div
-            className="bg-[var(--card)] border border-[var(--line)] rounded-t-[24px] sm:rounded-[24px] max-w-md w-full p-5 space-y-4 max-h-[88vh] overflow-y-auto shadow-2xl"
+            className="bg-[var(--card)] border border-[var(--line)] rounded-t-[24px] sm:rounded-[24px] max-w-md w-full p-4 min-[360px]:p-5 space-y-4 max-h-[90dvh] overflow-y-auto shadow-2xl"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-start justify-between gap-2">
-              <div>
+              <div className="min-w-0">
                 <h2 className="text-[16px] font-extrabold text-[var(--ink)]">
                   Pilih Isi {bundleReward.name}
                 </h2>
@@ -250,7 +250,7 @@ export default function RewardPage() {
                 type="button"
                 onClick={() => setBundleReward(null)}
                 aria-label="Tutup pilihan paket"
-                className="p-1.5 rounded-lg text-[var(--mut)] hover:text-[var(--ink)] cursor-pointer"
+                className="w-10 h-10 -mr-1.5 -mt-1.5 rounded-xl flex items-center justify-center text-[var(--mut)] hover:text-[var(--ink)] hover:bg-[var(--in)] cursor-pointer shrink-0"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -285,7 +285,7 @@ export default function RewardPage() {
                     Belum ada opsi tersedia.
                   </p>
                 ) : (
-                  <div className="grid grid-cols-2 gap-2">
+                  <div className="grid grid-cols-1 min-[360px]:grid-cols-2 gap-2">
                     {slotGroup.opts.map((opt) => {
                       const selected = slotGroup.value === opt.id;
                       const out = opt.stock !== null && opt.stock <= 0;
@@ -295,7 +295,7 @@ export default function RewardPage() {
                           type="button"
                           disabled={out}
                           onClick={() => slotGroup.setter(opt.id)}
-                          className={`text-left px-3 py-2.5 rounded-[12px] border text-[12.5px] font-semibold transition-colors cursor-pointer disabled:opacity-45 ${
+                          className={`text-left px-3 py-2.5 min-h-[42px] rounded-[12px] border text-[12.5px] font-semibold transition-colors cursor-pointer disabled:opacity-45 ${
                             selected
                               ? "bg-[var(--mint)] border-[var(--brand)] text-[var(--brand)]"
                               : "bg-[var(--in)] border-[var(--line)] text-[var(--ink)]"
@@ -319,7 +319,7 @@ export default function RewardPage() {
               <button
                 type="button"
                 onClick={() => setBundleReward(null)}
-                className="flex-1 py-2.5 rounded-[12px] border border-[var(--line)] bg-[var(--in)] text-[var(--ink)] text-[13px] font-bold cursor-pointer"
+                className="flex-1 min-h-[44px] py-2.5 rounded-[12px] border border-[var(--line)] bg-[var(--in)] text-[var(--ink)] text-[13px] font-bold cursor-pointer"
               >
                 Batal
               </button>
@@ -327,7 +327,7 @@ export default function RewardPage() {
                 type="button"
                 disabled={!bundleDrinkId || !bundleSnackId || !bundleFoodId}
                 onClick={proceedFromBundleModal}
-                className="flex-1 py-2.5 rounded-[12px] bg-[var(--btn)] text-white text-[13px] font-bold cursor-pointer disabled:opacity-45"
+                className="flex-1 min-h-[44px] py-2.5 rounded-[12px] bg-[var(--btn)] text-white text-[13px] font-bold cursor-pointer disabled:opacity-45"
               >
                 Lanjut Konfirmasi
               </button>
@@ -345,7 +345,7 @@ export default function RewardPage() {
           onClick={() => !submitting && setPendingConfirm(null)}
         >
           <div
-            className="bg-[var(--card)] border border-[var(--line)] rounded-[22px] max-w-sm w-full p-5 shadow-2xl space-y-3.5"
+            className="bg-[var(--card)] border border-[var(--line)] rounded-[22px] max-w-sm w-full max-h-[90dvh] overflow-y-auto p-4 min-[360px]:p-5 shadow-2xl space-y-3.5"
             onClick={(e) => e.stopPropagation()}
           >
             <h2 className="text-[16px] font-extrabold text-[var(--ink)]">
@@ -405,7 +405,7 @@ export default function RewardPage() {
                 type="button"
                 disabled={submitting}
                 onClick={() => setPendingConfirm(null)}
-                className="flex-1 py-2.5 rounded-[12px] border border-[var(--line)] bg-[var(--in)] text-[var(--ink)] text-[13px] font-bold cursor-pointer disabled:opacity-50"
+                className="flex-1 min-h-[44px] py-2.5 rounded-[12px] border border-[var(--line)] bg-[var(--in)] text-[var(--ink)] text-[13px] font-bold cursor-pointer disabled:opacity-50"
               >
                 Batal
               </button>
@@ -413,7 +413,7 @@ export default function RewardPage() {
                 type="button"
                 disabled={submitting}
                 onClick={handleConfirmCreateVoucher}
-                className="flex-1 py-2.5 rounded-[12px] bg-[var(--btn)] text-white text-[13px] font-bold cursor-pointer disabled:opacity-50 inline-flex items-center justify-center gap-1.5"
+                className="flex-1 min-h-[44px] py-2.5 rounded-[12px] bg-[var(--btn)] text-white text-[13px] font-bold cursor-pointer disabled:opacity-50 inline-flex items-center justify-center gap-1.5"
               >
                 {submitting ? (
                   <>
@@ -437,29 +437,29 @@ export default function RewardPage() {
       >
         {/* Sticky Header */}
         <header className="sticky top-0 bg-[var(--bg)]/95 backdrop-blur-md z-20 px-4 pt-4 pb-3 border-b border-[var(--line)]">
-          <div className="flex items-center justify-between gap-2">
-            <div>
-              <h1 className="text-[18px] font-extrabold text-[var(--ink)] tracking-tight">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="min-w-0 flex-1">
+              <h1 className="text-[17px] min-[360px]:text-[18px] font-extrabold text-[var(--ink)] tracking-tight truncate">
                 Katalog Reward
               </h1>
               {data?.brand && (
-                <p className="text-[11px] font-semibold text-[var(--mut)]">
+                <p className="text-[11px] font-semibold text-[var(--mut)] truncate">
                   {data.brand.name}
                 </p>
               )}
             </div>
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-1.5 min-[360px]:gap-2 shrink-0">
               {data && (
-                <span className="text-[12px] font-bold text-[var(--brand)] bg-[var(--mint)] px-2.5 py-1 rounded-full tabular-nums">
+                <span className="text-[11px] min-[360px]:text-[12px] font-bold text-[var(--brand)] bg-[var(--mint)] px-2.5 py-1.5 rounded-full tabular-nums whitespace-nowrap">
                   {data.balance.toLocaleString("id-ID")} poin
                 </span>
               )}
               <Link
                 href="/member/voucher"
-                className="inline-flex items-center gap-1 text-[11.5px] font-bold text-[var(--ink)] bg-[var(--card)] border border-[var(--line)] px-2.5 py-1 rounded-full"
+                className="inline-flex items-center gap-1 min-h-[36px] text-[11px] min-[360px]:text-[11.5px] font-bold text-[var(--ink)] bg-[var(--card)] border border-[var(--line)] px-2.5 py-1.5 rounded-full whitespace-nowrap"
               >
-                <Ticket className="w-3.5 h-3.5 text-[var(--brand)]" />
-                Voucher
+                <Ticket className="w-3.5 h-3.5 text-[var(--brand)] shrink-0" />
+                <span>Voucher</span>
                 {data && (data.unusedVoucherCount ?? 0) > 0 && (
                   <span className="px-1.5 py-0.2 rounded-full bg-[var(--brand)] text-white text-[10px]">
                     {data.unusedVoucherCount}
@@ -484,7 +484,7 @@ export default function RewardPage() {
                     key={t.value}
                     type="button"
                     onClick={() => setTierFilter(t.value)}
-                    className={`flex-shrink-0 px-3.5 py-1.5 rounded-full text-[12px] font-bold transition-all cursor-pointer ${
+                    className={`flex-shrink-0 min-h-[36px] px-3.5 py-1.5 rounded-full text-[12px] font-bold transition-all cursor-pointer ${
                       active
                         ? "bg-[var(--btn)] text-white shadow-xs"
                         : "bg-[var(--card)] text-[var(--mut)] border border-[var(--line)] hover:text-[var(--ink)]"
@@ -552,7 +552,9 @@ export default function RewardPage() {
 
                   <div
                     className={
-                      isBundleSection ? "space-y-3" : "grid grid-cols-2 gap-3"
+                      isBundleSection
+                        ? "space-y-3"
+                        : "grid grid-cols-1 min-[360px]:grid-cols-2 gap-3"
                     }
                   >
                     {items.map((reward) => {
@@ -574,12 +576,12 @@ export default function RewardPage() {
                             className="bg-[var(--card)] border border-[var(--line)] rounded-[20px] p-4 shadow-xs space-y-3"
                           >
                             <div className="flex items-start justify-between gap-2">
-                              <div className="flex items-center gap-2.5">
+                              <div className="flex items-center gap-2.5 min-w-0 flex-1">
                                 <div className="w-10 h-10 rounded-[12px] bg-[var(--mint)] text-[var(--brand)] flex items-center justify-center flex-shrink-0">
                                   <Package className="w-5 h-5 stroke-[2.2]" />
                                 </div>
-                                <div>
-                                  <h3 className="text-[14px] font-extrabold text-[var(--ink)]">
+                                <div className="min-w-0">
+                                  <h3 className="text-[14px] font-extrabold text-[var(--ink)] truncate">
                                     {reward.name}
                                   </h3>
                                   <p className="text-[11.5px] text-[var(--mut)]">
@@ -587,7 +589,7 @@ export default function RewardPage() {
                                   </p>
                                 </div>
                               </div>
-                              <span className="text-[14px] font-black text-[var(--brand)] tabular-nums whitespace-nowrap">
+                              <span className="text-[14px] font-black text-[var(--brand)] tabular-nums whitespace-nowrap shrink-0">
                                 {reward.pointCost.toLocaleString("id-ID")} poin
                               </span>
                             </div>
@@ -631,7 +633,7 @@ export default function RewardPage() {
                                 <button
                                   type="button"
                                   onClick={() => startVoucherFlow(reward)}
-                                  className="w-full py-2.5 rounded-[12px] bg-[var(--btn)] text-white text-[12.5px] font-extrabold shadow-xs active:scale-[0.99] transition-transform cursor-pointer"
+                                  className="w-full min-h-[42px] py-2.5 rounded-[12px] bg-[var(--btn)] text-white text-[12.5px] font-extrabold shadow-xs active:scale-[0.99] transition-transform cursor-pointer"
                                 >
                                   Pilih Isi & Buat Voucher
                                 </button>
@@ -689,21 +691,21 @@ export default function RewardPage() {
                               </p>
                             )}
 
-                            <div className="mt-2">
+                            <div className="mt-2.5">
                               {outOfStockNonMerch ? (
-                                <span className="inline-block w-full text-[10.5px] font-semibold text-[var(--bad)] bg-[var(--badbg)] rounded-[8px] py-1.5 text-center">
+                                <span className="inline-block w-full text-[10.5px] font-semibold text-[var(--bad)] bg-[var(--badbg)] rounded-[8px] py-2 text-center">
                                   Stok Habis
                                 </span>
                               ) : canCreateVoucher ? (
                                 <button
                                   type="button"
                                   onClick={() => startVoucherFlow(reward)}
-                                  className="w-full py-1.5 rounded-[10px] bg-[var(--btn)] text-white text-[11.5px] font-extrabold shadow-xs active:scale-[0.98] transition-transform cursor-pointer"
+                                  className="w-full min-h-[40px] py-2 rounded-[10px] bg-[var(--btn)] text-white text-[12px] font-extrabold shadow-xs active:scale-[0.98] transition-transform cursor-pointer"
                                 >
                                   Buat Voucher
                                 </button>
                               ) : (
-                                <span className="inline-block w-full text-[10.5px] font-semibold text-[var(--mut)] bg-[var(--in)] rounded-[8px] py-1.5 text-center truncate px-1">
+                                <span className="inline-block w-full text-[10.5px] font-semibold text-[var(--mut)] bg-[var(--in)] rounded-[8px] py-2 text-center truncate px-1.5">
                                   {!enoughMin && enoughCost
                                     ? `Min. ${data.redeemMinPoints} poin`
                                     : `Kurang ${Math.max(deficit, 0).toLocaleString("id-ID")} poin`}
