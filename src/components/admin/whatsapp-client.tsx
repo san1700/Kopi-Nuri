@@ -205,14 +205,14 @@ export function WhatsappClient({ data, currentStatus }: DashboardProps) {
         title="WhatsApp comeback"
         subtitle={`Konfigurasi & log pesan (${data.selectedBrand.name})`}
         actions={
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2 w-full lg:w-auto">
             <select
               aria-label="Pilih Brand WhatsApp"
               value={data.selectedBrand.id}
               onChange={(e) =>
                 router.push(buildUrl({ brandId: e.target.value, page: 1 }))
               }
-              className="border border-[var(--line)] bg-[var(--card)] text-[var(--ink)] rounded-[12px] px-3 py-2 text-[13.5px] font-semibold"
+              className="w-full sm:w-auto max-w-full min-h-[40px] border border-[var(--line)] bg-[var(--card)] text-[var(--ink)] rounded-[12px] px-3 py-2 text-[13.5px] font-semibold"
             >
               {data.brands.map((b) => (
                 <option key={b.id} value={b.id}>
@@ -221,12 +221,12 @@ export function WhatsappClient({ data, currentStatus }: DashboardProps) {
               ))}
             </select>
             {data.config.dryRun ? (
-              <span className="inline-flex items-center gap-2 font-semibold text-[13px] px-3.5 py-2 rounded-[12px] bg-[var(--warnbg)] text-[var(--warn)]">
+              <span className="inline-flex items-center gap-2 min-h-[38px] font-semibold text-[13px] px-3.5 py-2 rounded-[12px] bg-[var(--warnbg)] text-[var(--warn)]">
                 <AlertTriangle size={16} />
                 Dry run aktif ({data.config.provider})
               </span>
             ) : (
-              <span className="inline-flex items-center gap-2 font-semibold text-[13px] px-3.5 py-2 rounded-[12px] bg-[var(--mint)] text-[var(--brand)]">
+              <span className="inline-flex items-center gap-2 min-h-[38px] font-semibold text-[13px] px-3.5 py-2 rounded-[12px] bg-[var(--mint)] text-[var(--brand)]">
                 <CheckCircle2 size={16} />
                 Live ({data.config.provider})
               </span>
@@ -235,7 +235,7 @@ export function WhatsappClient({ data, currentStatus }: DashboardProps) {
         }
       />
 
-      <section className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+      <section className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3 sm:gap-4">
         <StatCard label="Member opt-in WA" value={data.stats.optInCount} />
         <StatCard
           label="Terkirim (sent)"
@@ -254,14 +254,14 @@ export function WhatsappClient({ data, currentStatus }: DashboardProps) {
         />
       </section>
 
-      <section className="grid grid-cols-1 lg:grid-cols-2 gap-4 mt-4">
+      <section className="grid grid-cols-1 lg:grid-cols-2 gap-4 mt-4 min-w-0">
         {/* Konfigurasi Driver & Template */}
         <form
           onSubmit={handleSaveConfig}
-          className="bg-[var(--card)] border border-[var(--line)] rounded-[20px] px-5 py-[18px] space-y-3.5"
+          className="bg-[var(--card)] border border-[var(--line)] rounded-[20px] p-4 sm:px-5 sm:py-[18px] space-y-3.5 min-w-0"
           style={{ boxShadow: "var(--sh)" }}
         >
-          <div className="flex items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <h2 className="text-[16.5px] font-bold tracking-[-0.02em] text-[var(--ink)]">
               Konfigurasi provider ({data.selectedBrand.name})
             </h2>
@@ -270,12 +270,12 @@ export function WhatsappClient({ data, currentStatus }: DashboardProps) {
             </StatusPill>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 min-w-0">
             <FormField label="Penyedia utama">
               <select
                 value={waProvider}
                 onChange={(e) => setWaProvider(e.target.value as "gateway" | "meta")}
-                className="border border-[var(--line)] bg-[var(--in)] text-[var(--ink)] rounded-[12px] px-3.5 py-2.5 text-[14px]"
+                className="w-full min-w-0 min-h-[42px] border border-[var(--line)] bg-[var(--in)] text-[var(--ink)] rounded-[12px] px-3.5 py-2.5 text-[14px]"
               >
                 <option value="gateway">WAGateway (Utama / Non-resmi)</option>
                 <option value="meta">Meta Cloud API (Cadangan)</option>
@@ -287,20 +287,20 @@ export function WhatsappClient({ data, currentStatus }: DashboardProps) {
                 type="text"
                 value={waTemplateComeback}
                 onChange={(e) => setWaTemplateComeback(e.target.value)}
-                className="border border-[var(--line)] bg-[var(--in)] text-[var(--ink)] rounded-[12px] px-3.5 py-2.5 text-[14px]"
+                className="w-full min-w-0 min-h-[42px] border border-[var(--line)] bg-[var(--in)] text-[var(--ink)] rounded-[12px] px-3.5 py-2.5 text-[14px]"
               />
             </FormField>
           </div>
 
           {waProvider === "gateway" && (
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 min-w-0">
               <FormField label="Base URL WAGateway" hint="Endpoint tanpa /messages/send">
                 <input
                   type="url"
                   value={waBaseUrl}
                   onChange={(e) => setWaBaseUrl(e.target.value)}
                   placeholder="https://eatoreh-api.alifauzan.my.id/api/v1"
-                  className="border border-[var(--line)] bg-[var(--in)] text-[var(--ink)] rounded-[12px] px-3.5 py-2.5 text-[14px]"
+                  className="w-full min-w-0 min-h-[42px] border border-[var(--line)] bg-[var(--in)] text-[var(--ink)] rounded-[12px] px-3.5 py-2.5 text-[14px]"
                 />
               </FormField>
               <FormField label="Device ID (opsional)" hint="Kosongkan jika hanya 1 device">
@@ -309,18 +309,18 @@ export function WhatsappClient({ data, currentStatus }: DashboardProps) {
                   value={waDeviceId}
                   onChange={(e) => setWaDeviceId(e.target.value)}
                   placeholder="opsional"
-                  className="border border-[var(--line)] bg-[var(--in)] text-[var(--ink)] rounded-[12px] px-3.5 py-2.5 text-[14px]"
+                  className="w-full min-w-0 min-h-[42px] border border-[var(--line)] bg-[var(--in)] text-[var(--ink)] rounded-[12px] px-3.5 py-2.5 text-[14px]"
                 />
               </FormField>
             </div>
           )}
 
-          <label className="flex items-center gap-2.5 text-[13.5px] font-medium text-[var(--ink)] cursor-pointer pt-1">
+          <label className="flex items-start gap-2.5 text-[13.5px] font-medium text-[var(--ink)] cursor-pointer pt-1 min-h-[40px]">
             <input
               type="checkbox"
               checked={waDryRun}
               onChange={(e) => setWaDryRun(e.target.checked)}
-              className="h-4 w-4 rounded-sm accent-[var(--btn)]"
+              className="mt-0.5 h-4 w-4 shrink-0 rounded-sm accent-[var(--btn)]"
             />
             <span>Mode dry run khusus brand ini (simulasi tanpa kirim WA sungguhan)</span>
           </label>
@@ -333,7 +333,7 @@ export function WhatsappClient({ data, currentStatus }: DashboardProps) {
           <button
             type="submit"
             disabled={isPending}
-            className="w-full inline-flex items-center justify-center gap-2 border border-[var(--line)] bg-[var(--in)] hover:bg-[var(--mint)] text-[var(--ink)] rounded-[12px] py-2.5 text-[14px] font-semibold cursor-pointer disabled:opacity-50"
+            className="w-full min-h-[44px] inline-flex items-center justify-center gap-2 border border-[var(--line)] bg-[var(--in)] hover:bg-[var(--mint)] text-[var(--ink)] rounded-[12px] py-2.5 px-4 text-[14px] font-semibold cursor-pointer disabled:opacity-50"
           >
             {isPending ? <Loader2 size={16} className="animate-spin" /> : <Save size={16} />}
             Simpan pengaturan WhatsApp brand
@@ -342,7 +342,7 @@ export function WhatsappClient({ data, currentStatus }: DashboardProps) {
 
         {/* Form Kirim Uji */}
         <div
-          className="bg-[var(--card)] border border-[var(--line)] rounded-[20px] px-5 py-[18px]"
+          className="bg-[var(--card)] border border-[var(--line)] rounded-[20px] p-4 sm:px-5 sm:py-[18px] min-w-0"
           style={{ boxShadow: "var(--sh)" }}
         >
           <h2 className="text-[16.5px] font-bold tracking-[-0.02em] text-[var(--ink)] mb-3.5">
@@ -356,17 +356,17 @@ export function WhatsappClient({ data, currentStatus }: DashboardProps) {
                 value={phone}
                 onChange={(e) => setPhone(e.target.value)}
                 placeholder="08123456789 atau 628123456789"
-                className="border border-[var(--line)] bg-[var(--in)] text-[var(--ink)] rounded-[12px] px-3.5 py-2.5 text-[14px]"
+                className="w-full min-w-0 min-h-[42px] border border-[var(--line)] bg-[var(--in)] text-[var(--ink)] rounded-[12px] px-3.5 py-2.5 text-[14px]"
               />
             </FormField>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 min-w-0">
               <FormField label="Param {{1}} (nama)">
                 <input
                   type="text"
                   value={testName}
                   onChange={(e) => setTestName(e.target.value)}
-                  className="border border-[var(--line)] bg-[var(--in)] text-[var(--ink)] rounded-[12px] px-3.5 py-2.5 text-[14px]"
+                  className="w-full min-w-0 min-h-[42px] border border-[var(--line)] bg-[var(--in)] text-[var(--ink)] rounded-[12px] px-3.5 py-2.5 text-[14px]"
                 />
               </FormField>
               <FormField label="Param {{2}} (poin)">
@@ -375,7 +375,7 @@ export function WhatsappClient({ data, currentStatus }: DashboardProps) {
                   min={0}
                   value={testPoints}
                   onChange={(e) => setTestPoints(e.target.value)}
-                  className="border border-[var(--line)] bg-[var(--in)] text-[var(--ink)] rounded-[12px] px-3.5 py-2.5 text-[14px]"
+                  className="w-full min-w-0 min-h-[42px] border border-[var(--line)] bg-[var(--in)] text-[var(--ink)] rounded-[12px] px-3.5 py-2.5 text-[14px]"
                 />
               </FormField>
             </div>
@@ -383,7 +383,7 @@ export function WhatsappClient({ data, currentStatus }: DashboardProps) {
             <button
               type="submit"
               disabled={isPending}
-              className="w-full inline-flex items-center justify-center gap-2 bg-[var(--btn)] text-white rounded-[12px] py-3 text-[14px] font-semibold cursor-pointer disabled:opacity-50"
+              className="w-full min-h-[44px] inline-flex items-center justify-center gap-2 bg-[var(--btn)] text-white rounded-[12px] py-3 px-4 text-[14px] font-semibold cursor-pointer disabled:opacity-50"
             >
               {isPending ? <Loader2 size={17} className="animate-spin" /> : <Send size={17} />}
               {data.config.dryRun
@@ -394,13 +394,13 @@ export function WhatsappClient({ data, currentStatus }: DashboardProps) {
 
           <div className="bg-[var(--mint)] rounded-[16px] p-3.5 mt-3.5">
             <b className="text-[var(--brand)] block text-[13px]">Pratinjau isi pesan</b>
-            <p className="text-[12.5px] text-[var(--ink)] mt-1 whitespace-pre-line leading-relaxed">
+            <p className="text-[12.5px] text-[var(--ink)] mt-1 whitespace-pre-line leading-relaxed break-words">
               {data.config.templatePreview}
             </p>
           </div>
 
           {lastPreview && (
-            <div className="mt-3 bg-[var(--bg)] border border-[var(--line)] rounded-[14px] p-3.5 text-[12.5px] space-y-1">
+            <div className="mt-3 bg-[var(--bg)] border border-[var(--line)] rounded-[14px] p-3.5 text-[12.5px] space-y-1 break-words">
               <b className="text-[var(--ink)]">
                 Hasil uji: {lastPreview.status} → {lastPreview.to}
                 {lastPreview.loggedToMember ? " (Tercatat di WaMessageLog)" : ""}
@@ -413,7 +413,7 @@ export function WhatsappClient({ data, currentStatus }: DashboardProps) {
 
       {/* Log Pengiriman */}
       <div
-        className="bg-[var(--card)] border border-[var(--line)] rounded-[20px] px-5 py-[18px] mt-4"
+        className="bg-[var(--card)] border border-[var(--line)] rounded-[20px] p-4 sm:px-5 sm:py-[18px] mt-4 min-w-0"
         style={{ boxShadow: "var(--sh)" }}
       >
         <div className="flex flex-wrap items-center justify-between gap-2.5 mb-3.5">
@@ -471,9 +471,9 @@ export function WhatsappClient({ data, currentStatus }: DashboardProps) {
               <td className="px-3.5 py-3">
                 <StatusBadge status={log.status} />
               </td>
-              <td className="px-3.5 py-3 text-[12.5px] text-[var(--mut)] max-w-md">
+              <td className="px-3.5 py-3 text-[12.5px] text-[var(--mut)] max-w-[240px] sm:max-w-md break-words">
                 {log.waMessageId && (
-                  <span className="block font-mono text-[11.5px] text-[var(--brand)]">
+                  <span className="block font-mono text-[11.5px] text-[var(--brand)] break-all">
                     ID: {log.waMessageId}
                   </span>
                 )}
@@ -484,16 +484,16 @@ export function WhatsappClient({ data, currentStatus }: DashboardProps) {
         </DataTable>
 
         {data.pagination.totalPages > 1 && (
-          <div className="pt-4 mt-2 border-t border-[var(--line)] flex items-center justify-between text-[12.5px] text-[var(--mut)]">
+          <div className="pt-4 mt-2 border-t border-[var(--line)] flex flex-wrap items-center justify-between gap-2 text-[12.5px] text-[var(--mut)]">
             <span>
               Halaman {data.pagination.page} dari {data.pagination.totalPages}
             </span>
-            <div className="flex gap-2">
+            <div className="flex flex-wrap gap-2">
               <button
                 type="button"
                 disabled={data.pagination.page <= 1}
                 onClick={() => handlePageChange(data.pagination.page - 1)}
-                className="px-3 py-1.5 border border-[var(--line)] rounded-[10px] disabled:opacity-40 cursor-pointer"
+                className="min-h-[40px] px-3.5 py-2 border border-[var(--line)] rounded-[10px] font-medium text-[var(--ink)] disabled:opacity-40 cursor-pointer"
               >
                 Sebelumnya
               </button>
@@ -501,7 +501,7 @@ export function WhatsappClient({ data, currentStatus }: DashboardProps) {
                 type="button"
                 disabled={data.pagination.page >= data.pagination.totalPages}
                 onClick={() => handlePageChange(data.pagination.page + 1)}
-                className="px-3 py-1.5 border border-[var(--line)] rounded-[10px] disabled:opacity-40 cursor-pointer"
+                className="min-h-[40px] px-3.5 py-2 border border-[var(--line)] rounded-[10px] font-medium text-[var(--ink)] disabled:opacity-40 cursor-pointer"
               >
                 Berikutnya
               </button>
