@@ -16,6 +16,7 @@ export type MemberChatAiResponder = (input: {
   systemPrompt: string;
   history: Array<{ role: "user" | "model"; text: string }>;
   userMessage: string;
+  context?: MemberChatContext;
 }) => Promise<AiReplyResult>;
 
 export type MemberChatWaSender = typeof sendTemplate;
@@ -44,8 +45,16 @@ export interface MemberChatContext {
   }>;
 }
 
-const DEFAULT_FALLBACK_REPLY =
-  "Maaf, asisten AI sedang belum bisa menjawab pertanyaan ini secara otomatis. Pesan Anda telah kami teruskan ke Store Manager outlet terkait agar dapat segera dihubungi melalui WhatsApp.";
+const GEMINI_TEMPORARY_ERROR_REPLY =
+  'Maaf, asisten AI sedang mengalami gangguan sementara sehingga belum dapat memproses pesan ini. Silakan coba kirim ulang beberapa saat lagi, atau tekan tombol "Hubungi SM Outlet" bila mendesak.';
+
+function buildTechnicalErrorReply(): AiReplyResult {
+  return {
+    reply: GEMINI_TEMPORARY_ERROR_REPLY,
+    needsEscalation: false,
+    escalationReason: null,
+  };
+}
 
 /**
  * Validasi & normalisasi input nomor WhatsApp SM Outlet (mengembalikan null jika dikosongkan).
@@ -67,26 +76,50 @@ export function normalizeSmPhoneInput(raw: string | null | undefined): string | 
   return normalized;
 }
 
+function readChatSettingNumber(
+  settings: Record<string, string>,
+  key: keyof typeof DEFAULT_BRAND_SETTINGS_MAP
+): number {
+  const raw = settings[key] ?? DEFAULT_BRAND_SETTINGS_MAP[key];
+  const parsed = Number(raw);
+  return Number.isFinite(parsed) ? parsed : Number(DEFAULT_BRAND_SETTINGS_MAP[key]);
+}
+
+function formatRewardAvailabilityTag(
+  reward: MemberChatContext["rewards"][number],
+  branchName: string
+): string {
+  const isMerch = reward.kind === "MERCH" || reward.category === "MERCH";
+  if (reward.kind === "BUNDLE") {
+    return "Paket 3 komponen (1 Minuman, 1 Snack, 1 Makanan)";
+  }
+  if (isMerch) {
+    const stockLabel = reward.merchStockStatus ?? "Habis";
+    return `Dapat ditukar satuan; Stok di ${branchName}: ${stockLabel}`;
+  }
+  if (reward.isRedeemableAlone === false) {
+    return "Khusus opsi paket (tidak dapat ditukar satuan)";
+  }
+  if (reward.isBundleOption) {
+    return "Dapat ditukar satuan & opsi paket";
+  }
+  return "Dapat ditukar satuan";
+}
+
 /**
  * Bangun system prompt resmi Gemini API berbasis konteks Brand, Outlet, Setting, dan Reward.
  */
 export function buildMemberChatSystemPrompt(ctx: MemberChatContext): string {
-  const settingNumber = (key: keyof typeof DEFAULT_BRAND_SETTINGS_MAP) => {
-    const raw = ctx.settings[key] ?? DEFAULT_BRAND_SETTINGS_MAP[key];
-    const parsed = Number(raw);
-    return Number.isFinite(parsed) ? parsed : Number(DEFAULT_BRAND_SETTINGS_MAP[key]);
-  };
-
-  const rupiahUnit = settingNumber(SETTING_KEYS.EARN_RUPIAH_UNIT);
-  const pointsPerUnit = settingNumber(SETTING_KEYS.EARN_POINTS_PER_UNIT);
-  const signupBonus = settingNumber(SETTING_KEYS.SIGNUP_BONUS);
-  const redeemMin = settingNumber(SETTING_KEYS.REDEEM_MIN_POINTS);
-  const redeemDailyLimit = settingNumber(SETTING_KEYS.REDEEM_DAILY_LIMIT);
-  const silverMin = settingNumber(SETTING_KEYS.LEVEL_SILVER_MIN);
-  const goldMin = settingNumber(SETTING_KEYS.LEVEL_GOLD_MIN);
-  const platinumMin = settingNumber(SETTING_KEYS.LEVEL_PLATINUM_MIN);
-  const waInactiveDays = settingNumber(SETTING_KEYS.WA_INACTIVE_DAYS);
-  const waCooldownDays = settingNumber(SETTING_KEYS.WA_COOLDOWN_DAYS);
+  const rupiahUnit = readChatSettingNumber(ctx.settings, SETTING_KEYS.EARN_RUPIAH_UNIT);
+  const pointsPerUnit = readChatSettingNumber(ctx.settings, SETTING_KEYS.EARN_POINTS_PER_UNIT);
+  const signupBonus = readChatSettingNumber(ctx.settings, SETTING_KEYS.SIGNUP_BONUS);
+  const redeemMin = readChatSettingNumber(ctx.settings, SETTING_KEYS.REDEEM_MIN_POINTS);
+  const redeemDailyLimit = readChatSettingNumber(ctx.settings, SETTING_KEYS.REDEEM_DAILY_LIMIT);
+  const silverMin = readChatSettingNumber(ctx.settings, SETTING_KEYS.LEVEL_SILVER_MIN);
+  const goldMin = readChatSettingNumber(ctx.settings, SETTING_KEYS.LEVEL_GOLD_MIN);
+  const platinumMin = readChatSettingNumber(ctx.settings, SETTING_KEYS.LEVEL_PLATINUM_MIN);
+  const waInactiveDays = readChatSettingNumber(ctx.settings, SETTING_KEYS.WA_INACTIVE_DAYS);
+  const waCooldownDays = readChatSettingNumber(ctx.settings, SETTING_KEYS.WA_COOLDOWN_DAYS);
 
   const activeBranchLines = (
     ctx.activeBranches && ctx.activeBranches.length > 0
@@ -105,20 +138,7 @@ export function buildMemberChatSystemPrompt(ctx: MemberChatContext): string {
       ? ctx.rewards
           .map((r) => {
             const detail = r.description ? ` (${r.description})` : "";
-            const isMerch = r.kind === "MERCH" || r.category === "MERCH";
-            let availabilityTag: string;
-            if (r.kind === "BUNDLE") {
-              availabilityTag = "Paket 3 komponen (1 Minuman, 1 Snack, 1 Makanan)";
-            } else if (isMerch) {
-              const stockLabel = r.merchStockStatus ?? "Habis";
-              availabilityTag = `Dapat ditukar satuan; Stok di ${ctx.branchName}: ${stockLabel}`;
-            } else if (r.isRedeemableAlone === false) {
-              availabilityTag = "Khusus opsi paket (tidak dapat ditukar satuan)";
-            } else if (r.isBundleOption) {
-              availabilityTag = "Dapat ditukar satuan & opsi paket";
-            } else {
-              availabilityTag = "Dapat ditukar satuan";
-            }
+            const availabilityTag = formatRewardAvailabilityTag(r, ctx.branchName);
             return `- ${r.name}: ${r.pointsCost} poin [${r.kind}${r.category ? `/${r.category}` : ""}] [${availabilityTag}]${detail}`;
           })
           .join("\n")
@@ -190,11 +210,7 @@ export function buildMemberChatSystemPrompt(ctx: MemberChatContext): string {
 export function parseGeminiChatResponse(rawText: string): AiReplyResult {
   const trimmed = rawText.trim();
   if (!trimmed) {
-    return {
-      reply: DEFAULT_FALLBACK_REPLY,
-      needsEscalation: true,
-      escalationReason: "Respons AI kosong",
-    };
+    return buildTechnicalErrorReply();
   }
 
   const unfenced = trimmed
@@ -210,15 +226,18 @@ export function parseGeminiChatResponse(rawText: string): AiReplyResult {
       escalationReason?: unknown;
     };
 
-    if (typeof parsed.reply === "string" && parsed.reply.trim().length > 0) {
-      return {
-        reply: parsed.reply.trim(),
-        needsEscalation: Boolean(parsed.needsEscalation),
-        escalationReason:
-          typeof parsed.escalationReason === "string" && parsed.escalationReason.trim()
-            ? parsed.escalationReason.trim()
-            : null,
-      };
+    if (typeof parsed.reply === "string") {
+      if (parsed.reply.trim().length > 0) {
+        return {
+          reply: parsed.reply.trim(),
+          needsEscalation: Boolean(parsed.needsEscalation),
+          escalationReason:
+            typeof parsed.escalationReason === "string" && parsed.escalationReason.trim()
+              ? parsed.escalationReason.trim()
+              : null,
+        };
+      }
+      return buildTechnicalErrorReply();
     }
   } catch {
     // Jika model mengembalikan teks biasa non-JSON, tampilkan langsung tanpa crash
@@ -231,21 +250,346 @@ export function parseGeminiChatResponse(rawText: string): AiReplyResult {
   };
 }
 
+function detectExplicitSmRequest(normalizedMsg: string): string | null {
+  if (/^(bagaimana|gimana|apa|cara|kapan|fungsi)\b.*(tombol|fitur).*hubungi sm/.test(normalizedMsg)) {
+    return null;
+  }
+
+  const smTarget =
+    "(sm|store manager|manajer|manager|staf|staff|admin|manusia|cs|customer service)";
+  const askPatterns = [
+    new RegExp(
+      `\\b(tolong|mohon|minta|ingin|mau|bisa|harap|perlu)\\b.*\\b(hubungi|hubungin|hubungkan|kontak|telepon|chat|wa|whatsapp|bicara|ngobrol|sambung|sambungkan|teruskan|ketemu|temui)\\b.*\\b${smTarget}\\b`
+    ),
+    new RegExp(
+      `\\b(hubungkan|sambungkan|teruskan|minta dihubungi)\\b.*\\b${smTarget}\\b`
+    ),
+    new RegExp(`^\\s*(hubungi|bicara dengan|panggil|kontak)\\s+${smTarget}\\b`),
+    new RegExp(
+      `\\b${smTarget}\\b.*\\b(hubungi saya|hubungin saya|wa saya|chat saya|telepon saya)\\b`
+    ),
+  ];
+
+  if (askPatterns.some((pattern) => pattern.test(normalizedMsg))) {
+    return "Member meminta dihubungi oleh Store Manager Outlet";
+  }
+  return null;
+}
+
+function detectOperationalComplaint(normalizedMsg: string): string | null {
+  const isRoundingRuleQuestion =
+    /(di bawah|kurang dari|pembulatan|aturan).*(kelipatan|poin)/.test(normalizedMsg) ||
+    /kelipatan.*(tidak|gak|nggak|ga).*poin/.test(normalizedMsg);
+
+  if (
+    !isRoundingRuleQuestion &&
+    (/\bpoin\b.*\b(belum|tidak|gak|nggak|ga|tak|gagal)\s*(masuk|bertambah|tercatat|nambah)/.test(
+      normalizedMsg
+    ) ||
+      /\b(sudah|udah|tadi|kemarin|barusan)\b.*\b(belanja|transaksi|bayar|scan\s*qr)\b.*\b(poin|saldo)\b.*\b(belum|tidak|gak|nggak|ga|nol|\b0\b|kurang|hilang)/.test(
+        normalizedMsg
+      ) ||
+      /\bpoin\b.*\b(hilang|salah hitung|tidak sesuai struk)\b/.test(normalizedMsg))
+  ) {
+    return "Member melaporkan poin transaksi belum masuk atau tidak sesuai";
+  }
+
+  if (
+    /\b(tertukar|tumpah|bocor|basi|kotor|jorok|pecah|rusak|komplain|keluhan)\b/.test(
+      normalizedMsg
+    ) ||
+    /\b(pesanan|order|minuman|makanan|kopi|snack)\b.*\b(salah|kurang|lama|hilang|dingin|pahit|asin|hambar|tidak sesuai)\b/.test(
+      normalizedMsg
+    ) ||
+    /\b(pelayanan|kasir|staf|staff|outlet)\b.*\b(buruk|jelek|lambat|tidak ramah|kasar|salah)\b/.test(
+      normalizedMsg
+    )
+  ) {
+    return "Member melaporkan keluhan pesanan, produk, atau kebersihan/pelayanan Outlet";
+  }
+
+  if (
+    /\b(voucher|penukaran|tukar|redeem|scan)\b.*\b(ditolak|gagal|error|bermasalah|tidak bisa dipakai|sudah terpakai padahal)\b/.test(
+      normalizedMsg
+    ) ||
+    /\bkasir\b.*\b(menolak|tolak|error|gagal|tidak bisa)\b/.test(normalizedMsg)
+  ) {
+    return "Member melaporkan kendala penukaran atau pemindaian di kasir Outlet";
+  }
+
+  return null;
+}
+
+function getDefaultFallbackContext(): MemberChatContext {
+  return {
+    brandName: "Brand kami",
+    branchName: "Outlet terdaftar",
+    branchAddress: null,
+    activeBranches: [],
+    memberName: "Kak",
+    balance: 0,
+    level: "Silver",
+    settings: { ...DEFAULT_BRAND_SETTINGS_MAP },
+    rewards: [],
+  };
+}
+
+function respondWithLocalFaq(
+  userMessage: string,
+  providedContext?: MemberChatContext
+): AiReplyResult {
+  const ctx = providedContext ?? getDefaultFallbackContext();
+  const normalizedMsg = userMessage.toLowerCase().replace(/\s+/g, " ").trim();
+
+  const smRequestReason = detectExplicitSmRequest(normalizedMsg);
+  if (smRequestReason) {
+    return {
+      reply: `Baik ${ctx.memberName}, permintaan untuk berbicara atau dihubungi langsung oleh Store Manager ${ctx.branchName} kami teruskan melalui WhatsApp ya.`,
+      needsEscalation: true,
+      escalationReason: smRequestReason,
+    };
+  }
+
+  const complaintReason = detectOperationalComplaint(normalizedMsg);
+  if (complaintReason) {
+    return {
+      reply: `Mohon maaf atas kendala yang ${ctx.memberName} alami di ${ctx.branchName}. Laporan ini kami teruskan ke Store Manager outlet terkait agar dapat segera ditindaklanjuti melalui WhatsApp.`,
+      needsEscalation: true,
+      escalationReason: complaintReason,
+    };
+  }
+
+  const rupiahUnit = readChatSettingNumber(ctx.settings, SETTING_KEYS.EARN_RUPIAH_UNIT);
+  const pointsPerUnit = readChatSettingNumber(ctx.settings, SETTING_KEYS.EARN_POINTS_PER_UNIT);
+  const signupBonus = readChatSettingNumber(ctx.settings, SETTING_KEYS.SIGNUP_BONUS);
+  const redeemMin = readChatSettingNumber(ctx.settings, SETTING_KEYS.REDEEM_MIN_POINTS);
+  const redeemDailyLimit = readChatSettingNumber(ctx.settings, SETTING_KEYS.REDEEM_DAILY_LIMIT);
+  const silverMin = readChatSettingNumber(ctx.settings, SETTING_KEYS.LEVEL_SILVER_MIN);
+  const goldMin = readChatSettingNumber(ctx.settings, SETTING_KEYS.LEVEL_GOLD_MIN);
+  const platinumMin = readChatSettingNumber(ctx.settings, SETTING_KEYS.LEVEL_PLATINUM_MIN);
+  const waInactiveDays = readChatSettingNumber(ctx.settings, SETTING_KEYS.WA_INACTIVE_DAYS);
+  const waCooldownDays = readChatSettingNumber(ctx.settings, SETTING_KEYS.WA_COOLDOWN_DAYS);
+
+  const answers: string[] = [];
+
+  const isOutOfScopeQuestion =
+    /\b(harga|jam\s*buka|jam\s*tutup|buka\s*jam|tutup\s*jam|wifi|wi-fi|parkir|lowongan|loker|reservasi|booking\s*meja|ketersediaan\s*meja)\b/.test(
+      normalizedMsg
+    );
+
+  if (
+    !isOutOfScopeQuestion &&
+    (/\b(voucher|unused|used|penukaran|terkunci|mengunci)\b/.test(normalizedMsg) ||
+      (/\bbatal(kan)?\b/.test(normalizedMsg) && /\b(voucher|penukaran|poin)\b/.test(normalizedMsg)) ||
+      (/\bberkurang\b/.test(normalizedMsg) && /\b(poin|saldo)\b/.test(normalizedMsg)))
+  ) {
+    answers.push(
+      [
+        "Alur Voucher mandiri & Penukaran di kasir:",
+        "• Voucher mandiri dibuat di tab Reward dan langsung mengunci/memotong Saldo Poin dengan status UNUSED. Tunjukkan QR/kode Voucher di tab Voucher kepada Kasir/SM di Outlet untuk dipindai dan disetujui (status menjadi USED).",
+        "• Selama Voucher masih berstatus UNUSED, Kakak dapat membatalkannya sendiri di tab Voucher agar poin kembali ke Saldo Poin (ini juga menjelaskan bila Saldo Poin berkurang setelah membuat Voucher).",
+        "• Alternatif lainnya, Kakak bisa meminta Penukaran langsung 1 langkah oleh Kasir di Outlet (status langsung USED, hanya bisa dibatalkan oleh Kasir/SM dengan alasan wajib).",
+      ].join("\n")
+    );
+  }
+
+  if (!isOutOfScopeQuestion && /\b(paket|1\.?000|bundle|komponen|opsi paket)\b/.test(normalizedMsg)) {
+    const bundleRewards = ctx.rewards.filter((r) => r.kind === "BUNDLE");
+    const bundleOnlyItems = ctx.rewards.filter((r) => r.isRedeemableAlone === false);
+    const aloneItems = ctx.rewards.filter(
+      (r) => r.kind !== "BUNDLE" && r.isRedeemableAlone !== false
+    );
+    const bundleSummary =
+      bundleRewards.length > 0
+        ? bundleRewards.map((r) => `${r.name} (${r.pointsCost} poin)`).join(", ")
+        : "Reward bertipe Paket (BUNDLE)";
+    const bundleOnlyText =
+      bundleOnlyItems.length > 0
+        ? `Contoh item khusus opsi paket (tidak bisa ditukar satuan): ${bundleOnlyItems
+            .map((r) => r.name)
+            .join(", ")}.`
+        : "Item bertanda khusus opsi paket hanya dapat dipilih di dalam Paket dan tidak dapat ditukar satuan.";
+    const aloneText =
+      aloneItems.length > 0
+        ? ` Sedangkan item yang dapat ditukar satuan misalnya: ${aloneItems
+            .slice(0, 3)
+            .map((r) => r.name)
+            .join(", ")}.`
+        : "";
+
+    answers.push(
+      `Untuk ${bundleSummary}, Kakak perlu memilih tepat 3 komponen (1 Minuman, 1 Snack, dan 1 Makanan) dari daftar item opsi paket di tab Reward. ${bundleOnlyText}${aloneText}`
+    );
+  }
+
+  if (
+    !isOutOfScopeQuestion &&
+    /\b(reward|hadiah|katalog|merch|merchandise|tumbler|kaos|stok)\b/.test(normalizedMsg) &&
+    !/\b(paket|1\.?000|bundle)\b/.test(normalizedMsg)
+  ) {
+    const dailyLimitRule =
+      redeemDailyLimit > 0
+        ? `maksimal ${redeemDailyLimit} kali per hari`
+        : "tanpa batas harian";
+    const rewardSummary =
+      ctx.rewards.length > 0
+        ? ctx.rewards
+            .map(
+              (r) =>
+                `• ${r.name}: ${r.pointsCost} poin (${formatRewardAvailabilityTag(
+                  r,
+                  ctx.branchName
+                )})`
+            )
+            .join("\n")
+        : "• Belum ada reward aktif yang terdaftar saat ini.";
+    answers.push(
+      `Daftar Reward aktif ${ctx.brandName} (minimal tukar ${redeemMin} poin, ${dailyLimitRule}):\n${rewardSummary}\nKakak dapat membuat Voucher langsung di tab Reward.`
+    );
+  }
+
+  if (
+    !isOutOfScopeQuestion &&
+    /\b(bonus\s*daftar|daftar\s*member|member\s*baru|pendaftaran|registrasi)\b/.test(normalizedMsg)
+  ) {
+    answers.push(
+      `Bonus daftar member baru ${ctx.brandName} adalah ${signupBonus} poin, yang diberikan satu kali setelah profil pendaftaran dilengkapi.`
+    );
+  }
+
+  if (
+    !isOutOfScopeQuestion &&
+    /\b(level|silver|gold|platinum|perolehan\s*poin|naik\s*level|turun)\b/.test(normalizedMsg)
+  ) {
+    answers.push(
+      [
+        `Saat ini Level Member ${ctx.memberName} adalah ${ctx.level}.`,
+        `• Perbedaan Perolehan Poin vs Saldo Poin: Level Member dihitung dari Perolehan Poin (akumulasi total poin positif yang pernah dikumpulkan sepanjang waktu), BUKAN dari Saldo Poin. Karena itu, Level Member tidak akan turun setelah Kakak menukar poin atau membuat Voucher.`,
+        `• Ambang Level Member ${ctx.brandName}: Silver >= ${silverMin.toLocaleString("id-ID")}, Gold >= ${goldMin.toLocaleString("id-ID")}, Platinum >= ${platinumMin.toLocaleString("id-ID")}.`,
+        "• Untuk melihat angka Perolehan Poin dan sisa poin menuju level berikutnya, silakan cek tab Beranda.",
+      ].join("\n")
+    );
+  }
+
+  if (
+    !isOutOfScopeQuestion &&
+    /\b(qr|kartu\s*member|barcode|kode\s*member|layar\s*penuh)\b/.test(normalizedMsg)
+  ) {
+    answers.push(
+      `QR Kartu Member Kakak tersedia di tab Beranda (bisa diperbesar layar penuh). QR ini bersifat statis (hanya memuat kode member) dan cukup ditunjukkan ke kasir setiap bertransaksi agar poin masuk otomatis, atau saat melakukan Penukaran langsung di kasir.`
+    );
+  }
+
+  if (
+    !isOutOfScopeQuestion &&
+    (/\b(poin|saldo|kelipatan|pembulatan|hangus|kedaluwarsa|kadaluwarsa|hitung)\b/.test(
+      normalizedMsg
+    ) ||
+      /\bdapat\s*poin\b/.test(normalizedMsg)) &&
+    answers.length === 0
+  ) {
+    answers.push(
+      [
+        `Aturan poin ${ctx.brandName} (Saldo Poin ${ctx.memberName} saat ini: ${ctx.balance} poin):`,
+        `• Cara mengumpulkan poin: tunjukkan QR Kartu Member di tab Beranda ke kasir saat bertransaksi. Setiap kelipatan penuh Rp ${rupiahUnit.toLocaleString(
+          "id-ID"
+        )} menghasilkan ${pointsPerUnit} poin (rumus floor(total / ${rupiahUnit}) * ${pointsPerUnit}; sisa di bawah Rp ${rupiahUnit.toLocaleString(
+          "id-ID"
+        )} tidak diakumulasi/hangus).`,
+        `• Poin belum memiliki masa kedaluwarsa, minimal penukaran ${redeemMin} poin, dan detail mutasi poin dapat dilihat di tab Riwayat.`,
+      ].join("\n")
+    );
+  }
+
+  if (
+    !isOutOfScopeQuestion &&
+    (/\b(daftar|mana|apa saja|aktif|lokasi|alamat|dimana|di mana)\b.*\b(outlet|cabang)\b/.test(
+      normalizedMsg
+    ) ||
+      /\b(outlet|cabang)\b.*\b(mana|apa saja|aktif|lokasi|alamat)\b/.test(normalizedMsg) ||
+      /\b(cabang|brand|isolasi|lintas brand|brand lain)\b/.test(normalizedMsg))
+  ) {
+    const branches =
+      ctx.activeBranches && ctx.activeBranches.length > 0
+        ? ctx.activeBranches
+        : [{ name: ctx.branchName, address: ctx.branchAddress ?? null }];
+    const branchText = branches
+      .map((b) => {
+        const addr = b.address ? ` (${b.address})` : "";
+        const home = b.name === ctx.branchName ? " [Outlet terdaftar]" : "";
+        return `• ${b.name}${addr}${home}`;
+      })
+      .join("\n");
+    answers.push(
+      `Outlet aktif di bawah Brand ${ctx.brandName}:\n${branchText}\nSebagai catatan, poin, Level Member, Voucher, katalog Reward, dan profil Member berlaku terpisah (isolasi) per Brand dan tidak digabung antar Brand.`
+    );
+  }
+
+  if (
+    !isOutOfScopeQuestion &&
+    /\b(profil|google|email|wa|whatsapp|stop|opt-in|opt in|ajakan|ganti nomor|ubah nomor)\b/.test(
+      normalizedMsg
+    )
+  ) {
+    answers.push(
+      [
+        "Pengaturan Profil, akun Google & WhatsApp:",
+        "• Portal Member masuk menggunakan akun Google, sehingga email Google terkunci mengikuti akun login.",
+        "• Nama, nomor WhatsApp, Status/segmen, dan persetujuan (opt-in) pesan WhatsApp dapat diubah kapan saja di tab Profil.",
+        `• Pesan WhatsApp ajakan kembali hanya dikirim ke Member yang mengaktifkan opt-in jika tidak berkunjung selama ${waInactiveDays} hari (dengan jeda minimal ${waCooldownDays} hari antar pesan). Untuk berhenti, cukup nonaktifkan opt-in di tab Profil atau balas STOP di WhatsApp.`,
+      ].join("\n")
+    );
+  }
+
+  if (
+    !isOutOfScopeQuestion &&
+    answers.length === 0 &&
+    /\b(tab|menu|beranda|riwayat|fitur)\b/.test(normalizedMsg)
+  ) {
+    answers.push(
+      "Navigasi portal Member: tab Beranda (Kartu & QR statis, Saldo Poin, Level Member, progress Perolehan Poin), tab Voucher (Voucher UNUSED & pembatalan mandiri), tab Reward (katalog Reward, paket, stok merch Outlet, buat Voucher), tab Riwayat (mutasi poin & transaksi), tab Chat (tanya asisten & Hubungi SM Outlet), dan tab Profil (ubah Nama/WA/Status/opt-in WA)."
+    );
+  }
+
+  if (answers.length > 0) {
+    return {
+      reply: answers.join("\n\n"),
+      needsEscalation: false,
+      escalationReason: null,
+    };
+  }
+
+  if (
+    /\b(halo|hai|hi|selamat pagi|selamat siang|selamat sore|selamat malam|terima kasih|makasih|thanks|saran|masukan)\b/.test(
+      normalizedMsg
+    )
+  ) {
+    return {
+      reply: `Halo ${ctx.memberName}, terima kasih sudah menghubungi asisten ${ctx.brandName}! Kakak bisa menanyakan seputar poin, bonus daftar, Level Member, QR Member, Voucher, Paket 1.000 Poin, daftar Reward, Outlet aktif, maupun pengaturan Profil & WhatsApp.`,
+      needsEscalation: false,
+      escalationReason: null,
+    };
+  }
+
+  return {
+    reply: `Maaf ${ctx.memberName}, informasi untuk pertanyaan tersebut belum tersedia di data sistem asisten (asisten hanya memiliki informasi seputar poin, Level Member, Voucher, katalog Reward, Outlet aktif, dan pengaturan Profil/WhatsApp ${ctx.brandName}). Jika ingin menanyakan detail seperti harga menu kafe, jam buka Outlet, atau hal lainnya secara langsung, silakan tekan tombol "Hubungi SM Outlet".`,
+    needsEscalation: false,
+    escalationReason: null,
+  };
+}
+
 /**
- * Panggil Gemini REST API dengan fallback aman jika GEMINI_API_KEY kosong atau gagal.
+ * Panggil Gemini REST API dengan fallback FAQ lokal bila GEMINI_API_KEY kosong dan isolasi error teknis.
  */
 export async function callGeminiChatResponder(input: {
   systemPrompt: string;
   history: Array<{ role: "user" | "model"; text: string }>;
   userMessage: string;
+  context?: MemberChatContext;
 }): Promise<AiReplyResult> {
   const apiKey = process.env.GEMINI_API_KEY?.trim();
   if (!apiKey) {
-    return {
-      reply: DEFAULT_FALLBACK_REPLY,
-      needsEscalation: true,
-      escalationReason: "GEMINI_API_KEY belum dikonfigurasi",
-    };
+    return respondWithLocalFaq(input.userMessage, input.context);
   }
 
   const model = process.env.GEMINI_MODEL?.trim() || "gemini-2.5-flash";
@@ -282,11 +626,7 @@ export async function callGeminiChatResponder(input: {
     });
 
     if (!response.ok) {
-      return {
-        reply: DEFAULT_FALLBACK_REPLY,
-        needsEscalation: true,
-        escalationReason: `Gemini API HTTP ${response.status}`,
-      };
+      return buildTechnicalErrorReply();
     }
 
     const data = (await response.json().catch(() => null)) as {
@@ -303,20 +643,12 @@ export async function callGeminiChatResponder(input: {
       .trim();
 
     if (!text) {
-      return {
-        reply: DEFAULT_FALLBACK_REPLY,
-        needsEscalation: true,
-        escalationReason: "Gemini API tidak mengembalikan teks jawaban",
-      };
+      return buildTechnicalErrorReply();
     }
 
     return parseGeminiChatResponse(text);
   } catch {
-    return {
-      reply: DEFAULT_FALLBACK_REPLY,
-      needsEscalation: true,
-      escalationReason: "Gagal terhubung ke layanan Gemini API",
-    };
+    return buildTechnicalErrorReply();
   }
 }
 
@@ -819,7 +1151,7 @@ export async function sendMemberChatMessage(params: {
 
   const outletStockMap = new Map(branchStocks.map((s) => [s.rewardId, s.stock]));
 
-  const systemPrompt = buildMemberChatSystemPrompt({
+  const chatContext: MemberChatContext = {
     brandName: member.brand.name,
     branchName: member.branch.name,
     branchAddress: member.branch.address,
@@ -845,13 +1177,16 @@ export async function sendMemberChatMessage(params: {
           : null,
       };
     }),
-  });
+  };
+
+  const systemPrompt = buildMemberChatSystemPrompt(chatContext);
 
   const responder = params.aiResponder ?? callGeminiChatResponder;
   const aiResult = await responder({
     systemPrompt,
     history,
     userMessage: trimmedMessage,
+    context: chatContext,
   });
 
   await prisma.$transaction(async (tx) => {
