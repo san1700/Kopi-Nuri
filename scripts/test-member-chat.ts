@@ -212,6 +212,25 @@ async function runPureSeamTests() {
     "Pesan gangguan sementara harus menyarankan tombol Hubungi SM Outlet"
   );
 
+  for (const malformedJson of ["{}", '{"needsEscalation": false}', "[]", '{"reply": ""}']) {
+    const parsedMalformed = parseGeminiChatResponse(malformedJson);
+    assert.equal(
+      parsedMalformed.needsEscalation,
+      false,
+      `JSON tanpa string reply (${malformedJson}) tidak boleh memicu eskalasi`
+    );
+    assert.equal(parsedMalformed.escalationReason, null);
+    assert.ok(
+      parsedMalformed.reply.includes("gangguan sementara") &&
+        parsedMalformed.reply.includes("Hubungi SM Outlet"),
+      `JSON tanpa string reply (${malformedJson}) harus mengembalikan pesan gangguan sementara`
+    );
+    assert.ok(
+      !parsedMalformed.reply.includes(malformedJson),
+      `JSON mentah (${malformedJson}) tidak boleh bocor ke Member`
+    );
+  }
+
   // 1c-2. Isolasi gangguan teknis Gemini API (HTTP error, network error, timeout, respons kosong)
   const prevKeyForErrorTest = process.env.GEMINI_API_KEY;
   const originalFetch = globalThis.fetch;
@@ -302,10 +321,44 @@ async function runPureSeamTests() {
     );
     assert.ok(pointsFaq.reply.includes("250 poin"), "FAQ poin harus menampilkan Saldo Poin saat ini");
 
-    // Kebingungan pembulatan (bukan insiden)
+    // Kebingungan pembulatan (bukan insiden) - termasuk kalimat natural dengan nominal di bawah earn_rupiah_unit
     const roundingFaq = await askLocalFaq("Kenapa belanja Rp 8.000 di bawah kelipatan tidak dapat poin?");
     assert.equal(roundingFaq.needsEscalation, false, "Kebingungan pembulatan tidak boleh auto-eskalasi");
     assert.ok(roundingFaq.reply.includes("15.000"), "FAQ pembulatan harus menyebut kelipatan dinamis");
+
+    for (const naturalRoundingMsg of [
+      "Kenapa belanja 5.000 poin saya tidak masuk?",
+      "Belanja Rp 8.000 kok poinnya 0?",
+      "belanja 8rb nggak dapat poin",
+      "Kemarin belanja Rp 12.000 tapi poin belum masuk.",
+    ]) {
+      const naturalRes = await askLocalFaq(naturalRoundingMsg);
+      assert.equal(
+        naturalRes.needsEscalation,
+        false,
+        `Belanja di bawah earn_rupiah_unit ("${naturalRoundingMsg}") tidak boleh eskalasi`
+      );
+      assert.ok(
+        naturalRes.reply.includes("15.000"),
+        `Harus menjelaskan aturan kelipatan dinamis 15.000 untuk "${naturalRoundingMsg}"`
+      );
+    }
+
+    // Nominal >= earn_rupiah_unit (dinamis: 12.000 >= 10.000) dengan keluhan tetap eskalasi
+    const dynamicQualifyingEsc = await callGeminiChatResponder({
+      systemPrompt: prompt,
+      history: [],
+      userMessage: "Kemarin belanja Rp 12.000 sudah scan QR tapi poin belum masuk.",
+      context: {
+        ...sampleContext,
+        settings: { ...sampleContext.settings, earn_rupiah_unit: "10000" },
+      },
+    });
+    assert.equal(
+      dynamicQualifyingEsc.needsEscalation,
+      true,
+      "Nominal memenuhi earn_rupiah_unit dinamis yang poinnya belum masuk harus eskalasi"
+    );
 
     // Bonus daftar dinamis
     const bonusFaq = await askLocalFaq("Berapa bonus daftar member baru?");
@@ -372,6 +425,63 @@ async function runPureSeamTests() {
       "FAQ daftar Reward harus memuat item aktif dan status stok merch Outlet"
     );
 
+    // Pertanyaan biaya poin reward ("harga poin", "harga reward", "harga tukar") masuk cabang Reward
+    for (const rewardPriceMsg of [
+      "Berapa harga poin Tumbler?",
+      "harga reward",
+      "harga tukar",
+    ]) {
+      const rewardPriceFaq = await askLocalFaq(rewardPriceMsg);
+      assert.equal(
+        rewardPriceFaq.needsEscalation,
+        false,
+        `Pertanyaan "${rewardPriceMsg}" tidak boleh eskalasi`
+      );
+      assert.ok(
+        rewardPriceFaq.reply.includes("Tumbler Kopi Nuri") &&
+          rewardPriceFaq.reply.includes("800 poin"),
+        `Pertanyaan "${rewardPriceMsg}" harus masuk ke cabang katalog Reward`
+      );
+    }
+
+    // Detail pribadi transaksi/mutasi & Voucher aktif -> jelaskan batas privasi & arahkan ke tab terkait
+    for (const txHistoryMsg of [
+      "Apa transaksi terakhir saya?",
+      "riwayat transaksi",
+      "mutasi poin saya",
+    ]) {
+      const txHistoryFaq = await askLocalFaq(txHistoryMsg);
+      assert.equal(
+        txHistoryFaq.needsEscalation,
+        false,
+        `Pertanyaan riwayat pribadi "${txHistoryMsg}" tidak boleh eskalasi`
+      );
+      assert.ok(
+        txHistoryFaq.reply.includes("Riwayat") &&
+          /(tidak ditampilkan|tidak tersedia di chat|privasi)/i.test(txHistoryFaq.reply),
+        `Pertanyaan "${txHistoryMsg}" harus menjelaskan detail pribadi tidak ditampilkan di chat dan mengarahkan ke tab Riwayat`
+      );
+    }
+
+    for (const personalVoucherMsg of [
+      "Voucher aktif saya apa saja?",
+      "daftar kode voucher saya",
+    ]) {
+      const personalVoucherFaq = await askLocalFaq(personalVoucherMsg);
+      assert.equal(
+        personalVoucherFaq.needsEscalation,
+        false,
+        `Pertanyaan voucher pribadi "${personalVoucherMsg}" tidak boleh eskalasi`
+      );
+      assert.ok(
+        personalVoucherFaq.reply.includes("Voucher") &&
+          personalVoucherFaq.reply.includes("Riwayat") &&
+          personalVoucherFaq.reply.includes("UNUSED") &&
+          /(tidak ditampilkan|tidak tersedia di chat|privasi)/i.test(personalVoucherFaq.reply),
+        `Pertanyaan "${personalVoucherMsg}" harus menjelaskan detail voucher pribadi tidak ditampilkan di chat dan mengarahkan ke tab Voucher & Riwayat`
+      );
+    }
+
     // Daftar Outlet aktif & isolasi Brand
     const outletFaq = await askLocalFaq("Outlet mana saja yang aktif untuk Kopi Nuri?");
     assert.equal(outletFaq.needsEscalation, false, "FAQ daftar Outlet tidak boleh auto-eskalasi");
@@ -401,6 +511,14 @@ async function runPureSeamTests() {
     assert.ok(
       unknownFaq.reply.includes("Hubungi SM Outlet"),
       "Pertanyaan di luar data sistem harus menyarankan tombol manual Hubungi SM Outlet"
+    );
+
+    const rupiahMenuPriceFaq = await askLocalFaq("Berapa harga kopi susu dalam rupiah?");
+    assert.equal(rupiahMenuPriceFaq.needsEscalation, false);
+    assert.ok(
+      rupiahMenuPriceFaq.reply.includes("Hubungi SM Outlet") &&
+        !rupiahMenuPriceFaq.reply.includes("Daftar Reward aktif"),
+      "Pertanyaan harga menu kafe dalam rupiah harus tetap dianggap di luar data sistem"
     );
 
     const unrecognizedFaq = await askLocalFaq("Kapan ada acara live music minggu depan?");
