@@ -1,4 +1,7 @@
 import assert from "node:assert/strict";
+
+process.env.AUTH_SECRET ||= "test-only-auth-secret-32-chars-minimum!";
+
 import { NextRequest } from "next/server";
 import prisma from "../src/lib/prisma";
 import { normalizePhone } from "../src/lib/phone";
@@ -44,38 +47,139 @@ async function runPureSeamTests() {
     "Nomor terlalu pendek harus ditolak"
   );
 
-  // 1b. Prompt builder mencakup konteks Brand, Outlet, aturan poin, dan katalog reward
+  // 1b. Prompt builder mencakup konteks Brand, Outlet, aturan poin dinamis, alur sistem lengkap, dan katalog reward
   const prompt = buildMemberChatSystemPrompt({
     brandName: "Kopi Nuri Indonesia",
     branchName: "Kopi Nuri Concat",
     branchAddress: "Jl. Kaliurang KM 6",
+    activeBranches: [
+      { name: "Kopi Nuri Concat", address: "Jl. Kaliurang KM 6" },
+      { name: "Kopi Nuri Gejayan", address: "Jl. Affandi No. 12" },
+    ],
     memberName: "Budi Santoso",
     balance: 250,
     level: "Silver",
     settings: {
-      earn_rupiah_unit: "10000",
-      earn_points_per_unit: "5",
-      signup_bonus: "10",
-      redeem_min_points: "100",
+      earn_rupiah_unit: "15000",
+      earn_points_per_unit: "7",
+      signup_bonus: "25",
+      redeem_min_points: "120",
+      redeem_daily_limit: "2",
       level_silver_min: "0",
-      level_gold_min: "500",
-      level_platinum_min: "1500",
+      level_gold_min: "600",
+      level_platinum_min: "1800",
+      wa_inactive_days: "5",
+      wa_cooldown_days: "10",
     },
     rewards: [
       {
         name: "Es Kopi Susu Nuri",
-        pointsCost: 100,
+        pointsCost: 120,
         kind: "SINGLE",
         category: "DRINK",
         description: "Kopi susu gula aren",
+        isBundleOption: true,
+        isRedeemableAlone: true,
+      },
+      {
+        name: "Kentang Goreng Paket",
+        pointsCost: 150,
+        kind: "SINGLE",
+        category: "SNACK",
+        description: null,
+        isBundleOption: true,
+        isRedeemableAlone: false,
+      },
+      {
+        name: "Paket 1.000 Poin",
+        pointsCost: 1000,
+        kind: "BUNDLE",
+        category: null,
+        description: "1 Minuman + 1 Snack + 1 Makanan",
+        isBundleOption: false,
+        isRedeemableAlone: true,
+      },
+      {
+        name: "Tumbler Kopi Nuri",
+        pointsCost: 800,
+        kind: "MERCH",
+        category: "MERCH",
+        description: "Tumbler stainless",
+        isBundleOption: false,
+        isRedeemableAlone: true,
+        merchStockStatus: "Tersedia",
+      },
+      {
+        name: "Kaos Kopi Nuri",
+        pointsCost: 900,
+        kind: "MERCH",
+        category: "MERCH",
+        description: null,
+        isBundleOption: false,
+        isRedeemableAlone: true,
+        merchStockStatus: "Habis",
       },
     ],
   });
   assert.ok(prompt.includes("Kopi Nuri Indonesia"), "Prompt harus menyebut Brand");
   assert.ok(prompt.includes("Kopi Nuri Concat"), "Prompt harus menyebut Outlet");
-  assert.ok(prompt.includes("Rp 10.000") || prompt.includes("10000"), "Prompt harus memuat aturan poin");
+  assert.ok(prompt.includes("Kopi Nuri Gejayan"), "Prompt harus memuat daftar Outlet aktif Brand");
+  assert.ok(prompt.includes("Rp 15.000") || prompt.includes("15000"), "Prompt harus memuat earn_rupiah_unit dinamis");
+  assert.ok(prompt.includes("7 poin"), "Prompt harus memuat earn_points_per_unit dinamis");
+  assert.ok(prompt.includes("25 poin"), "Prompt harus memuat signup_bonus dinamis");
+  assert.ok(prompt.includes("120 poin"), "Prompt harus memuat redeem_min_points dinamis");
+  assert.ok(prompt.includes("2 kali per hari"), "Prompt harus memuat redeem_daily_limit dinamis");
+  assert.ok(prompt.includes("600") && prompt.includes("1.800"), "Prompt harus memuat ambang level dinamis");
   assert.ok(prompt.includes("Es Kopi Susu Nuri"), "Prompt harus memuat katalog reward");
+  assert.ok(
+    prompt.includes("Kentang Goreng Paket") && /Khusus opsi paket/i.test(prompt),
+    "Prompt harus menandai item khusus opsi paket"
+  );
+  assert.ok(
+    /Es Kopi Susu Nuri.*Dapat ditukar satuan/i.test(prompt),
+    "Prompt harus menandai item yang dapat ditukar satuan"
+  );
+  assert.ok(
+    /Tumbler Kopi Nuri.*Tersedia/i.test(prompt),
+    "Prompt harus memuat status stok merchandise Tersedia di Outlet terdaftar"
+  );
+  assert.ok(
+    /Kaos Kopi Nuri.*Habis/i.test(prompt),
+    "Prompt harus memuat status stok merchandise Habis di Outlet terdaftar"
+  );
   assert.ok(prompt.includes("needsEscalation"), "Prompt harus menjelaskan kontrak JSON eskalasi");
+
+  // Panduan alur sistem lengkap
+  assert.ok(prompt.includes("QR Kartu Member") && prompt.includes("statis"), "Prompt harus menjelaskan QR Member statis");
+  assert.ok(prompt.includes("Voucher") && prompt.includes("UNUSED") && prompt.includes("Penukaran"), "Prompt harus menjelaskan Voucher mandiri dan Penukaran di kasir");
+  assert.ok(prompt.includes("Paket 1.000 Poin") || prompt.includes("3 komponen"), "Prompt harus menjelaskan cara kerja Paket 1.000 Poin");
+  assert.ok(prompt.includes("Perolehan Poin") && prompt.includes("Saldo Poin"), "Prompt harus membedakan Perolehan Poin dan Saldo Poin");
+  assert.ok(prompt.includes("tidak turun") || prompt.includes("tidak akan turun"), "Prompt harus menegaskan level tidak turun setelah tukar poin");
+  assert.ok(prompt.includes("isolasi") || prompt.includes("terpisah per Brand"), "Prompt harus menjelaskan isolasi data per Brand");
+  for (const tabName of ["Beranda", "Voucher", "Reward", "Riwayat", "Profil"]) {
+    assert.ok(prompt.includes(tabName), `Prompt harus menjelaskan fungsi tab ${tabName}`);
+  }
+  assert.ok(prompt.includes("STOP"), "Prompt harus menjelaskan kebijakan opt-in / STOP WhatsApp");
+
+  // Batas privasi konteks LLM & aturan eskalasi selektif
+  assert.ok(
+    !prompt.includes("Pertanyaan tidak bisa dijawab pasti dari data di atas"),
+    "Prompt tidak boleh memakai aturan lama yang mengauto-eskalasi semua pertanyaan di luar data"
+  );
+  assert.ok(
+    /tidak.*riwayat transaksi/i.test(prompt) &&
+      /tidak.*Voucher aktif/i.test(prompt) &&
+      /tidak.*Perolehan Poin/i.test(prompt),
+    "Prompt harus menegaskan batas privasi (tidak mengirim riwayat transaksi, Voucher aktif, atau Perolehan Poin)"
+  );
+  assert.ok(
+    prompt.includes("Hubungi SM Outlet") && /di luar data sistem/i.test(prompt),
+    "Prompt harus mengarahkan pertanyaan di luar data sistem dijawab jujur tanpa auto-eskalasi dengan saran tombol Hubungi SM Outlet"
+  );
+  assert.ok(
+    /kebingungan.*aturan/i.test(prompt) && /keluhan|insiden operasional/i.test(prompt),
+    "Prompt harus membedakan kebingungan aturan (tanpa eskalasi) dan keluhan/insiden operasional nyata (eskalasi)"
+  );
 
   // 1c. Parser JSON Gemini (termasuk fenced markdown & invalid JSON)
   const parsedOk = parseGeminiChatResponse(
@@ -160,6 +264,7 @@ async function runPureSeamTests() {
     memberCode: "MBR-000001",
     brandId: "brand-1",
     branchId: "branch-1",
+    tokenVersion: 1,
   });
   const authChatRes = await evaluateAppRoute(
     new NextRequest("http://localhost:3000/member/chat", {
@@ -193,6 +298,8 @@ async function runDbIntegrationTests() {
   const testMemberPhone = normalizePhone("089955443322");
   const testSmPhoneInput = "081277889900";
   const expectedSmPhone = "6281277889900";
+  const testVoucherCode = "VCR-PRVCHAT1";
+  const testRewardPrefix = "[UJI-CHAT-01]";
 
   async function cleanup() {
     const existingMember = await prisma.member.findUnique({
@@ -212,8 +319,30 @@ async function runDbIntegrationTests() {
       await prisma.pointLedger.deleteMany({
         where: { memberId: existingMember.id },
       });
+      await prisma.redemptionItem.deleteMany({
+        where: { redemption: { memberId: existingMember.id } },
+      });
+      await prisma.redemption.deleteMany({
+        where: { memberId: existingMember.id },
+      });
+      await prisma.transaction.deleteMany({
+        where: { memberId: existingMember.id },
+      });
       await prisma.member.delete({
         where: { id: existingMember.id },
+      });
+    }
+    const testRewards = await prisma.reward.findMany({
+      where: { brandId: branch!.brandId, name: { startsWith: testRewardPrefix } },
+      select: { id: true },
+    });
+    if (testRewards.length > 0) {
+      const testRewardIds = testRewards.map((r) => r.id);
+      await prisma.branchRewardStock.deleteMany({
+        where: { rewardId: { in: testRewardIds } },
+      });
+      await prisma.reward.deleteMany({
+        where: { id: { in: testRewardIds } },
       });
     }
     await prisma.auditLog.deleteMany({
@@ -258,6 +387,13 @@ async function runDbIntegrationTests() {
       },
     });
 
+    const cashierOrSm = await prisma.user.findFirst({
+      where: { brandId: branch.brandId, branchId: branch.id, isActive: true },
+      select: { id: true },
+    });
+    const txActorId = cashierOrSm?.id ?? gm.id;
+
+    // 120 BONUS + 27 EARN (totalEarned = 147), lalu 40 REDEEM Voucher UNUSED -> saldo = 107
     await prisma.pointLedger.create({
       data: {
         brandId: branch.brandId,
@@ -269,7 +405,103 @@ async function runDbIntegrationTests() {
       },
     });
 
-    // 2b. Stub Gemini AI menjawab tanpa eskalasi -> status sesi tetap OPEN, tidak kirim WA
+    const testTx = await prisma.transaction.create({
+      data: {
+        brandId: branch.brandId,
+        branchId: branch.id,
+        memberId: member.id,
+        cashierId: txActorId,
+        shift: "PAGI",
+        amount: 55123,
+        pointsEarned: 27,
+      },
+    });
+
+    await prisma.pointLedger.create({
+      data: {
+        brandId: branch.brandId,
+        branchId: branch.id,
+        memberId: member.id,
+        points: 27,
+        type: "EARN",
+        transactionId: testTx.id,
+        note: "Belanja Rp 55.123",
+      },
+    });
+
+    const [bundleOnlyReward, merchReadyReward, merchEmptyReward] = await Promise.all([
+      prisma.reward.create({
+        data: {
+          brandId: branch.brandId,
+          name: `${testRewardPrefix} Snack Khusus Paket`,
+          pointsCost: 150,
+          kind: "SINGLE",
+          category: "SNACK",
+          isBundleOption: true,
+          isRedeemableAlone: false,
+          isActive: true,
+        },
+      }),
+      prisma.reward.create({
+        data: {
+          brandId: branch.brandId,
+          name: `${testRewardPrefix} Tumbler Uji`,
+          pointsCost: 800,
+          kind: "MERCH",
+          category: "MERCH",
+          isBundleOption: false,
+          isRedeemableAlone: true,
+          isActive: true,
+        },
+      }),
+      prisma.reward.create({
+        data: {
+          brandId: branch.brandId,
+          name: `${testRewardPrefix} Kaos Uji`,
+          pointsCost: 900,
+          kind: "MERCH",
+          category: "MERCH",
+          isBundleOption: false,
+          isRedeemableAlone: true,
+          isActive: true,
+        },
+      }),
+    ]);
+
+    await Promise.all([
+      prisma.branchRewardStock.create({
+        data: { branchId: branch.id, rewardId: merchReadyReward.id, stock: 3 },
+      }),
+      prisma.branchRewardStock.create({
+        data: { branchId: branch.id, rewardId: merchEmptyReward.id, stock: 0 },
+      }),
+    ]);
+
+    const testRedemption = await prisma.redemption.create({
+      data: {
+        brandId: branch.brandId,
+        branchId: branch.id,
+        memberId: member.id,
+        rewardId: bundleOnlyReward.id,
+        pointsSpent: 40,
+        voucherCode: testVoucherCode,
+        status: "UNUSED",
+      },
+    });
+
+    await prisma.pointLedger.create({
+      data: {
+        brandId: branch.brandId,
+        branchId: branch.id,
+        memberId: member.id,
+        points: -40,
+        type: "REDEEM",
+        redemptionId: testRedemption.id,
+        note: `Voucher reward: ${bundleOnlyReward.name}`,
+      },
+    });
+
+    // 2b. Stub Gemini AI memverifikasi konteks lengkap + batas privasi tanpa eskalasi -> sesi tetap OPEN, 0 WA
     let waCalls: Array<{ to: string; templateName: string; options?: SendTemplateOptions }> = [];
     const spyWaSender = async (
       to: string,
@@ -284,6 +516,28 @@ async function runDbIntegrationTests() {
 
     const normalAiStub: MemberChatAiResponder = async ({ systemPrompt, userMessage }) => {
       assert.ok(systemPrompt.includes(branch.name), "System prompt harus membawa nama outlet");
+      assert.ok(systemPrompt.includes("Siti Chat Uji"), "System prompt harus menyertakan nama Member");
+      assert.ok(systemPrompt.includes("107 poin"), "System prompt harus menyertakan Saldo Poin saat ini (107)");
+      assert.ok(
+        systemPrompt.includes(`${testRewardPrefix} Snack Khusus Paket`) &&
+          /Khusus opsi paket/i.test(systemPrompt),
+        "System prompt harus menyertakan penanda item khusus opsi paket"
+      );
+      assert.ok(
+        new RegExp(`${testRewardPrefix.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")} Tumbler Uji.*Tersedia`, "i").test(
+          systemPrompt
+        ),
+        "System prompt harus menyertakan stok merch Tersedia di Outlet Member"
+      );
+      assert.ok(
+        new RegExp(`${testRewardPrefix.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")} Kaos Uji.*Habis`, "i").test(
+          systemPrompt
+        ),
+        "System prompt harus menyertakan stok merch Habis di Outlet Member"
+      );
+      assert.ok(!systemPrompt.includes(testVoucherCode), "Prompt tidak boleh membocorkan kode Voucher aktif Member");
+      assert.ok(!systemPrompt.includes("55123") && !systemPrompt.includes("55.123"), "Prompt tidak boleh membocorkan riwayat transaksi Member");
+      assert.ok(!systemPrompt.includes("147"), "Prompt tidak boleh mengirim angka Perolehan Poin (totalEarned) Member");
       assert.ok(userMessage.includes("poin"), "User message harus diteruskan ke AI");
       return {
         reply: "Untuk setiap belanja Rp 10.000 di Kopi Nuri, Kakak mendapat 5 poin ya!",
