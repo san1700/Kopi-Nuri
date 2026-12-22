@@ -2,7 +2,7 @@ import prisma from "@/lib/prisma";
 import { recordAuditLog } from "@/lib/audit";
 import { normalizePhone } from "@/lib/phone";
 import { getMemberBalance, getMemberLevelInfo } from "@/lib/points";
-import { getAllSettings } from "@/lib/settings";
+import { DEFAULT_BRAND_SETTINGS_MAP, getAllSettings, SETTING_KEYS } from "@/lib/settings";
 import { sendTemplate, type SendTemplateResult } from "@/lib/whatsapp";
 import { ChatMessageSender, ChatSessionStatus, RewardCategory, RewardKind } from "@prisma/client";
 
@@ -24,6 +24,10 @@ export interface MemberChatContext {
   brandName: string;
   branchName: string;
   branchAddress?: string | null;
+  activeBranches?: Array<{
+    name: string;
+    address?: string | null;
+  }>;
   memberName: string;
   balance: number;
   level: string;
@@ -34,6 +38,9 @@ export interface MemberChatContext {
     kind: RewardKind;
     category: RewardCategory | null;
     description: string | null;
+    isBundleOption?: boolean;
+    isRedeemableAlone?: boolean;
+    merchStockStatus?: "Tersedia" | "Habis" | null;
   }>;
 }
 
@@ -64,47 +71,115 @@ export function normalizeSmPhoneInput(raw: string | null | undefined): string | 
  * Bangun system prompt resmi Gemini API berbasis konteks Brand, Outlet, Setting, dan Reward.
  */
 export function buildMemberChatSystemPrompt(ctx: MemberChatContext): string {
-  const rupiahUnit = Number(ctx.settings.earn_rupiah_unit ?? "10000");
-  const pointsPerUnit = Number(ctx.settings.earn_points_per_unit ?? "5");
-  const signupBonus = Number(ctx.settings.signup_bonus ?? "10");
-  const redeemMin = Number(ctx.settings.redeem_min_points ?? "100");
-  const silverMin = Number(ctx.settings.level_silver_min ?? "0");
-  const goldMin = Number(ctx.settings.level_gold_min ?? "500");
-  const platinumMin = Number(ctx.settings.level_platinum_min ?? "1500");
+  const settingNumber = (key: keyof typeof DEFAULT_BRAND_SETTINGS_MAP) => {
+    const raw = ctx.settings[key] ?? DEFAULT_BRAND_SETTINGS_MAP[key];
+    const parsed = Number(raw);
+    return Number.isFinite(parsed) ? parsed : Number(DEFAULT_BRAND_SETTINGS_MAP[key]);
+  };
+
+  const rupiahUnit = settingNumber(SETTING_KEYS.EARN_RUPIAH_UNIT);
+  const pointsPerUnit = settingNumber(SETTING_KEYS.EARN_POINTS_PER_UNIT);
+  const signupBonus = settingNumber(SETTING_KEYS.SIGNUP_BONUS);
+  const redeemMin = settingNumber(SETTING_KEYS.REDEEM_MIN_POINTS);
+  const redeemDailyLimit = settingNumber(SETTING_KEYS.REDEEM_DAILY_LIMIT);
+  const silverMin = settingNumber(SETTING_KEYS.LEVEL_SILVER_MIN);
+  const goldMin = settingNumber(SETTING_KEYS.LEVEL_GOLD_MIN);
+  const platinumMin = settingNumber(SETTING_KEYS.LEVEL_PLATINUM_MIN);
+  const waInactiveDays = settingNumber(SETTING_KEYS.WA_INACTIVE_DAYS);
+  const waCooldownDays = settingNumber(SETTING_KEYS.WA_COOLDOWN_DAYS);
+
+  const activeBranchLines = (
+    ctx.activeBranches && ctx.activeBranches.length > 0
+      ? ctx.activeBranches
+      : [{ name: ctx.branchName, address: ctx.branchAddress ?? null }]
+  )
+    .map((b) => {
+      const addr = b.address ? ` (${b.address})` : "";
+      const homeTag = b.name === ctx.branchName ? " [Outlet terdaftar Member]" : "";
+      return `- ${b.name}${addr}${homeTag}`;
+    })
+    .join("\n");
 
   const rewardLines =
     ctx.rewards.length > 0
       ? ctx.rewards
           .map((r) => {
             const detail = r.description ? ` (${r.description})` : "";
-            return `- ${r.name}: ${r.pointsCost} poin [${r.kind}${r.category ? `/${r.category}` : ""}]${detail}`;
+            const isMerch = r.kind === "MERCH" || r.category === "MERCH";
+            let availabilityTag: string;
+            if (r.kind === "BUNDLE") {
+              availabilityTag = "Paket 3 komponen (1 Minuman, 1 Snack, 1 Makanan)";
+            } else if (isMerch) {
+              const stockLabel = r.merchStockStatus ?? "Habis";
+              availabilityTag = `Dapat ditukar satuan; Stok di ${ctx.branchName}: ${stockLabel}`;
+            } else if (r.isRedeemableAlone === false) {
+              availabilityTag = "Khusus opsi paket (tidak dapat ditukar satuan)";
+            } else if (r.isBundleOption) {
+              availabilityTag = "Dapat ditukar satuan & opsi paket";
+            } else {
+              availabilityTag = "Dapat ditukar satuan";
+            }
+            return `- ${r.name}: ${r.pointsCost} poin [${r.kind}${r.category ? `/${r.category}` : ""}] [${availabilityTag}]${detail}`;
           })
           .join("\n")
       : "- Belum ada reward aktif yang terdaftar.";
+
+  const dailyLimitRule =
+    redeemDailyLimit > 0
+      ? `maksimal ${redeemDailyLimit} kali per hari`
+      : "tidak dibatasi jumlah harian";
 
   return [
     `Kamu adalah asisten layanan pelanggan resmi untuk brand "${ctx.brandName}" pada outlet "${ctx.branchName}"${
       ctx.branchAddress ? ` (${ctx.branchAddress})` : ""
     }.`,
-    `Kamu sedang melayani member bernama "${ctx.memberName}" (Level saat ini: ${ctx.level}, saldo saat ini: ${ctx.balance} poin).`,
+    `Kamu sedang melayani member bernama "${ctx.memberName}" (Level Member saat ini: ${ctx.level}, Saldo Poin saat ini: ${ctx.balance} poin).`,
     "",
     "Aturan poin resmi Brand:",
-    `- Perolehan poin: setiap belanja kelipatan penuh Rp ${rupiahUnit.toLocaleString("id-ID")} mendapat ${pointsPerUnit} poin (sisa di bawah kelipatan hangus).`,
-    `- Bonus daftar member baru: ${signupBonus} poin.`,
-    `- Minimal poin untuk menukar reward: ${redeemMin} poin.`,
-    `- Ambang Level Member (berdasarkan akumulasi poin yang pernah diperoleh, tidak turun saat tukar): Silver >= ${silverMin}, Gold >= ${goldMin}, Platinum >= ${platinumMin}.`,
+    `- Pengumpulan poin: setiap belanja di kasir dengan memindai QR Kartu Member statis mendapat ${pointsPerUnit} poin per kelipatan penuh Rp ${rupiahUnit.toLocaleString("id-ID")} (rumus floor(total / ${rupiahUnit}) * ${pointsPerUnit}; sisa nominal di bawah kelipatan hangus dan tidak diakumulasi).`,
+    `- Bonus daftar member baru: ${signupBonus} poin (diberikan satu kali setelah profil pendaftaran dilengkapi).`,
+    `- Kedaluwarsa poin: saat ini poin tidak memiliki masa kedaluwarsa.`,
+    `- Syarat penukaran reward: minimal Saldo Poin ${redeemMin} poin, batas penukaran harian ${dailyLimitRule}.`,
+    `- Ambang Level Member (berdasarkan Perolehan Poin, BUKAN Saldo Poin): Silver >= ${silverMin.toLocaleString("id-ID")}, Gold >= ${goldMin.toLocaleString("id-ID")}, Platinum >= ${platinumMin.toLocaleString("id-ID")}.`,
+    "",
+    "Cara kerja sistem loyalitas & portal Member:",
+    "- QR Kartu Member & pengumpulan poin: QR Kartu Member di tab Beranda bersifat statis (tidak berubah dan hanya berisi kode member). Tunjukkan QR Kartu Member ke kasir setiap bertransaksi agar poin masuk otomatis.",
+    "- Perbedaan Perolehan Poin dan Saldo Poin: Saldo Poin adalah sisa poin aktif yang bisa ditukar saat ini. Perolehan Poin adalah akumulasi total poin positif yang pernah dikumpulkan sepanjang waktu (transaksi valid + bonus + penyesuaian positif). Level Member ditentukan dari Perolehan Poin sehingga Level Member tidak akan turun setelah menukar poin atau membuat Voucher.",
+    "- Voucher mandiri vs Penukaran langsung di kasir:",
+    "  * Voucher mandiri: Member memilih reward di tab Reward untuk membuat Voucher (berstatus UNUSED / belum dipakai). Pembuatan Voucher langsung mengunci/memotong Saldo Poin. Tunjukkan QR atau kode Voucher di tab Voucher kepada Kasir/SM di Outlet untuk dipindai dan disetujui (status menjadi USED). Selama masih berstatus UNUSED, Member dapat membatalkan Voucher secara mandiri di tab Voucher agar poin kembali ke Saldo Poin.",
+    "  * Penukaran langsung di kasir: Member juga dapat meminta Kasir/SM melakukan Penukaran 1 langkah langsung di kasir (status langsung USED) dengan menunjukkan QR Kartu Member di tab Beranda. Penukaran berstatus USED hanya dapat dibatalkan oleh Kasir atau SM Outlet terkait dengan alasan wajib.",
+    "- Paket 1.000 Poin & jenis item Reward: Reward bertipe Paket (BUNDLE, misalnya Paket 1.000 Poin) mewajibkan memilih tepat 3 komponen (1 Minuman, 1 Snack, dan 1 Makanan) dari item opsi paket. Perhatikan penanda item: item satuan dapat ditukar sendiri, sedangkan item khusus opsi paket hanya dapat dipilih di dalam Paket dan tidak bisa ditukar satuan.",
+    "- Isolasi data per Brand: Poin, Level Member, Voucher, katalog Reward, dan profil Member dikelola terpisah per Brand (tidak digabung lintas Brand).",
+    `- Kebijakan WhatsApp ajakan kembali: hanya dikirim kepada Member yang menyetujui (opt-in) bila tidak berkunjung sesuai pengaturan Brand (saat ini acuan tidak aktif ${waInactiveDays} hari, jeda minimal antar pesan ${waCooldownDays} hari). Member dapat berhenti kapan saja dengan menonaktifkan opt-in di tab Profil atau membalas STOP di WhatsApp.`,
+    "",
+    "Panduan tab portal Member:",
+    "- Tab Beranda: melihat Kartu Member & QR Kartu Member statis (bisa layar penuh), Saldo Poin saat ini, Level Member, serta progress Perolehan Poin menuju level berikutnya.",
+    "- Tab Voucher: melihat daftar Voucher aktif (UNUSED) beserta QR/kode untuk ditunjukkan ke kasir, status riwayat Voucher, serta tombol membatalkan Voucher UNUSED.",
+    "- Tab Reward: melihat katalog Reward aktif Brand, membedakan item satuan vs opsi paket, melihat ketersediaan stok merchandise di Outlet, dan membuat Voucher mandiri.",
+    "- Tab Riwayat: melihat rincian seluruh transaksi dan mutasi poin (masuk, bonus, penukaran, dan pengembalian/penyesuaian).",
+    "- Tab Chat: bertanya kepada asisten AI, menyampaikan saran/kritik, atau menekan tombol manual Hubungi SM Outlet.",
+    "- Tab Profil: mengubah Nama, nomor WhatsApp, Status/segmen, dan pengaturan opt-in/STOP WhatsApp (email Google terkunci sesuai akun login).",
+    "",
+    `Outlet aktif Brand ${ctx.brandName}:`,
+    activeBranchLines,
     "",
     "Katalog reward aktif Brand:",
     rewardLines,
     "",
-    "Tugas dan aturan menjawab:",
+    "Batas privasi data Member:",
+    "- Kamu hanya menerima nama, Level Member saat ini, dan Saldo Poin saat ini. Sistem tidak mengirimkan riwayat transaksi, daftar Voucher aktif, maupun angka Perolehan Poin milik Member ke AI.",
+    "- Jika Member menanyakan rincian pribadi yang tidak tersedia (daftar Voucher aktif, kode Voucher, rincian riwayat transaksi/mutasi poin, angka Perolehan Poin, atau sisa poin menuju level berikutnya), jangan mengarang data dan setel needsEscalation = false; arahkan Member membuka tab Beranda (Perolehan Poin & progress level), tab Voucher (daftar Voucher aktif & pembatalan), atau tab Riwayat (mutasi transaksi dan poin).",
+    "",
+    "Tugas dan aturan menjawab & eskalasi selektif:",
     "1. Jawablah selalu dalam Bahasa Indonesia yang ramah, sopan, hangat, dan ringkas.",
-    "2. Hanya gunakan fakta dari konteks di atas. DILARANG mengarang harga menu, promo tidak tertulis, jam buka yang tidak diketahui, atau kebijakan khusus outlet.",
-    "3. Untuk saran atau kritik umum, ucapkan terima kasih dengan empati. Jika saran/kritik berupa keluhan serius tentang layanan/produk/pesanan/kebersihan atau butuh tindak lanjut di lokasi, setel needsEscalation = true.",
-    "4. Setel needsEscalation = true apabila:",
-    "   - Pertanyaan tidak bisa dijawab pasti dari data di atas (mis. cek struk hilang, poin belum masuk, refund, komplain pesanan/kualitas, stok spesifik di luar katalog, kerja sama, lowongan).",
-    "   - Member secara eksplisit meminta berbicara dengan Store Manager / SM / staf / manusia.",
-    "5. Kembalikan respons HANYA dalam format JSON valid tanpa teks tambahan di luar JSON:",
+    "2. Hanya gunakan fakta dari konteks di atas. DILARANG mengarang harga menu jualan kafe, promo kasir tidak tertulis, jam buka/tutup Outlet yang tidak diketahui, atau kebijakan khusus outlet.",
+    "3. Kebingungan aturan sistem (mis. saldo berkurang setelah membuat Voucher, transaksi di bawah kelipatan minimum tidak mendapat poin, level tidak turun saat tukar poin, cara pakai/batal Voucher, atau cara pilih Paket 1.000 Poin): jelaskan aturan sistem dengan ramah berdasarkan konteks di atas dan setel needsEscalation = false.",
+    "4. Pertanyaan di luar data sistem (mis. harga menu jualan kafe, jam buka Outlet, ketersediaan meja, kerja sama/event, atau lowongan kerja): jawab jujur dan sopan bahwa informasi tersebut tidak tersedia di data sistem asisten, setel needsEscalation = false, lalu sarankan Member menekan tombol manual \"Hubungi SM Outlet\" bila ingin bertanya langsung ke Store Manager.",
+    "5. Saran atau kritik umum tanpa keluhan/insiden operasional mendesak: ucapkan terima kasih dengan hangat dan setel needsEscalation = false.",
+    "6. Setel needsEscalation = true HANYA apabila salah satu kondisi berikut terpenuhi:",
+    "   - Keluhan atau insiden operasional nyata di Outlet yang membutuhkan investigasi atau tindak lanjut manusia (mis. sudah belanja memenuhi kelipatan dan scan QR tetapi poin belum masuk, kesalahan transaksi/struk, kendala penukaran reward/Voucher di kasir, atau keluhan serius kualitas produk/pesanan/pelayanan/kebersihan).",
+    "   - Member secara eksplisit meminta berbicara atau dihubungi oleh Store Manager / SM / staf / manusia.",
+    "7. Kembalikan respons HANYA dalam format JSON valid tanpa teks tambahan di luar JSON:",
     '   {"reply": string, "needsEscalation": boolean, "escalationReason": string | null}',
   ].join("\n");
 }
@@ -712,32 +787,64 @@ export async function sendMemberChatMessage(params: {
     },
   });
 
-  const [settings, rewards, balance, levelInfo] = await Promise.all([
-    getAllSettings(member.brandId),
-    prisma.reward.findMany({
-      where: { brandId: member.brandId, isActive: true },
-      orderBy: [{ pointsCost: "asc" }, { name: "asc" }],
-      select: {
-        name: true,
-        pointsCost: true,
-        kind: true,
-        category: true,
-        description: true,
-      },
-    }),
-    getMemberBalance(member.id),
-    getMemberLevelInfo(member.id, member.brandId),
-  ]);
+  const [settings, activeBranches, rewards, branchStocks, balance, levelInfo] =
+    await Promise.all([
+      getAllSettings(member.brandId),
+      prisma.branch.findMany({
+        where: { brandId: member.brandId, isActive: true },
+        orderBy: { name: "asc" },
+        select: { name: true, address: true },
+      }),
+      prisma.reward.findMany({
+        where: { brandId: member.brandId, isActive: true },
+        orderBy: [{ pointsCost: "asc" }, { name: "asc" }],
+        select: {
+          id: true,
+          name: true,
+          pointsCost: true,
+          kind: true,
+          category: true,
+          description: true,
+          isBundleOption: true,
+          isRedeemableAlone: true,
+        },
+      }),
+      prisma.branchRewardStock.findMany({
+        where: { branchId: member.branchId },
+        select: { rewardId: true, stock: true },
+      }),
+      getMemberBalance(member.id),
+      getMemberLevelInfo(member.id, member.brandId),
+    ]);
+
+  const outletStockMap = new Map(branchStocks.map((s) => [s.rewardId, s.stock]));
 
   const systemPrompt = buildMemberChatSystemPrompt({
     brandName: member.brand.name,
     branchName: member.branch.name,
     branchAddress: member.branch.address,
+    activeBranches,
     memberName: member.name,
     balance,
     level: levelInfo.level,
     settings,
-    rewards,
+    rewards: rewards.map((r) => {
+      const isMerch = r.kind === "MERCH" || r.category === "MERCH";
+      return {
+        name: r.name,
+        pointsCost: r.pointsCost,
+        kind: r.kind,
+        category: r.category,
+        description: r.description,
+        isBundleOption: r.isBundleOption,
+        isRedeemableAlone: r.isRedeemableAlone,
+        merchStockStatus: isMerch
+          ? (outletStockMap.get(r.id) ?? 0) > 0
+            ? "Tersedia"
+            : "Habis"
+          : null,
+      };
+    }),
   });
 
   const responder = params.aiResponder ?? callGeminiChatResponder;
