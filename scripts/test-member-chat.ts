@@ -22,6 +22,7 @@ import {
   startNewMemberChatSession,
   updateOutletSmPhone,
   type MemberChatAiResponder,
+  type MemberChatContext,
 } from "../src/lib/member-chat";
 import type { SendTemplateOptions, SendTemplateResult } from "../src/lib/whatsapp";
 
@@ -48,7 +49,7 @@ async function runPureSeamTests() {
   );
 
   // 1b. Prompt builder mencakup konteks Brand, Outlet, aturan poin dinamis, alur sistem lengkap, dan katalog reward
-  const prompt = buildMemberChatSystemPrompt({
+  const sampleContext: MemberChatContext = {
     brandName: "Kopi Nuri Indonesia",
     branchName: "Kopi Nuri Concat",
     branchAddress: "Jl. Kaliurang KM 6",
@@ -120,7 +121,8 @@ async function runPureSeamTests() {
         merchStockStatus: "Habis",
       },
     ],
-  });
+  };
+  const prompt = buildMemberChatSystemPrompt(sampleContext);
   assert.ok(prompt.includes("Kopi Nuri Indonesia"), "Prompt harus menyebut Brand");
   assert.ok(prompt.includes("Kopi Nuri Concat"), "Prompt harus menyebut Outlet");
   assert.ok(prompt.includes("Kopi Nuri Gejayan"), "Prompt harus memuat daftar Outlet aktif Brand");
@@ -198,19 +200,255 @@ async function runPureSeamTests() {
   assert.equal(parsedInvalid.reply, "not-json-plain-text");
   assert.equal(parsedInvalid.needsEscalation, false);
 
-  // 1d. Fallback aman ketika GEMINI_API_KEY kosong
+  const parsedEmpty = parseGeminiChatResponse("   ");
+  assert.equal(
+    parsedEmpty.needsEscalation,
+    false,
+    "Respons kosong tidak boleh memicu eskalasi otomatis"
+  );
+  assert.equal(parsedEmpty.escalationReason, null);
+  assert.ok(
+    parsedEmpty.reply.includes("Hubungi SM Outlet"),
+    "Pesan gangguan sementara harus menyarankan tombol Hubungi SM Outlet"
+  );
+
+  // 1c-2. Isolasi gangguan teknis Gemini API (HTTP error, network error, timeout, respons kosong)
+  const prevKeyForErrorTest = process.env.GEMINI_API_KEY;
+  const originalFetch = globalThis.fetch;
+  process.env.GEMINI_API_KEY = "test-gemini-key";
+  try {
+    // HTTP error (e.g. 500 / 429)
+    globalThis.fetch = (async () =>
+      new Response("Internal Error", { status: 500 })) as typeof fetch;
+    const httpErrRes = await callGeminiChatResponder({
+      systemPrompt: prompt,
+      history: [],
+      userMessage: "Bagaimana cara dapat poin?",
+    });
+    assert.equal(httpErrRes.needsEscalation, false, "HTTP error tidak boleh eskalasi otomatis");
+    assert.equal(httpErrRes.escalationReason, null);
+    assert.ok(
+      httpErrRes.reply.includes("Hubungi SM Outlet"),
+      "HTTP error harus menyarankan coba ulang atau Hubungi SM Outlet"
+    );
+
+    // Network error
+    globalThis.fetch = (async () => {
+      throw new Error("ECONNRESET");
+    }) as typeof fetch;
+    const netErrRes = await callGeminiChatResponder({
+      systemPrompt: prompt,
+      history: [],
+      userMessage: "Bagaimana cara dapat poin?",
+    });
+    assert.equal(netErrRes.needsEscalation, false, "Network error tidak boleh eskalasi otomatis");
+    assert.equal(netErrRes.escalationReason, null);
+
+    // Timeout
+    globalThis.fetch = (async () => {
+      const timeoutErr = new Error("The operation timed out");
+      timeoutErr.name = "TimeoutError";
+      throw timeoutErr;
+    }) as typeof fetch;
+    const timeoutRes = await callGeminiChatResponder({
+      systemPrompt: prompt,
+      history: [],
+      userMessage: "Bagaimana cara dapat poin?",
+    });
+    assert.equal(timeoutRes.needsEscalation, false, "Timeout tidak boleh eskalasi otomatis");
+    assert.equal(timeoutRes.escalationReason, null);
+
+    // Empty candidate response
+    globalThis.fetch = (async () =>
+      new Response(JSON.stringify({ candidates: [{ content: { parts: [{ text: "  " }] } }] }), {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      })) as typeof fetch;
+    const emptyBodyRes = await callGeminiChatResponder({
+      systemPrompt: prompt,
+      history: [],
+      userMessage: "Bagaimana cara dapat poin?",
+    });
+    assert.equal(emptyBodyRes.needsEscalation, false, "Respons kosong tidak boleh eskalasi otomatis");
+    assert.equal(emptyBodyRes.escalationReason, null);
+  } finally {
+    globalThis.fetch = originalFetch;
+    if (prevKeyForErrorTest === undefined) {
+      delete process.env.GEMINI_API_KEY;
+    } else {
+      process.env.GEMINI_API_KEY = prevKeyForErrorTest;
+    }
+  }
+
+  // 1d. Fallback FAQ lokal berbasis konteks dinamis ketika GEMINI_API_KEY kosong
   const prevKey = process.env.GEMINI_API_KEY;
   delete process.env.GEMINI_API_KEY;
   try {
+    const askLocalFaq = (userMessage: string) =>
+      callGeminiChatResponder({
+        systemPrompt: prompt,
+        history: [],
+        userMessage,
+        context: sampleContext,
+      });
+
+    // Poin & pembulatan & saldo dinamis
+    const pointsFaq = await askLocalFaq("Bagaimana cara mendapatkan poin dan berapa saldo poin saya?");
+    assert.equal(pointsFaq.needsEscalation, false, "FAQ poin tidak boleh auto-eskalasi");
+    assert.equal(pointsFaq.escalationReason, null);
+    assert.ok(
+      pointsFaq.reply.includes("15.000") && pointsFaq.reply.includes("7 poin"),
+      "FAQ poin harus memakai angka dinamis dari Setting"
+    );
+    assert.ok(pointsFaq.reply.includes("250 poin"), "FAQ poin harus menampilkan Saldo Poin saat ini");
+
+    // Kebingungan pembulatan (bukan insiden)
+    const roundingFaq = await askLocalFaq("Kenapa belanja Rp 8.000 di bawah kelipatan tidak dapat poin?");
+    assert.equal(roundingFaq.needsEscalation, false, "Kebingungan pembulatan tidak boleh auto-eskalasi");
+    assert.ok(roundingFaq.reply.includes("15.000"), "FAQ pembulatan harus menyebut kelipatan dinamis");
+
+    // Bonus daftar dinamis
+    const bonusFaq = await askLocalFaq("Berapa bonus daftar member baru?");
+    assert.equal(bonusFaq.needsEscalation, false, "FAQ bonus daftar tidak boleh auto-eskalasi");
+    assert.ok(bonusFaq.reply.includes("25 poin"), "FAQ bonus daftar harus memakai signup_bonus dinamis");
+
+    // Level Member (Perolehan Poin vs Saldo Poin & tidak turun)
+    const levelFaq = await askLocalFaq("Apa bedanya Perolehan Poin dan Saldo Poin untuk Level Member?");
+    assert.equal(levelFaq.needsEscalation, false, "FAQ Level Member tidak boleh auto-eskalasi");
+    assert.ok(
+      levelFaq.reply.includes("Silver") &&
+        levelFaq.reply.includes("600") &&
+        levelFaq.reply.includes("1.800"),
+      "FAQ Level Member harus memakai ambang dinamis dan level Member"
+    );
+    assert.ok(
+      levelFaq.reply.includes("Perolehan Poin") && /tidak.*turun/i.test(levelFaq.reply),
+      "FAQ Level Member harus menjelaskan Perolehan Poin dan level tidak turun"
+    );
+
+    // QR Member statis
+    const qrFaq = await askLocalFaq("Bagaimana cara pakai QR Kartu Member saat bayar?");
+    assert.equal(qrFaq.needsEscalation, false, "FAQ QR Member tidak boleh auto-eskalasi");
+    assert.ok(
+      qrFaq.reply.includes("Beranda") && /statis/i.test(qrFaq.reply) && /kasir/i.test(qrFaq.reply),
+      "FAQ QR Member harus menjelaskan QR statis di tab Beranda"
+    );
+
+    // Voucher mandiri vs Penukaran kasir
+    const voucherFaq = await askLocalFaq("Bagaimana cara buat dan batalkan Voucher mandiri?");
+    assert.equal(voucherFaq.needsEscalation, false, "FAQ Voucher tidak boleh auto-eskalasi");
+    assert.ok(
+      voucherFaq.reply.includes("UNUSED") &&
+        voucherFaq.reply.includes("Voucher") &&
+        voucherFaq.reply.includes("Penukaran"),
+      "FAQ Voucher harus menjelaskan alur Voucher UNUSED, pembatalan, dan beda Penukaran kasir"
+    );
+
+    // Kebingungan saldo berkurang setelah buat Voucher
+    const lockedFaq = await askLocalFaq("Kenapa saldo poin saya berkurang setelah buat voucher?");
+    assert.equal(lockedFaq.needsEscalation, false, "Kebingungan poin terkunci Voucher tidak boleh auto-eskalasi");
+    assert.ok(lockedFaq.reply.includes("Voucher"), "Harus menjelaskan mekanisme Voucher");
+
+    // Paket 1.000 Poin & item khusus opsi paket
+    const bundleFaq = await askLocalFaq("Bagaimana cara menukar Paket 1.000 Poin?");
+    assert.equal(bundleFaq.needsEscalation, false, "FAQ Paket tidak boleh auto-eskalasi");
+    assert.ok(
+      bundleFaq.reply.includes("Paket 1.000 Poin") &&
+        bundleFaq.reply.includes("3 komponen") &&
+        bundleFaq.reply.includes("Kentang Goreng Paket"),
+      "FAQ Paket harus menjelaskan Paket 3 komponen dan contoh item khusus opsi paket dari konteks"
+    );
+
+    // Daftar Reward & stok merchandise Outlet
+    const rewardFaq = await askLocalFaq("Apa saja daftar Reward yang tersedia dan stok Tumbler?");
+    assert.equal(rewardFaq.needsEscalation, false, "FAQ daftar Reward tidak boleh auto-eskalasi");
+    assert.ok(
+      rewardFaq.reply.includes("Es Kopi Susu Nuri") &&
+        rewardFaq.reply.includes("120 poin") &&
+        rewardFaq.reply.includes("Tumbler Kopi Nuri") &&
+        rewardFaq.reply.includes("Tersedia") &&
+        rewardFaq.reply.includes("Kaos Kopi Nuri") &&
+        rewardFaq.reply.includes("Habis"),
+      "FAQ daftar Reward harus memuat item aktif dan status stok merch Outlet"
+    );
+
+    // Daftar Outlet aktif & isolasi Brand
+    const outletFaq = await askLocalFaq("Outlet mana saja yang aktif untuk Kopi Nuri?");
+    assert.equal(outletFaq.needsEscalation, false, "FAQ daftar Outlet tidak boleh auto-eskalasi");
+    assert.ok(
+      outletFaq.reply.includes("Kopi Nuri Concat") &&
+        outletFaq.reply.includes("Kopi Nuri Gejayan") &&
+        outletFaq.reply.includes("Kopi Nuri Indonesia"),
+      "FAQ Outlet harus memuat daftar Outlet aktif Brand dan info isolasi Brand"
+    );
+
+    // Profil / Google / WhatsApp
+    const profileFaq = await askLocalFaq("Bagaimana cara ganti nomor WhatsApp di Profil atau berhenti pesan WA?");
+    assert.equal(profileFaq.needsEscalation, false, "FAQ Profil/Google/WA tidak boleh auto-eskalasi");
+    assert.ok(
+      profileFaq.reply.includes("Profil") &&
+        profileFaq.reply.includes("Google") &&
+        profileFaq.reply.includes("STOP") &&
+        profileFaq.reply.includes("5 hari") &&
+        profileFaq.reply.includes("10 hari"),
+      "FAQ Profil/WA harus menjelaskan edit di tab Profil, email Google terkunci, STOP, dan jeda dinamis"
+    );
+
+    // Pertanyaan di luar data sistem / tidak dikenali -> sopan tanpa mengunci sesi
+    const unknownFaq = await askLocalFaq("Berapa harga es kopi susu dan jam berapa outlet buka?");
+    assert.equal(unknownFaq.needsEscalation, false, "Pertanyaan di luar data sistem tidak boleh auto-eskalasi");
+    assert.equal(unknownFaq.escalationReason, null);
+    assert.ok(
+      unknownFaq.reply.includes("Hubungi SM Outlet"),
+      "Pertanyaan di luar data sistem harus menyarankan tombol manual Hubungi SM Outlet"
+    );
+
+    const unrecognizedFaq = await askLocalFaq("Kapan ada acara live music minggu depan?");
+    assert.equal(unrecognizedFaq.needsEscalation, false, "Pertanyaan umum tidak dikenali tidak boleh mengunci sesi");
+    assert.ok(unrecognizedFaq.reply.includes("Hubungi SM Outlet"));
+
+    const buttonQuestionFaq = await askLocalFaq("Apa fungsi tombol Hubungi SM Outlet?");
+    assert.equal(buttonQuestionFaq.needsEscalation, false, "Bertanya fungsi tombol tidak boleh auto-eskalasi");
+
+    // Keluhan operasional nyata -> tetap eskalasi
+    const missingPointsEsc = await askLocalFaq(
+      "Kemarin saya belanja Rp 50.000 dan sudah scan QR tetapi poin belum masuk."
+    );
+    assert.equal(missingPointsEsc.needsEscalation, true, "Poin belum masuk setelah scan QR harus eskalasi");
+    assert.ok(missingPointsEsc.escalationReason);
+
+    const voucherFailEsc = await askLocalFaq("Voucher saya gagal ditukar dan ditolak di kasir.");
+    assert.equal(voucherFailEsc.needsEscalation, true, "Kendala voucher di kasir harus eskalasi");
+
+    const hygieneEsc = await askLocalFaq("Meja di area luar kotor sekali.");
+    assert.equal(hygieneEsc.needsEscalation, true, "Keluhan kebersihan outlet harus eskalasi");
+
+    // Permintaan eksplisit menghubungi Store Manager -> tetap eskalasi
+    const explicitSm1 = await askLocalFaq("Tolong hubungkan saya dengan Store Manager outlet sekarang.");
+    assert.equal(explicitSm1.needsEscalation, true, "Permintaan eksplisit ke SM harus eskalasi");
+    assert.ok(explicitSm1.escalationReason);
+
+    const explicitSm2 = await askLocalFaq("Saya minta dihubungi SM ya.");
+    assert.equal(explicitSm2.needsEscalation, true, "Permintaan dihubungi SM harus eskalasi");
+
+    // Kompatibilitas pemanggilan tanpa context
+    const noCtxRes = await callGeminiChatResponder({
+      systemPrompt: prompt,
+      history: [],
+      userMessage: "Berapa bonus daftar member baru?",
+    });
+    assert.equal(noCtxRes.needsEscalation, false);
+
     const fallbackRes = await callGeminiChatResponder({
       systemPrompt: prompt,
       history: [],
       userMessage: "Kopi saya tertukar tadi pagi",
+      context: sampleContext,
     });
     assert.equal(
       fallbackRes.needsEscalation,
       true,
-      "Jika GEMINI_API_KEY kosong, harus fallback aman dengan needsEscalation=true"
+      "Keluhan operasional nyata saat GEMINI_API_KEY kosong harus tetap menandai needsEscalation=true"
     );
     assert.ok(
       fallbackRes.reply.length > 10,
@@ -627,6 +865,62 @@ async function runDbIntegrationTests() {
       waCalls[0].options?.customBody?.includes("meja kotor"),
       "Ringkasan pesan WA manual harus menyertakan isi percakapan terakhir"
     );
+
+    // 2e. Simulasi kegagalan API Gemini lewat sendMemberChatMessage -> sesi tetap OPEN, 0 panggilan WA
+    waCalls = [];
+    const prevDbGeminiKey = process.env.GEMINI_API_KEY;
+    const origDbFetch = globalThis.fetch;
+    process.env.GEMINI_API_KEY = "test-db-gemini-key";
+    globalThis.fetch = (async () =>
+      new Response("Service Unavailable", { status: 503 })) as typeof fetch;
+    try {
+      await new Promise((r) => setTimeout(r, 2100));
+      const resTechErr = await sendMemberChatMessage({
+        memberId: member.id,
+        message: "Bagaimana cara pakai QR Member?",
+        waSender: spyWaSender,
+      });
+      assert.equal(resTechErr.session.status, "OPEN", "Error teknis Gemini harus menjaga sesi tetap OPEN");
+      assert.equal(resTechErr.escalated, false);
+      assert.equal(waCalls.length, 0, "Error teknis Gemini tidak boleh mengirim WA ke SM");
+
+      // 2f. GEMINI_API_KEY kosong + pertanyaan dasar -> dijawab FAQ lokal dinamis, sesi tetap OPEN, 0 WA
+      delete process.env.GEMINI_API_KEY;
+      await new Promise((r) => setTimeout(r, 2100));
+      const resLocalFaq = await sendMemberChatMessage({
+        memberId: member.id,
+        message: "Apa saja daftar Reward yang tersedia?",
+        waSender: spyWaSender,
+      });
+      assert.equal(resLocalFaq.session.status, "OPEN", "FAQ lokal harus menjaga sesi tetap OPEN");
+      assert.equal(resLocalFaq.escalated, false);
+      assert.equal(waCalls.length, 0, "FAQ lokal tidak boleh mengirim WA ke SM");
+      const lastAiMsg = resLocalFaq.session.messages
+        .filter((m) => m.sender === "AI")
+        .at(-1);
+      assert.ok(
+        lastAiMsg?.content.includes(`${testRewardPrefix} Tumbler Uji`),
+        "FAQ lokal melalui sendMemberChatMessage harus memakai katalog Reward dinamis"
+      );
+
+      // 2g. GEMINI_API_KEY kosong + permintaan eksplisit ke SM -> eskalasi WA SM
+      await new Promise((r) => setTimeout(r, 2100));
+      const resLocalEsc = await sendMemberChatMessage({
+        memberId: member.id,
+        message: "Tolong hubungkan saya dengan Store Manager outlet.",
+        waSender: spyWaSender,
+      });
+      assert.equal(resLocalEsc.session.status, "ESCALATED");
+      assert.equal(resLocalEsc.escalated, true);
+      assert.equal(waCalls.length, 1);
+    } finally {
+      globalThis.fetch = origDbFetch;
+      if (prevDbGeminiKey === undefined) {
+        delete process.env.GEMINI_API_KEY;
+      } else {
+        process.env.GEMINI_API_KEY = prevDbGeminiKey;
+      }
+    }
 
     console.log("✓ Semua pengujian integrasi DB lulus");
   } finally {
