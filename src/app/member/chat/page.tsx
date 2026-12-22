@@ -61,9 +61,10 @@ interface MemberChatData {
 }
 
 const QUICK_PROMPTS = [
-  "Bagaimana cara mendapatkan dan menukar poin?",
-  "Reward apa saja yang tersedia saat ini?",
-  "Saya ingin memberi saran untuk outlet ini",
+  "Cara kumpul poin & pakai Voucher?",
+  "Apa syarat naik Level Member?",
+  "Daftar Reward & stok Outlet ini?",
+  "Saya ingin beri saran untuk Outlet",
 ];
 
 function formatChatTime(d: string | Date): string {
@@ -263,14 +264,16 @@ export default function MemberChatPage() {
                 <div className="w-9 h-9 rounded-[12px] bg-[var(--mint)] text-[var(--brand)] flex items-center justify-center flex-shrink-0">
                   <Bot className="w-5 h-5" />
                 </div>
-                <div className="space-y-1">
+                <div className="min-w-0 space-y-1">
                   <h2 className="text-[14px] font-extrabold text-[var(--ink)]">
                     Halo, {data?.member.name}!
                   </h2>
                   <p className="text-[12.5px] text-[var(--mut)] leading-relaxed">
-                    Kirim saran, kritik, masukan, atau pertanyaan seputar poin &amp; reward{" "}
-                    <b>{data?.brand.name}</b>. Jika perlu tindak lanjut langsung, percakapan akan
-                    diteruskan ke WhatsApp Store Manager <b>{data?.branch.name}</b>.
+                    Asisten AI <b>{data?.brand.name}</b> siap menjawab instan seputar cara kumpul
+                    poin, alur <b>Voucher</b>, syarat <b>Level Member</b>, daftar <b>Reward</b>{" "}
+                    &amp; stok <b>Outlet</b>, hingga menerima saran atau masukan untuk{" "}
+                    <b>{data?.branch.name}</b>. Butuh bantuan langsung? Tekan{" "}
+                    <b>Hubungi SM Outlet</b> untuk terhubung ke WhatsApp Store Manager.
                   </p>
                 </div>
               </div>
@@ -282,7 +285,7 @@ export default function MemberChatPage() {
                     type="button"
                     onClick={() => handleSend(q)}
                     disabled={isPending}
-                    className="text-left text-[12px] font-medium bg-[var(--in)] hover:bg-[var(--mint)]/60 border border-[var(--line)] text-[var(--ink)] rounded-[12px] px-3 py-2.5 min-h-[42px] transition-colors cursor-pointer disabled:opacity-50"
+                    className="max-w-full text-left text-[12px] font-medium leading-snug bg-[var(--in)] hover:bg-[var(--mint)]/60 border border-[var(--line)] text-[var(--ink)] rounded-[12px] px-3 py-2.5 min-h-[42px] transition-colors cursor-pointer disabled:opacity-50 break-words"
                   >
                     {q}
                   </button>
