@@ -49,15 +49,10 @@ import {
   GmOutletRankingSummaryCard,
   SmOutletRankingCard,
 } from "@/components/admin/outlet-ranking-cards";
+import { type TopMemberItem } from "@/components/admin/top-members-card";
+import { type RecentActivityItem } from "@/components/admin/recent-activities-card";
 import {
-  TopMembersCard,
-  type TopMemberItem,
-} from "@/components/admin/top-members-card";
-import {
-  RecentActivitiesCard,
-  type RecentActivityItem,
-} from "@/components/admin/recent-activities-card";
-import {
+  RotatingRecentActivityCard,
   RotatingTopMemberCard,
   RotatingTopSmCard,
 } from "@/components/admin/top-rotating-cards";
@@ -454,9 +449,9 @@ export function DashboardClient({ data }: { data: DashboardData }) {
     <div>
       <PageHeader
         title={isGM ? "Dashboard General Manager" : "Dashboard Outlet"}
-        titleClassName="text-[25px] md:text-[31px] font-bold tracking-[-0.025em] text-[var(--ink)] leading-[1.2] truncate"
+        titleClassName="text-[18px] sm:text-[22px] lg:text-[31px] font-bold tracking-[-0.025em] text-[var(--ink)] leading-[1.2] truncate"
         actions={
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2 w-full lg:w-auto">
             {isGM && (
               <>
                 <ScopePopoverDropdown
@@ -479,7 +474,7 @@ export function DashboardClient({ data }: { data: DashboardData }) {
             )}
             <Link
               href={laporanHref}
-              className="inline-flex items-center gap-2 bg-[var(--btn)] text-white rounded-[12px] px-3.5 py-2 text-[13px] font-semibold hover:opacity-95 transition-opacity"
+              className="inline-flex items-center justify-center gap-2 min-h-[44px] lg:min-h-0 bg-[var(--btn)] text-white rounded-[12px] px-3.5 py-2 text-[13px] font-semibold hover:opacity-95 transition-opacity"
             >
               Buka laporan &amp; export
             </Link>
@@ -490,10 +485,10 @@ export function DashboardClient({ data }: { data: DashboardData }) {
       {/* Filter Periode Terpadu (Harian / Mingguan / Bulanan / Dari–Sampai) */}
       <section
         aria-label="Filter periode dashboard"
-        className="mb-4 bg-[var(--card)] border border-[var(--line)] rounded-[18px] px-4 py-3 flex flex-wrap items-center justify-between gap-3"
+        className="mb-3.5 sm:mb-4 bg-[var(--card)] border border-[var(--line)] rounded-[18px] p-3 sm:px-4 sm:py-3 flex flex-wrap items-center justify-between gap-2.5 sm:gap-3"
         style={{ boxShadow: "var(--sh)" }}
       >
-        <div className="flex flex-wrap items-center gap-2.5">
+        <div className="flex flex-wrap items-center gap-2.5 w-full sm:w-auto min-w-0">
           <SegmentedControl
             options={PERIOD_OPTIONS}
             value={activePeriodTab}
@@ -502,31 +497,31 @@ export function DashboardClient({ data }: { data: DashboardData }) {
           {activePeriodTab === "CUSTOM" && (
             <form
               onSubmit={handleCustomRangeSubmit}
-              className="flex flex-wrap items-center gap-2"
+              className="grid grid-cols-1 min-[380px]:grid-cols-2 sm:flex sm:flex-wrap items-end gap-2 w-full sm:w-auto"
             >
-              <label className="inline-flex items-center gap-1.5 text-[12px] font-medium text-[var(--mut)]">
+              <label className="grid sm:inline-flex sm:items-center gap-1 sm:gap-1.5 text-[11.5px] sm:text-[12px] font-medium text-[var(--mut)] min-w-0">
                 <span>Dari</span>
                 <input
                   type="date"
                   value={customFrom}
                   onChange={(e) => setCustomFrom(e.target.value)}
                   required
-                  className="rounded-[10px] border border-[var(--line)] bg-[var(--in)] px-2.5 py-1.5 text-[12.5px] font-medium text-[var(--ink)] tabular-nums"
+                  className="w-full sm:w-auto min-w-0 min-h-[40px] sm:min-h-[38px] rounded-[10px] border border-[var(--line)] bg-[var(--in)] px-2.5 py-1.5 text-[12.5px] font-medium text-[var(--ink)] tabular-nums"
                 />
               </label>
-              <label className="inline-flex items-center gap-1.5 text-[12px] font-medium text-[var(--mut)]">
+              <label className="grid sm:inline-flex sm:items-center gap-1 sm:gap-1.5 text-[11.5px] sm:text-[12px] font-medium text-[var(--mut)] min-w-0">
                 <span>Sampai</span>
                 <input
                   type="date"
                   value={customTo}
                   onChange={(e) => setCustomTo(e.target.value)}
                   required
-                  className="rounded-[10px] border border-[var(--line)] bg-[var(--in)] px-2.5 py-1.5 text-[12.5px] font-medium text-[var(--ink)] tabular-nums"
+                  className="w-full sm:w-auto min-w-0 min-h-[40px] sm:min-h-[38px] rounded-[10px] border border-[var(--line)] bg-[var(--in)] px-2.5 py-1.5 text-[12.5px] font-medium text-[var(--ink)] tabular-nums"
                 />
               </label>
               <button
                 type="submit"
-                className="rounded-[10px] bg-[var(--btn)] text-white px-3 py-1.5 text-[12.5px] font-semibold hover:opacity-95 transition-opacity cursor-pointer"
+                className="min-[380px]:col-span-2 sm:col-span-1 min-h-[42px] sm:min-h-0 rounded-[10px] bg-[var(--btn)] text-white px-3.5 py-2 sm:py-1.5 text-[12.5px] font-semibold hover:opacity-95 transition-opacity cursor-pointer"
               >
                 Terapkan
               </button>
@@ -534,9 +529,9 @@ export function DashboardClient({ data }: { data: DashboardData }) {
           )}
         </div>
 
-        <div className="inline-flex items-center gap-1.5 text-[12px] font-medium text-[var(--mut)] tabular-nums">
-          <Calendar size={14} className="text-[var(--brand)] shrink-0" />
-          <span>
+        <div className="flex items-start sm:items-center gap-1.5 text-[12px] font-medium text-[var(--mut)] tabular-nums min-w-0">
+          <Calendar size={14} className="text-[var(--brand)] shrink-0 mt-0.5 sm:mt-0" />
+          <span className="min-w-0 break-words">
             Periode:{" "}
             <strong className="font-semibold text-[var(--ink)]">
               {period.label}
@@ -549,23 +544,21 @@ export function DashboardClient({ data }: { data: DashboardData }) {
         </div>
       </section>
 
-      {/* Bento Grid Metrik Utama: Kiri (Total member) + Tengah (3 Metrik) + Kanan (Top 5 SM & Member Rotating khusus GM) */}
-      <section className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
+      {/* Bento Grid Metrik Utama: 1 col (<768px) -> 2 col (768px–1279px) -> 3 col (1280px+) */}
+      <section className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-12 gap-4 items-stretch">
         {/* Kolom Kiri: Total member */}
         <div
-          className={`${
-            isGM ? "lg:col-span-4" : "lg:col-span-5"
-          } bg-[var(--card)] border border-[var(--line)] rounded-[20px] p-4 flex flex-col justify-between gap-4 min-w-0`}
+          className="md:col-span-1 xl:col-span-4 bg-[var(--card)] border border-[var(--line)] rounded-[20px] p-4 flex flex-col justify-between gap-4 min-w-0"
           style={{ boxShadow: "var(--sh)" }}
         >
           <div className="space-y-3">
             <div className="flex items-start justify-between gap-2">
-              <div>
+              <div className="min-w-0">
                 <span className="text-[13px] font-medium text-[var(--mut)]">
                   Total member
                 </span>
                 <div className="flex flex-wrap items-baseline gap-2.5 mt-1.5">
-                  <span className="text-[31px] font-bold tracking-[-0.025em] leading-none text-[var(--ink)] tabular-nums">
+                  <span className="text-[28px] min-[360px]:text-[31px] font-bold tracking-[-0.025em] leading-none text-[var(--ink)] tabular-nums">
                     {kpis.totalMembers.toLocaleString("id-ID")}
                   </span>
                   <span
@@ -601,22 +594,22 @@ export function DashboardClient({ data }: { data: DashboardData }) {
             <div className="grid grid-cols-2 gap-2">
               <Link
                 href="/admin/member"
-                className="inline-flex items-center justify-center gap-1.5 rounded-full bg-[#0D3B22] hover:bg-[#144E2F] text-white px-3 py-2 text-[12.5px] font-semibold transition-colors"
+                className="inline-flex items-center justify-center gap-1.5 min-h-[40px] sm:min-h-0 rounded-full bg-[#0D3B22] hover:bg-[#144E2F] text-white px-2.5 sm:px-3 py-2 text-[12px] sm:text-[12.5px] font-semibold transition-colors whitespace-nowrap"
               >
-                <Users size={13.5} aria-hidden="true" />
+                <Users size={13.5} aria-hidden="true" className="shrink-0" />
                 <span>Data member</span>
               </Link>
               <Link
                 href={laporanHref}
-                className="inline-flex items-center justify-center gap-1.5 rounded-full bg-[#F8FAFC] hover:bg-[var(--in)] border border-[#E2E8F0] text-[var(--ink)] px-3 py-2 text-[12.5px] font-semibold transition-colors"
+                className="inline-flex items-center justify-center gap-1.5 min-h-[40px] sm:min-h-0 rounded-full bg-[#F8FAFC] hover:bg-[var(--in)] border border-[#E2E8F0] text-[var(--ink)] px-2.5 sm:px-3 py-2 text-[12px] sm:text-[12.5px] font-semibold transition-colors whitespace-nowrap"
               >
-                <FileSpreadsheet size={13.5} aria-hidden="true" />
+                <FileSpreadsheet size={13.5} aria-hidden="true" className="shrink-0" />
                 <span>Export laporan</span>
               </Link>
             </div>
           </div>
 
-          <div className="rounded-[14px] bg-[#F8FAFC] border border-[#E2E8F0] p-3">
+          <div className="rounded-[14px] bg-[#F8FAFC] border border-[#E2E8F0] p-2.5 sm:p-3">
             <div className="flex items-center justify-between gap-2 text-[11.5px] mb-2">
               <span className="font-semibold text-[var(--ink)]">
                 Ringkasan member
@@ -625,35 +618,35 @@ export function DashboardClient({ data }: { data: DashboardData }) {
                 {kpis.totalMembers.toLocaleString("id-ID")} terdaftar
               </span>
             </div>
-            <dl className="grid grid-cols-3 gap-2">
-              <div className="rounded-[10px] bg-[var(--card)] border border-[var(--line)] px-2.5 py-2 min-w-0">
+            <dl className="grid grid-cols-3 gap-1.5 sm:gap-2">
+              <div className="rounded-[10px] bg-[var(--card)] border border-[var(--line)] px-2 sm:px-2.5 py-2 min-w-0">
                 <dt className="text-[11px] text-[var(--mut)] truncate">Aktif</dt>
-                <dd className="text-[14.5px] font-bold text-[var(--ink)] tabular-nums mt-0.5">
+                <dd className="text-[13.5px] sm:text-[14.5px] font-bold text-[var(--ink)] tabular-nums mt-0.5 truncate">
                   {kpis.activeMembers.toLocaleString("id-ID")}
                 </dd>
-                <div className="text-[10.5px] font-medium text-[var(--brand)]">
+                <div className="text-[10px] sm:text-[10.5px] font-medium text-[var(--brand)] truncate">
                   Terverifikasi
                 </div>
               </div>
-              <div className="rounded-[10px] bg-[var(--card)] border border-[var(--line)] px-2.5 py-2 min-w-0">
+              <div className="rounded-[10px] bg-[var(--card)] border border-[var(--line)] px-2 sm:px-2.5 py-2 min-w-0">
                 <dt className="text-[11px] text-[var(--mut)] truncate">
                   Periode ini
                 </dt>
-                <dd className="text-[14.5px] font-bold text-[var(--ink)] tabular-nums mt-0.5">
+                <dd className="text-[13.5px] sm:text-[14.5px] font-bold text-[var(--ink)] tabular-nums mt-0.5 truncate">
                   +{kpis.newMembersInPeriod.toLocaleString("id-ID")}
                 </dd>
-                <div className="text-[10.5px] font-medium text-[var(--mut)] truncate">
+                <div className="text-[10px] sm:text-[10.5px] font-medium text-[var(--mut)] truncate">
                   {period.label}
                 </div>
               </div>
-              <div className="rounded-[10px] bg-[var(--card)] border border-[var(--line)] px-2.5 py-2 min-w-0">
+              <div className="rounded-[10px] bg-[var(--card)] border border-[var(--line)] px-2 sm:px-2.5 py-2 min-w-0">
                 <dt className="text-[11px] text-[var(--mut)] truncate">
                   7 hari
                 </dt>
-                <dd className="text-[14.5px] font-bold text-[var(--ink)] tabular-nums mt-0.5">
+                <dd className="text-[13.5px] sm:text-[14.5px] font-bold text-[var(--ink)] tabular-nums mt-0.5 truncate">
                   +{kpis.newMembersThisWeek.toLocaleString("id-ID")}
                 </dd>
-                <div className="text-[10.5px] font-medium text-[var(--mut)]">
+                <div className="text-[10px] sm:text-[10.5px] font-medium text-[var(--mut)] truncate">
                   Terakhir
                 </div>
               </div>
@@ -663,24 +656,22 @@ export function DashboardClient({ data }: { data: DashboardData }) {
 
         {/* Kolom Tengah: Wadah 3 Metrik Utama (1 Kartu Panjang + 2 Kotak Bawah) */}
         <div
-          className={`${
-            isGM ? "lg:col-span-5" : "lg:col-span-7"
-          } bg-[var(--card)] border border-[var(--line)] rounded-[20px] p-4 flex flex-col justify-between min-w-0`}
+          className="md:col-span-2 md:order-3 xl:order-none xl:col-span-5 bg-[var(--card)] border border-[var(--line)] rounded-[20px] p-4 flex flex-col justify-between min-w-0"
           style={{ boxShadow: "var(--sh)" }}
         >
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 h-full">
             {/* Baris Atas (col-span-2): Transaksi Member Highlight #0D3B22 */}
-            <div className="sm:col-span-2 rounded-[16px] bg-gradient-to-br from-[#0D3B22] via-[#124628] to-[#175430] border border-[#1E6B35] p-4 text-white flex flex-col justify-between gap-3">
+            <div className="sm:col-span-2 rounded-[16px] bg-gradient-to-br from-[#0D3B22] via-[#124628] to-[#175430] border border-[#1E6B35] p-3.5 sm:p-4 text-white flex flex-col justify-between gap-3">
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0">
                   <span className="text-[13px] font-medium text-[#D5EAD9]">
                     Transaksi Member
                   </span>
                   <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 mt-1">
-                    <div className="text-[26px] font-bold tracking-[-0.025em] leading-tight text-white tabular-nums">
+                    <div className="text-[22px] min-[360px]:text-[26px] font-bold tracking-[-0.025em] leading-tight text-white tabular-nums">
                       {kpis.periodTransactionCount.toLocaleString("id-ID")} transaksi
                     </div>
-                    <div className="text-[13px] font-semibold text-[#DDF3E4] tabular-nums">
+                    <div className="text-[12.5px] sm:text-[13px] font-semibold text-[#DDF3E4] tabular-nums">
                       Total belanja {formatRupiah(kpis.periodOmzet)}
                     </div>
                   </div>
@@ -700,7 +691,7 @@ export function DashboardClient({ data }: { data: DashboardData }) {
                   trackClassName="bg-white/15"
                   ariaLabel="Proporsi transaksi member per shift Pagi, Siang, Malam"
                 />
-                <div className="grid grid-cols-3 gap-2 text-[11px] leading-tight">
+                <div className="grid grid-cols-3 gap-1.5 sm:gap-2 text-[11px] leading-tight">
                   {shiftSegments.map((s) => (
                     <div key={s.key} className="min-w-0">
                       <div className="flex items-center gap-1.5 font-medium text-[#C3E2CD]">
@@ -713,7 +704,7 @@ export function DashboardClient({ data }: { data: DashboardData }) {
                         </span>
                       </div>
                       <div
-                        className="text-[12px] font-semibold tabular-nums text-white truncate mt-0.5 pl-3.5"
+                        className="text-[11.5px] sm:text-[12px] font-semibold tabular-nums text-white truncate mt-0.5 pl-3.5"
                         title={formatRupiah(s.value)}
                       >
                         {formatCompactRupiah(s.value)}
@@ -739,7 +730,7 @@ export function DashboardClient({ data }: { data: DashboardData }) {
               </div>
 
               <div className="flex items-center justify-between gap-2 min-w-0">
-                <div className="text-[22px] font-bold tracking-[-0.02em] leading-tight text-[var(--ink)] tabular-nums truncate">
+                <div className="text-[20px] min-[360px]:text-[22px] font-bold tracking-[-0.02em] leading-tight text-[var(--ink)] tabular-nums truncate">
                   {kpis.pointsCirculating.toLocaleString("id-ID")} poin
                 </div>
                 <div className="shrink-0">
@@ -771,7 +762,7 @@ export function DashboardClient({ data }: { data: DashboardData }) {
               </div>
 
               <div className="flex items-center justify-between gap-2 min-w-0">
-                <div className="text-[22px] font-bold tracking-[-0.02em] leading-tight text-[var(--ink)] tabular-nums truncate">
+                <div className="text-[20px] min-[360px]:text-[22px] font-bold tracking-[-0.02em] leading-tight text-[var(--ink)] tabular-nums truncate">
                   {kpis.pointsRedeemed.toLocaleString("id-ID")} poin
                 </div>
                 <div className="shrink-0">
@@ -793,33 +784,30 @@ export function DashboardClient({ data }: { data: DashboardData }) {
           </div>
         </div>
 
-        {/* Kolom Kanan (Khusus GM): Top 5 SM (atas) + Top 5 Member (bawah) bergantian */}
-        {isGM && (
-          <div className="lg:col-span-3 flex flex-col gap-3 min-w-0">
+        {/* Kolom Kanan: GM (5 SM & 5 Member Teratas) | SM (5 Aktivitas Terbaru & 5 Member Teratas) */}
+        <div className="md:col-span-1 md:order-2 xl:order-none xl:col-span-3 flex flex-col gap-3 min-w-0">
+          {isGM ? (
             <RotatingTopSmCard
               managers={topStoreManagers}
               onSelectOutlet={handleScopeChange}
             />
-            <RotatingTopMemberCard members={topMembers} />
-          </div>
-        )}
+          ) : (
+            <RotatingRecentActivityCard activities={recentActivities} />
+          )}
+          <RotatingTopMemberCard members={topMembers} />
+        </div>
       </section>
 
-      {/* Kartu Peringkat Outlet Bulanan (Khusus SM) */}
-      {!isGM && smOutletRanking && (
-        <SmOutletRankingCard ranking={smOutletRanking} />
-      )}
-
       {/* Grafik Utama (GM: Brand/Outlet Comparison, SM: Tren Outlet) + Ringkasan WA */}
-      <section className="grid grid-cols-1 lg:grid-cols-[1.9fr_1fr] gap-4 mt-4">
+      <section className="grid grid-cols-1 xl:grid-cols-[1.9fr_1fr] gap-3.5 sm:gap-4 mt-3.5 sm:mt-4">
         <div
-          className="bg-[var(--card)] border border-[var(--line)] rounded-[20px] px-5 py-[18px] min-w-0"
+          className="bg-[var(--card)] border border-[var(--line)] rounded-[20px] p-4 sm:px-5 sm:py-[18px] min-w-0"
           style={{ boxShadow: "var(--sh)" }}
         >
           {isGM ? (
             <>
               <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
-                <div>
+                <div className="min-w-0">
                   <h2 className="text-[16.5px] font-bold tracking-[-0.02em] text-[var(--ink)]">
                     {isBrandComparisonView
                       ? "Perbandingan Transaksi per Brand"
@@ -866,7 +854,7 @@ export function DashboardClient({ data }: { data: DashboardData }) {
           ) : (
             <>
               <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
-                <div>
+                <div className="min-w-0">
                   <h2 className="text-[16.5px] font-bold tracking-[-0.02em] text-[var(--ink)]">
                     Tren Transaksi Member
                   </h2>
@@ -894,14 +882,14 @@ export function DashboardClient({ data }: { data: DashboardData }) {
 
         {/* Kartu WhatsApp Bulan Ini & 7 Hari */}
         <div
-          className="bg-[var(--card)] border border-[var(--line)] rounded-[20px] px-5 py-[18px] flex flex-col justify-between min-w-0"
+          className="bg-[var(--card)] border border-[var(--line)] rounded-[20px] p-4 sm:px-5 sm:py-[18px] flex flex-col justify-between min-w-0"
           style={{ boxShadow: "var(--sh)" }}
         >
           <div>
             <div className="flex items-center justify-between gap-2 mb-3">
-              <h2 className="text-[16.5px] font-bold tracking-[-0.02em] text-[var(--ink)] flex items-center gap-2">
+              <h2 className="text-[16.5px] font-bold tracking-[-0.02em] text-[var(--ink)] flex items-center gap-2 min-w-0">
                 <MessageCircle size={18} strokeWidth={1.75} className="text-[var(--brand)] shrink-0" />
-                <span>WhatsApp ajakan kembali</span>
+                <span className="truncate">WhatsApp ajakan kembali</span>
               </h2>
               <Link
                 href="/admin/whatsapp"
@@ -911,12 +899,12 @@ export function DashboardClient({ data }: { data: DashboardData }) {
               </Link>
             </div>
 
-            <div className="mb-2.5 p-3.5 rounded-[16px] bg-[#E8F3EB] border border-[#CFE3D4] grid grid-cols-2 gap-3">
+            <div className="mb-2.5 p-3 sm:p-3.5 rounded-[16px] bg-[#E8F3EB] border border-[#CFE3D4] grid grid-cols-2 gap-2.5 sm:gap-3">
               <div className="min-w-0">
                 <div className="text-[12px] font-medium text-[#425548] leading-snug">
                   Terkirim bulan ini
                 </div>
-                <div className="text-[21px] font-bold tracking-[-0.02em] leading-tight text-[var(--ink)] tabular-nums mt-1">
+                <div className="text-[17px] min-[360px]:text-[19px] sm:text-[21px] font-bold tracking-[-0.02em] leading-tight text-[var(--ink)] tabular-nums mt-1 break-words">
                   {waThisMonth?.sent ?? 0} pesan
                 </div>
               </div>
@@ -924,7 +912,7 @@ export function DashboardClient({ data }: { data: DashboardData }) {
                 <div className="text-[12px] font-medium text-[#425548] leading-snug">
                   Biaya bulan ini
                 </div>
-                <div className="text-[21px] font-bold tracking-[-0.02em] leading-tight text-[var(--ink)] tabular-nums mt-1">
+                <div className="text-[17px] min-[360px]:text-[19px] sm:text-[21px] font-bold tracking-[-0.02em] leading-tight text-[var(--ink)] tabular-nums mt-1 break-words">
                   {formatRupiah(waThisMonth?.estimatedCost ?? 0)}
                 </div>
                 <div className="text-[11px] font-normal text-[#425548] mt-0.5">
@@ -941,11 +929,11 @@ export function DashboardClient({ data }: { data: DashboardData }) {
             )}
 
             <div className="mb-2.5 space-y-1.5">
-              <div className="flex items-center justify-between text-[12px]">
+              <div className="flex items-center justify-between gap-2 text-[12px]">
                 <span className="font-medium text-[var(--ink)]">
                   Proporsi status (7 hari)
                 </span>
-                <span className="text-[11.5px] tabular-nums font-normal text-[var(--mut)]">
+                <span className="text-[11.5px] tabular-nums font-normal text-[var(--mut)] shrink-0">
                   {waTotal7Days > 0 ? `${waTotal7Days} log` : "Belum ada pengiriman"}
                 </span>
               </div>
@@ -957,30 +945,30 @@ export function DashboardClient({ data }: { data: DashboardData }) {
             </div>
 
             <div className="divide-y divide-[var(--line)]">
-              <div className="flex items-center justify-between py-2 text-[13px]">
-                <span className="inline-flex items-center gap-2 font-medium text-[var(--ink)]">
+              <div className="flex items-center justify-between gap-2 py-2 text-[13px]">
+                <span className="inline-flex items-center gap-2 font-medium text-[var(--ink)] min-w-0">
                   <span aria-hidden="true" className="w-2 h-2 rounded-full bg-[#166534] shrink-0" />
-                  Terkirim (7 hari)
+                  <span className="truncate">Terkirim (7 hari)</span>
                 </span>
-                <span className="text-[13px] font-semibold tabular-nums text-right min-w-[32px] text-[var(--brand)]">
+                <span className="text-[13px] font-semibold tabular-nums text-right min-w-[32px] text-[var(--brand)] shrink-0">
                   {waSummary.SENT}
                 </span>
               </div>
-              <div className="flex items-center justify-between py-2 text-[13px]">
-                <span className="inline-flex items-center gap-2 font-medium text-[var(--ink)]">
+              <div className="flex items-center justify-between gap-2 py-2 text-[13px]">
+                <span className="inline-flex items-center gap-2 font-medium text-[var(--ink)] min-w-0">
                   <span aria-hidden="true" className="w-2 h-2 rounded-full bg-[#B45309] shrink-0" />
-                  Dilewati (dry-run)
+                  <span className="truncate">Dilewati (dry-run)</span>
                 </span>
-                <span className="text-[13px] font-semibold tabular-nums text-right min-w-[32px] text-[#B45309]">
+                <span className="text-[13px] font-semibold tabular-nums text-right min-w-[32px] text-[#B45309] shrink-0">
                   {waSummary.SKIPPED}
                 </span>
               </div>
-              <div className="flex items-center justify-between py-2 text-[13px]">
-                <span className="inline-flex items-center gap-2 font-medium text-[var(--ink)]">
+              <div className="flex items-center justify-between gap-2 py-2 text-[13px]">
+                <span className="inline-flex items-center gap-2 font-medium text-[var(--ink)] min-w-0">
                   <span aria-hidden="true" className="w-2 h-2 rounded-full bg-[#B81F3D] shrink-0" />
-                  Gagal kirim
+                  <span className="truncate">Gagal kirim</span>
                 </span>
-                <span className="text-[13px] font-semibold tabular-nums text-right min-w-[32px] text-[var(--bad)]">
+                <span className="text-[13px] font-semibold tabular-nums text-right min-w-[32px] text-[var(--bad)] shrink-0">
                   {waSummary.FAILED}
                 </span>
               </div>
@@ -993,10 +981,10 @@ export function DashboardClient({ data }: { data: DashboardData }) {
         </div>
       </section>
 
-      {/* Perbandingan Antar Brand & Outlet & Rekap Peringkat Outlet (GM); Top 5 Member & Aktivitas Terbaru (SM) */}
+      {/* Perbandingan Antar Brand & Outlet & Rekap Peringkat Outlet (GM); Peringkat Outlet Bulanan (SM) */}
       {isGM ? (
         <>
-          <section className="grid grid-cols-1 lg:grid-cols-2 gap-4 mt-4 items-stretch">
+          <section className="grid grid-cols-1 xl:grid-cols-2 gap-4 mt-4 items-stretch">
             <BrandComparisonCard items={brandComparisons} periodLabel={period.label} />
             <OutletComparisonCard
               items={outletComparisons}
@@ -1018,15 +1006,7 @@ export function DashboardClient({ data }: { data: DashboardData }) {
           />
         </>
       ) : (
-        <section className="grid grid-cols-1 lg:grid-cols-2 gap-4 mt-4">
-          <TopMembersCard members={topMembers} />
-
-          <RecentActivitiesCard
-            activities={recentActivities}
-            role={role}
-            scopedBranchId={scope.branchId}
-          />
-        </section>
+        smOutletRanking && <SmOutletRankingCard ranking={smOutletRanking} />
       )}
     </div>
   );

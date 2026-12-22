@@ -43,3 +43,7 @@ _Avoid_: Perolehan Poin, Tier
 **Peringkat Outlet**:
 Tingkatan kinerja operasional outlet dan Store Manager per bulan (`Putih`, `Silver`, `Gold`) berdasarkan indikator kunjungan ulang Member harian dan penambahan Member baru bulanan.
 _Avoid_: Level Member, Level Outlet
+
+**Eskalasi Chat**:
+Penerusan satu arah sesi percakapan Member ke WhatsApp Store Manager Outlet terkait karena keluhan operasional atau permintaan langsung Member, terpisah dari gangguan teknis sistem AI.
+_Avoid_: Fallback Error AI, Auto-forward Pertanyaan Umum

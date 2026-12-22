@@ -175,7 +175,7 @@ export function buildActivityHistoryHref(
   return qs ? `/admin/riwayat?${qs}` : "/admin/riwayat";
 }
 
-function ActivitySemanticIcon({
+export function ActivitySemanticIcon({
   iconKind,
 }: {
   iconKind: ActivityPresentation["iconKind"];
@@ -207,7 +207,7 @@ export function RecentActivitiesCard({
   return (
     <section
       aria-labelledby="recent-activities-heading"
-      className="bg-[var(--card)] border border-[var(--line)] rounded-[20px] px-5 py-[18px] min-w-0"
+      className="bg-[var(--card)] border border-[var(--line)] rounded-[20px] p-4 sm:px-5 sm:py-[18px] min-w-0"
       style={{ boxShadow: "var(--sh)" }}
     >
       <div className="flex items-start justify-between gap-2 mb-3">
@@ -254,7 +254,7 @@ export function RecentActivitiesCard({
               <li key={act.id} className="py-1 first:pt-0 last:pb-0">
                 <Link
                   href={href}
-                  className="group grid grid-cols-[36px_1fr_auto] items-center gap-3 py-2 -mx-2 px-2 rounded-[12px] hover:bg-[var(--in)]/70 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand)]"
+                  className="group grid grid-cols-[36px_1fr_auto] items-center gap-2.5 sm:gap-3 py-2 -mx-2 px-2 rounded-[12px] hover:bg-[var(--in)]/70 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand)]"
                 >
                   <span
                     aria-hidden="true"
@@ -310,7 +310,7 @@ export function RecentActivitiesCard({
                   </div>
 
                   <span
-                    className={`text-[13px] font-semibold whitespace-nowrap tabular-nums text-right min-w-[78px] ${
+                    className={`text-[12.5px] sm:text-[13px] font-semibold whitespace-nowrap tabular-nums text-right min-w-[66px] sm:min-w-[78px] ${
                       pres.isNegative
                         ? "text-[var(--bad)]"
                         : "text-[var(--brand)]"

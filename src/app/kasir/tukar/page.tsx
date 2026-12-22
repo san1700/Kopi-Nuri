@@ -333,7 +333,7 @@ export default function KasirTukarRewardPage() {
 
       {/* Pencarian Member & Kartu Saldo */}
       <div
-        className="bg-[var(--card)] border border-[var(--line)] rounded-[20px] px-5 py-4"
+        className="bg-[var(--card)] border border-[var(--line)] rounded-[20px] p-4 sm:px-5 sm:py-4 min-w-0"
         style={{ boxShadow: "var(--sh)" }}
       >
         <div className="flex flex-wrap items-center gap-2.5">
@@ -349,13 +349,13 @@ export default function KasirTukarRewardPage() {
               }
             }}
             placeholder="Scan QR member atau ketik kode (MBR-000001) / no. HP"
-            className="flex-1 min-w-[220px] border border-[var(--line)] bg-[var(--in)] text-[var(--ink)] rounded-[12px] px-3.5 py-2.5 text-[14px] focus:outline-none focus:border-[var(--brand)]"
+            className="w-full min-w-0 sm:w-auto sm:flex-1 sm:min-w-[220px] border border-[var(--line)] bg-[var(--in)] text-[var(--ink)] rounded-[12px] px-3.5 py-2.5 text-[14px] focus:outline-none focus:border-[var(--brand)]"
           />
           <button
             type="button"
             onClick={() => handleSearch()}
             disabled={searching}
-            className="inline-flex items-center gap-2 bg-[var(--btn)] text-white rounded-[12px] px-4 py-2.5 text-[14px] font-semibold cursor-pointer disabled:opacity-50"
+            className="min-h-[44px] flex-1 sm:flex-initial inline-flex items-center justify-center gap-2 bg-[var(--btn)] text-white rounded-[12px] px-4 py-2.5 text-[14px] font-semibold cursor-pointer disabled:opacity-50"
           >
             {searching ? <Loader2 size={16} className="animate-spin" /> : <Search size={16} />}
             Cari member
@@ -363,7 +363,7 @@ export default function KasirTukarRewardPage() {
           <button
             type="button"
             onClick={() => setCameraModalOpen(true)}
-            className="inline-flex items-center gap-2 border border-[var(--line)] bg-[var(--card)] text-[var(--ink)] rounded-[12px] px-3.5 py-2.5 text-[14px] font-semibold cursor-pointer"
+            className="min-h-[44px] flex-1 sm:flex-initial inline-flex items-center justify-center gap-2 border border-[var(--line)] bg-[var(--card)] text-[var(--ink)] rounded-[12px] px-3.5 py-2.5 text-[14px] font-semibold cursor-pointer hover:bg-[var(--in)]"
             style={{ boxShadow: "var(--sh)" }}
           >
             <Camera size={16} />
@@ -371,7 +371,7 @@ export default function KasirTukarRewardPage() {
           </button>
           <Link
             href="/kasir/voucher"
-            className="inline-flex items-center gap-1.5 border border-[var(--brand)]/30 bg-[var(--mint)] text-[var(--brand)] rounded-[12px] px-3.5 py-2.5 text-[13.5px] font-semibold hover:opacity-90"
+            className="min-h-[44px] w-full sm:w-auto inline-flex items-center justify-center gap-1.5 border border-[var(--brand)]/30 bg-[var(--mint)] text-[var(--brand)] rounded-[12px] px-3.5 py-2.5 text-[13.5px] font-semibold hover:opacity-90"
           >
             Scan Voucher (VCR-)
             <ArrowRight size={14} />
@@ -380,12 +380,12 @@ export default function KasirTukarRewardPage() {
 
         {detectedVoucherCode && (
           <div className="mt-3 px-4 py-3 rounded-[12px] bg-[var(--warnbg)] border border-[var(--warn)]/30 text-[var(--ink)] text-[13px] flex flex-wrap items-center justify-between gap-2">
-            <span>
+            <span className="min-w-0">
               Kode <b className="font-mono">{detectedVoucherCode}</b> adalah Voucher Member. Lanjutkan validasi &amp; ACC di halaman Scan Voucher.
             </span>
             <Link
               href={`/kasir/voucher?code=${encodeURIComponent(detectedVoucherCode)}`}
-              className="inline-flex items-center gap-1.5 bg-[var(--btn)] text-white rounded-[10px] px-3 py-1.5 text-[12.5px] font-bold"
+              className="min-h-[40px] inline-flex items-center gap-1.5 bg-[var(--btn)] text-white rounded-[10px] px-3 py-1.5 text-[12.5px] font-bold"
             >
               Buka Scan Voucher
               <ArrowRight size={14} />
@@ -396,18 +396,18 @@ export default function KasirTukarRewardPage() {
         {/* Profil Member Terpilih */}
         {member && (
           <div className="mt-4 pt-4 border-t border-[var(--line)] flex flex-wrap items-center justify-between gap-3">
-            <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-full bg-[var(--olive)] text-[#10331F] grid place-items-center font-bold">
+            <div className="flex items-center gap-3 min-w-0 flex-1 basis-[200px]">
+              <div className="w-10 h-10 rounded-full bg-[var(--olive)] text-[#10331F] grid place-items-center font-bold shrink-0">
                 {member.name.charAt(0).toUpperCase()}
               </div>
-              <div>
-                <b className="text-[14px] font-semibold text-[var(--ink)]">{member.name}</b>
-                <div className="text-[11.5px] font-normal text-[var(--mut)] font-mono">
+              <div className="min-w-0 flex-1">
+                <b className="block text-[14px] font-semibold text-[var(--ink)] truncate">{member.name}</b>
+                <div className="text-[11.5px] font-normal text-[var(--mut)] font-mono truncate">
                   {member.code} · {member.levelInfo.level}
                 </div>
               </div>
             </div>
-            <div className="flex items-center gap-5">
+            <div className="flex flex-wrap items-center justify-end gap-3 sm:gap-5 ml-auto">
               {hasDailyLimit && member.todayRedemption && (
                 <div className="text-right">
                   <span className="text-[11.5px] text-[var(--mut)] block">Tukar hari ini</span>
@@ -418,15 +418,15 @@ export default function KasirTukarRewardPage() {
               )}
               <div className="text-right">
                 <span className="text-[12px] font-medium text-[var(--mut)] block">Saldo tersedia</span>
-                <span className="text-[29px] font-bold tracking-[-0.025em] leading-[1.15] text-[var(--brand)] tabular-nums">
+                <span className="text-[24px] min-[380px]:text-[29px] font-bold tracking-[-0.025em] leading-[1.15] text-[var(--brand)] tabular-nums">
                   {member.balance.toLocaleString("id-ID")} poin
                 </span>
               </div>
             </div>
             {limitReached && (
-              <div className="w-full mt-1 px-3.5 py-2.5 rounded-[12px] bg-[var(--badbg)] border border-[var(--bad)]/20 text-[var(--bad)] text-[12.5px] font-semibold flex items-center gap-2">
-                <AlertTriangle size={15} className="shrink-0" />
-                <span>
+              <div className="w-full mt-1 px-3.5 py-2.5 rounded-[12px] bg-[var(--badbg)] border border-[var(--bad)]/20 text-[var(--bad)] text-[12.5px] font-semibold flex items-start sm:items-center gap-2">
+                <AlertTriangle size={15} className="shrink-0 mt-0.5 sm:mt-0" />
+                <span className="min-w-0">
                   Member sudah mencapai batas penukaran harian ({member.todayRedemption?.todayCount}/{member.todayRedemption?.dailyLimit}).
                 </span>
               </div>
@@ -437,14 +437,14 @@ export default function KasirTukarRewardPage() {
 
       {/* Header Pilihan Reward */}
       <div className="flex flex-wrap items-center justify-between gap-2 mt-5 mb-3">
-        <h2 className="text-[16.5px] font-bold tracking-[-0.02em] text-[var(--ink)] flex items-center gap-2">
+        <h2 className="text-[16.5px] font-bold tracking-[-0.02em] text-[var(--ink)] flex flex-wrap items-center gap-2">
           Pilihan reward
           <StatusPill variant="success">{filteredDisplayRewards.length} produk</StatusPill>
         </h2>
         <button
           type="button"
           onClick={() => loadRewards()}
-          className="inline-flex items-center gap-2 border border-[var(--line)] bg-[var(--card)] text-[var(--ink)] rounded-[12px] px-3.5 py-2 text-[13px] font-semibold cursor-pointer"
+          className="min-h-[40px] sm:min-h-[36px] inline-flex items-center gap-2 border border-[var(--line)] bg-[var(--card)] text-[var(--ink)] rounded-[12px] px-3.5 py-2 text-[13px] font-semibold cursor-pointer"
           style={{ boxShadow: "var(--sh)" }}
         >
           <RefreshCw size={15} />
@@ -528,15 +528,15 @@ export default function KasirTukarRewardPage() {
                     return (
                       <div
                         key={reward.id}
-                        className="bg-[var(--card)] border border-[var(--line)] rounded-[20px] px-5 py-[18px] flex flex-col justify-between gap-3"
+                        className="bg-[var(--card)] border border-[var(--line)] rounded-[20px] p-4 sm:px-5 sm:py-[18px] min-w-0 flex flex-col justify-between gap-3"
                         style={{ boxShadow: "var(--sh)" }}
                       >
-                        <div>
-                          <div className="flex items-center justify-between gap-2">
-                            <span className="w-9 h-9 rounded-[11px] bg-[var(--in)] border border-[var(--line)] text-[var(--brand)] grid place-items-center">
+                        <div className="min-w-0">
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <span className="w-9 h-9 rounded-[11px] bg-[var(--in)] border border-[var(--line)] text-[var(--brand)] grid place-items-center shrink-0">
                               {reward.kind === "BUNDLE" ? <Package size={18} /> : <Gift size={18} />}
                             </span>
-                            <div className="flex items-center gap-1.5">
+                            <div className="flex flex-wrap items-center gap-1.5">
                               {reward.kind === "BUNDLE" && (
                                 <StatusPill variant="success">Paket 3 Item</StatusPill>
                               )}
@@ -572,7 +572,7 @@ export default function KasirTukarRewardPage() {
                           <button
                             type="button"
                             disabled
-                            className="w-full py-2.5 rounded-[12px] bg-[var(--badbg)] text-[var(--bad)] text-[12.5px] font-semibold"
+                            className="w-full min-h-[44px] py-2.5 px-3 rounded-[12px] bg-[var(--badbg)] text-[var(--bad)] text-[12.5px] font-semibold"
                           >
                             Batas harian tercapai
                           </button>
@@ -580,7 +580,7 @@ export default function KasirTukarRewardPage() {
                           <button
                             type="button"
                             disabled
-                            className="w-full py-2.5 rounded-[12px] bg-[var(--bg)] text-[var(--mut)] text-[13px] font-semibold opacity-60"
+                            className="w-full min-h-[44px] py-2.5 px-3 rounded-[12px] bg-[var(--bg)] text-[var(--mut)] text-[13px] font-semibold opacity-60"
                           >
                             Stok habis
                           </button>
@@ -588,7 +588,7 @@ export default function KasirTukarRewardPage() {
                           <button
                             type="button"
                             disabled
-                            className="w-full py-2.5 rounded-[12px] bg-[var(--warnbg)] text-[var(--warn)] text-[13px] font-semibold"
+                            className="w-full min-h-[44px] py-2.5 px-3 rounded-[12px] bg-[var(--warnbg)] text-[var(--warn)] text-[13px] font-semibold"
                           >
                             Saldo di bawah minimal ({redeemMinPoints})
                           </button>
@@ -596,7 +596,7 @@ export default function KasirTukarRewardPage() {
                           <button
                             type="button"
                             disabled
-                            className="w-full py-2.5 rounded-[12px] bg-[var(--bg)] text-[var(--mut)] text-[13px] font-semibold"
+                            className="w-full min-h-[44px] py-2.5 px-3 rounded-[12px] bg-[var(--bg)] text-[var(--mut)] text-[13px] font-semibold"
                           >
                             Kurang {shortage.toLocaleString("id-ID")} poin
                           </button>
@@ -605,7 +605,7 @@ export default function KasirTukarRewardPage() {
                             type="button"
                             onClick={() => openRedeemFlow(reward)}
                             disabled={!canRedeem || redeemingId === reward.id}
-                            className="w-full inline-flex items-center justify-center gap-2 py-2.5 rounded-[12px] bg-[var(--btn)] text-white text-[13.5px] font-semibold cursor-pointer hover:opacity-95"
+                            className="w-full min-h-[44px] inline-flex items-center justify-center gap-2 py-2.5 px-3 rounded-[12px] bg-[var(--btn)] text-white text-[13.5px] font-semibold cursor-pointer hover:opacity-95"
                           >
                             {reward.kind === "BUNDLE" ? "Pilih isi paket" : "Tukar reward"}{" "}
                             <ArrowRight size={15} />
@@ -623,13 +623,13 @@ export default function KasirTukarRewardPage() {
 
       {/* Modal Pemilih 3 Slot Paket 1000 Poin */}
       {bundleModalReward && member && (
-        <div className="fixed inset-0 bg-black/55 z-50 flex items-center justify-center p-4">
+        <div className="fixed inset-0 bg-black/55 z-50 flex items-center justify-center p-3 sm:p-4">
           <div
-            className="bg-[var(--card)] border border-[var(--line)] rounded-[22px] max-w-lg w-full p-6 space-y-4 max-h-[90vh] overflow-y-auto"
+            className="bg-[var(--card)] border border-[var(--line)] rounded-[22px] max-w-lg w-full p-4 sm:p-6 space-y-4 max-h-[90dvh] overflow-y-auto"
             style={{ boxShadow: "var(--sh)" }}
           >
             <div className="flex items-start justify-between gap-2">
-              <div>
+              <div className="min-w-0">
                 <h3 className="text-[16.5px] font-bold tracking-[-0.02em] text-[var(--ink)]">
                   Pilih Isi {bundleModalReward.name}
                 </h3>
@@ -639,111 +639,73 @@ export default function KasirTukarRewardPage() {
               </div>
               <button
                 type="button"
+                aria-label="Tutup"
                 onClick={() => setBundleModalReward(null)}
-                className="p-1.5 rounded-lg text-[var(--mut)] hover:text-[var(--ink)] cursor-pointer"
+                className="min-w-[40px] min-h-[40px] grid place-items-center -mr-1.5 -mt-1.5 rounded-lg text-[var(--mut)] hover:text-[var(--ink)] cursor-pointer shrink-0"
               >
                 <X size={18} />
               </button>
             </div>
 
-            {/* Slot 1: Minuman */}
-            <div className="space-y-1.5">
-              <label className="block text-[13px] font-bold text-[var(--ink)]">
-                1. Pilih Minuman (DRINK) <span className="text-[var(--bad)]">*</span>
-              </label>
-              <div className="grid grid-cols-2 gap-2">
-                {drinkOptions.map((opt) => {
-                  const selected = bundleDrinkId === opt.id;
-                  const out = opt.stock !== null && opt.stock <= 0;
-                  return (
-                    <button
-                      key={opt.id}
-                      type="button"
-                      disabled={out}
-                      onClick={() => setBundleDrinkId(opt.id)}
-                      className={`text-left px-3 py-2.5 rounded-[12px] border text-[13px] font-semibold transition-colors cursor-pointer disabled:opacity-45 ${
-                        selected
-                          ? "bg-[var(--mint)] border-[var(--brand)] text-[var(--brand)]"
-                          : "bg-[var(--in)] border-[var(--line)] text-[var(--ink)] hover:border-[var(--brand)]/50"
-                      }`}
-                    >
-                      <div className="flex items-center justify-between gap-1">
-                        <span className="truncate">{opt.name}</span>
-                        {selected && <CheckCircle2 size={15} className="shrink-0" />}
-                      </div>
-                    </button>
-                  );
-                })}
+            {[
+              {
+                key: "DRINK",
+                label: "1. Pilih Minuman (DRINK)",
+                options: drinkOptions,
+                selectedId: bundleDrinkId,
+                onSelect: setBundleDrinkId,
+              },
+              {
+                key: "SNACK",
+                label: "2. Pilih Snack (SNACK)",
+                options: snackOptions,
+                selectedId: bundleSnackId,
+                onSelect: setBundleSnackId,
+              },
+              {
+                key: "FOOD",
+                label: "3. Pilih Makanan (FOOD)",
+                options: foodOptions,
+                selectedId: bundleFoodId,
+                onSelect: setBundleFoodId,
+              },
+            ].map((slotGroup) => (
+              <div key={slotGroup.key} className="space-y-1.5">
+                <label className="block text-[13px] font-bold text-[var(--ink)]">
+                  {slotGroup.label} <span className="text-[var(--bad)]">*</span>
+                </label>
+                <div className="grid grid-cols-1 min-[380px]:grid-cols-2 gap-2">
+                  {slotGroup.options.map((opt) => {
+                    const selected = slotGroup.selectedId === opt.id;
+                    const out = opt.stock !== null && opt.stock <= 0;
+                    return (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        disabled={out}
+                        onClick={() => slotGroup.onSelect(opt.id)}
+                        className={`min-h-[44px] min-w-0 text-left px-3 py-2.5 rounded-[12px] border text-[13px] font-semibold transition-colors cursor-pointer disabled:opacity-45 ${
+                          selected
+                            ? "bg-[var(--mint)] border-[var(--brand)] text-[var(--brand)]"
+                            : "bg-[var(--in)] border-[var(--line)] text-[var(--ink)] hover:border-[var(--brand)]/50"
+                        }`}
+                      >
+                        <div className="flex items-center justify-between gap-1">
+                          <span className="truncate">{opt.name}</span>
+                          {selected && <CheckCircle2 size={15} className="shrink-0" />}
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
-            </div>
+            ))}
 
-            {/* Slot 2: Snack */}
-            <div className="space-y-1.5">
-              <label className="block text-[13px] font-bold text-[var(--ink)]">
-                2. Pilih Snack (SNACK) <span className="text-[var(--bad)]">*</span>
-              </label>
-              <div className="grid grid-cols-2 gap-2">
-                {snackOptions.map((opt) => {
-                  const selected = bundleSnackId === opt.id;
-                  const out = opt.stock !== null && opt.stock <= 0;
-                  return (
-                    <button
-                      key={opt.id}
-                      type="button"
-                      disabled={out}
-                      onClick={() => setBundleSnackId(opt.id)}
-                      className={`text-left px-3 py-2.5 rounded-[12px] border text-[13px] font-semibold transition-colors cursor-pointer disabled:opacity-45 ${
-                        selected
-                          ? "bg-[var(--mint)] border-[var(--brand)] text-[var(--brand)]"
-                          : "bg-[var(--in)] border-[var(--line)] text-[var(--ink)] hover:border-[var(--brand)]/50"
-                      }`}
-                    >
-                      <div className="flex items-center justify-between gap-1">
-                        <span className="truncate">{opt.name}</span>
-                        {selected && <CheckCircle2 size={15} className="shrink-0" />}
-                      </div>
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-
-            {/* Slot 3: Makanan */}
-            <div className="space-y-1.5">
-              <label className="block text-[13px] font-bold text-[var(--ink)]">
-                3. Pilih Makanan (FOOD) <span className="text-[var(--bad)]">*</span>
-              </label>
-              <div className="grid grid-cols-2 gap-2">
-                {foodOptions.map((opt) => {
-                  const selected = bundleFoodId === opt.id;
-                  const out = opt.stock !== null && opt.stock <= 0;
-                  return (
-                    <button
-                      key={opt.id}
-                      type="button"
-                      disabled={out}
-                      onClick={() => setBundleFoodId(opt.id)}
-                      className={`text-left px-3 py-2.5 rounded-[12px] border text-[13px] font-semibold transition-colors cursor-pointer disabled:opacity-45 ${
-                        selected
-                          ? "bg-[var(--mint)] border-[var(--brand)] text-[var(--brand)]"
-                          : "bg-[var(--in)] border-[var(--line)] text-[var(--ink)] hover:border-[var(--brand)]/50"
-                      }`}
-                    >
-                      <div className="flex items-center justify-between gap-1">
-                        <span className="truncate">{opt.name}</span>
-                        {selected && <CheckCircle2 size={15} className="shrink-0" />}
-                      </div>
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-
-            <div className="flex justify-end gap-2 pt-3 border-t border-[var(--line)]">
+            <div className="flex flex-wrap justify-end gap-2 pt-3 border-t border-[var(--line)]">
               <button
                 type="button"
                 onClick={() => setBundleModalReward(null)}
-                className="border border-[var(--line)] bg-[var(--card)] text-[var(--ink)] rounded-[12px] px-4 py-2 text-[14px] font-semibold cursor-pointer"
+                className="min-h-[44px] flex-1 min-[360px]:flex-initial border border-[var(--line)] bg-[var(--card)] text-[var(--ink)] rounded-[12px] px-4 py-2 text-[14px] font-semibold cursor-pointer"
               >
                 Batal
               </button>
@@ -751,7 +713,7 @@ export default function KasirTukarRewardPage() {
                 type="button"
                 disabled={!bundleDrinkId || !bundleSnackId || !bundleFoodId}
                 onClick={proceedFromBundleToConfirm}
-                className="bg-[var(--btn)] text-white rounded-[12px] px-4 py-2 text-[14px] font-semibold cursor-pointer disabled:opacity-45"
+                className="min-h-[44px] flex-1 min-[360px]:flex-initial bg-[var(--btn)] text-white rounded-[12px] px-4 py-2 text-[14px] font-semibold cursor-pointer disabled:opacity-45"
               >
                 Lanjut konfirmasi
               </button>
@@ -762,9 +724,9 @@ export default function KasirTukarRewardPage() {
 
       {/* Modal Konfirmasi Tukar */}
       {confirmReward && member && (
-        <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
+        <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-3 sm:p-4">
           <div
-            className="bg-[var(--card)] border border-[var(--line)] rounded-[20px] max-w-md w-full p-6 space-y-4"
+            className="bg-[var(--card)] border border-[var(--line)] rounded-[20px] max-w-md w-full p-4 sm:p-6 space-y-4 max-h-[90dvh] overflow-y-auto"
             style={{ boxShadow: "var(--sh)" }}
           >
             <h3 className="text-[16.5px] font-bold tracking-[-0.02em] text-[var(--ink)]">Konfirmasi penukaran</h3>
@@ -784,11 +746,11 @@ export default function KasirTukarRewardPage() {
                 <div className="bg-[var(--in)] border border-[var(--line)] rounded-[12px] p-3 text-[13px] space-y-1">
                   <div className="font-bold text-[var(--ink)]">Rincian isi paket:</div>
                   {confirmBundleSelections.map((b) => (
-                    <div key={b.slot} className="flex justify-between">
-                      <span className="text-[var(--mut)]">
+                    <div key={b.slot} className="flex justify-between gap-2">
+                      <span className="text-[var(--mut)] shrink-0">
                         {BUNDLE_SLOT_LABELS[b.slot] ?? b.slot}
                       </span>
-                      <b className="text-[var(--ink)]">{b.name}</b>
+                      <b className="text-[var(--ink)] text-right min-w-0">{b.name}</b>
                     </div>
                   ))}
                 </div>
@@ -800,12 +762,12 @@ export default function KasirTukarRewardPage() {
                     Sisa stok merchandise saat ini:{" "}
                     <b>{confirmReward.stock ?? 0}</b> unit.
                   </div>
-                  <label className="flex items-start gap-2 cursor-pointer text-[var(--ink)] font-semibold">
+                  <label className="min-h-[44px] flex items-start gap-2.5 cursor-pointer text-[var(--ink)] font-semibold">
                     <input
                       type="checkbox"
                       checked={merchHandoverChecked}
                       onChange={(e) => setMerchHandoverChecked(e.target.checked)}
-                      className="mt-0.5 w-4 h-4 accent-[var(--btn)]"
+                      className="mt-0.5 w-4 h-4 shrink-0 accent-[var(--btn)]"
                     />
                     <span>Barang merchandise fisik sudah dicek dan siap diserahterimakan ke member</span>
                   </label>
@@ -813,12 +775,12 @@ export default function KasirTukarRewardPage() {
               )}
             </div>
 
-            <div className="flex justify-end gap-2 pt-2">
+            <div className="flex flex-wrap justify-end gap-2 pt-2">
               <button
                 type="button"
                 disabled={redeemingId === confirmReward.id}
                 onClick={() => setConfirmReward(null)}
-                className="border border-[var(--line)] bg-[var(--card)] text-[var(--ink)] rounded-[12px] px-4 py-2 text-[14px] font-semibold cursor-pointer disabled:opacity-50"
+                className="min-h-[44px] flex-1 min-[360px]:flex-initial border border-[var(--line)] bg-[var(--card)] text-[var(--ink)] rounded-[12px] px-4 py-2 text-[14px] font-semibold cursor-pointer disabled:opacity-50"
               >
                 Batal
               </button>
@@ -829,7 +791,7 @@ export default function KasirTukarRewardPage() {
                   (confirmReward.kind === "MERCH" && !merchHandoverChecked)
                 }
                 onClick={() => handleRedeem(confirmReward)}
-                className="bg-[var(--btn)] text-white rounded-[12px] px-4 py-2 text-[14px] font-semibold cursor-pointer disabled:opacity-50 inline-flex items-center gap-2"
+                className="min-h-[44px] flex-1 min-[360px]:flex-initial bg-[var(--btn)] text-white rounded-[12px] px-4 py-2 text-[14px] font-semibold cursor-pointer disabled:opacity-50 inline-flex items-center justify-center gap-2"
               >
                 {redeemingId === confirmReward.id && <Loader2 size={16} className="animate-spin" />}
                 Ya, Tukar &amp; Serahkan

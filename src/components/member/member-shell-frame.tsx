@@ -22,7 +22,7 @@ export function MemberShellFrame({ children }: { children: React.ReactNode }) {
   if (isAuthPage) {
     return (
       <div
-        className={`w-full min-h-screen bg-[var(--bg)] relative flex flex-col ${
+        className={`w-full min-w-0 min-h-screen bg-[var(--bg)] relative flex flex-col ${
           isMemberLogin ? "" : "pt-[env(safe-area-inset-top,0px)]"
         }`}
       >
@@ -32,7 +32,7 @@ export function MemberShellFrame({ children }: { children: React.ReactNode }) {
   }
 
   return (
-    <div className="w-full sm:max-w-md min-h-screen bg-[var(--bg)] sm:border-x sm:border-[var(--line)] relative flex flex-col pt-[env(safe-area-inset-top,0px)]">
+    <div className="w-full min-w-0 sm:max-w-md min-h-screen bg-[var(--bg)] sm:border-x sm:border-[var(--line)] relative flex flex-col pt-[env(safe-area-inset-top,0px)]">
       {children}
     </div>
   );

@@ -210,16 +210,16 @@ function LedgerTableSection({
     <>
       {/* Filter Bar */}
       <div
-        className="bg-[var(--card)] border border-[var(--line)] rounded-[20px] px-5 py-4"
+        className="bg-[var(--card)] border border-[var(--line)] rounded-[20px] p-4 sm:px-5 sm:py-4 min-w-0"
         style={{ boxShadow: "var(--sh)" }}
       >
-        <div className="flex flex-wrap items-center gap-2.5">
+        <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center gap-2.5">
           <input
             type="text"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Cari member / kode / HP"
-            className="flex-1 min-w-[200px] border border-[var(--line)] bg-[var(--in)] text-[var(--ink)] rounded-[12px] px-3.5 py-2.5 text-[14px] focus:outline-none focus:border-[var(--brand)]"
+            className="w-full sm:flex-1 sm:min-w-[200px] min-w-0 border border-[var(--line)] bg-[var(--in)] text-[var(--ink)] rounded-[12px] px-3.5 py-2.5 min-h-[44px] sm:min-h-0 text-[14px] focus:outline-none focus:border-[var(--brand)]"
           />
 
           <select
@@ -228,7 +228,7 @@ function LedgerTableSection({
               setType(e.target.value as LedgerType | "ALL");
               setPage(1);
             }}
-            className="border border-[var(--line)] bg-[var(--in)] text-[var(--ink)] rounded-[12px] px-3.5 py-2.5 text-[14px]"
+            className="w-full sm:w-auto min-w-0 border border-[var(--line)] bg-[var(--in)] text-[var(--ink)] rounded-[12px] px-3.5 py-2.5 min-h-[44px] sm:min-h-0 text-[14px]"
           >
             <option value="ALL">Semua jenis mutasi</option>
             <option value="EARN">Belanja (Earn)</option>
@@ -237,50 +237,54 @@ function LedgerTableSection({
             <option value="ADJUST">Koreksi (Adjust)</option>
           </select>
 
-          <input
-            type="date"
-            value={startDate}
-            onChange={(e) => {
-              setStartDate(e.target.value);
-              setPage(1);
-            }}
-            className="border border-[var(--line)] bg-[var(--in)] text-[var(--ink)] rounded-[12px] px-3.5 py-2.5 text-[14px]"
-            aria-label="Dari tanggal"
-          />
-          <input
-            type="date"
-            value={endDate}
-            onChange={(e) => {
-              setEndDate(e.target.value);
-              setPage(1);
-            }}
-            className="border border-[var(--line)] bg-[var(--in)] text-[var(--ink)] rounded-[12px] px-3.5 py-2.5 text-[14px]"
-            aria-label="Sampai tanggal"
-          />
+          <div className="grid grid-cols-1 min-[380px]:grid-cols-2 sm:contents gap-2.5 w-full">
+            <input
+              type="date"
+              value={startDate}
+              onChange={(e) => {
+                setStartDate(e.target.value);
+                setPage(1);
+              }}
+              className="w-full sm:w-auto min-w-0 border border-[var(--line)] bg-[var(--in)] text-[var(--ink)] rounded-[12px] px-3.5 py-2.5 min-h-[44px] sm:min-h-0 text-[14px]"
+              aria-label="Dari tanggal"
+            />
+            <input
+              type="date"
+              value={endDate}
+              onChange={(e) => {
+                setEndDate(e.target.value);
+                setPage(1);
+              }}
+              className="w-full sm:w-auto min-w-0 border border-[var(--line)] bg-[var(--in)] text-[var(--ink)] rounded-[12px] px-3.5 py-2.5 min-h-[44px] sm:min-h-0 text-[14px]"
+              aria-label="Sampai tanggal"
+            />
+          </div>
 
-          <button
-            type="button"
-            onClick={resetFilters}
-            className="border border-[var(--line)] bg-[var(--card)] text-[var(--ink)] rounded-[12px] px-3.5 py-2.5 text-[13px] font-semibold cursor-pointer"
-          >
-            Reset
-          </button>
+          <div className="grid grid-cols-2 sm:contents gap-2.5 w-full">
+            <button
+              type="button"
+              onClick={resetFilters}
+              className="w-full sm:w-auto inline-flex items-center justify-center border border-[var(--line)] bg-[var(--card)] text-[var(--ink)] rounded-[12px] px-3.5 py-2.5 min-h-[42px] sm:min-h-0 text-[13px] font-semibold cursor-pointer"
+            >
+              Reset
+            </button>
 
-          <button
-            type="button"
-            onClick={() => loadData()}
-            disabled={loading}
-            className="inline-flex items-center gap-1.5 border border-[var(--line)] bg-[var(--card)] text-[var(--ink)] rounded-[12px] px-3.5 py-2.5 text-[13px] font-semibold cursor-pointer"
-          >
-            <RefreshCw size={15} className={loading ? "animate-spin" : ""} />
-            Segarkan
-          </button>
+            <button
+              type="button"
+              onClick={() => loadData()}
+              disabled={loading}
+              className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 border border-[var(--line)] bg-[var(--card)] text-[var(--ink)] rounded-[12px] px-3.5 py-2.5 min-h-[42px] sm:min-h-0 text-[13px] font-semibold cursor-pointer disabled:opacity-50"
+            >
+              <RefreshCw size={15} className={loading ? "animate-spin" : ""} />
+              Segarkan
+            </button>
+          </div>
         </div>
       </div>
 
-      {/* Tabel Mutasi */}
+      {/* Daftar Mutasi (Kartu Mobile < 640px, Tabel Penuh >= 640px) */}
       <div
-        className="bg-[var(--card)] border border-[var(--line)] rounded-[20px] px-5 py-[18px] mt-4"
+        className="bg-[var(--card)] border border-[var(--line)] rounded-[20px] p-4 sm:px-5 sm:py-[18px] mt-3.5 sm:mt-4 min-w-0"
         style={{ boxShadow: "var(--sh)" }}
       >
         {loading ? (
@@ -292,116 +296,231 @@ function LedgerTableSection({
             Memuat riwayat poin...
           </div>
         ) : (
-          <DataTable
-            columns={[
-              "Waktu",
-              "Member",
-              "Tipe",
-              "Perubahan poin",
-              "Keterangan",
-              "Petugas",
-            ]}
-            isEmpty={items.length === 0}
-            empty={
-              <EmptyState
-                icon={<History size={24} />}
-                title="Tidak ada riwayat yang cocok"
-                description="Ubah filter pencarian atau rentang tanggal."
-              />
-            }
-          >
-            {items.map((item) => {
-              const badge = typeLabel(item.type);
-              return (
-                <tr
-                  key={item.id}
-                  className="hover:bg-[var(--bg)]/50 transition-colors"
-                >
-                  <td className="px-3.5 py-3 text-[13px] text-[var(--mut)] whitespace-nowrap">
-                    {formatTanggalWaktu(item.createdAt)}
-                  </td>
-                  <td className="px-3.5 py-3">
-                    <b className="text-[var(--ink)]">{item.member.name}</b>
-                    <div className="text-[12px] font-mono text-[var(--mut)]">
-                      {item.member.code}
-                    </div>
-                  </td>
-                  <td className="px-3.5 py-3">
-                    <StatusPill variant={badge.variant}>
-                      {badge.label}
-                    </StatusPill>
-                  </td>
-                  <td className="px-3.5 py-3 whitespace-nowrap">
-                    <b
-                      className={
-                        item.points >= 0
-                          ? "text-[var(--brand)]"
-                          : "text-[var(--bad)]"
-                      }
-                    >
-                      {item.points >= 0 ? `+${item.points}` : item.points}
-                    </b>
-                  </td>
-                  <td className="px-3.5 py-3 text-[13px] text-[var(--ink)]">
-                    {item.note || "—"}
-                    {item.redemption && (
-                      <div className="mt-0.5 space-y-0.5">
-                        <span className="block text-[12px] font-mono text-[var(--mut)]">
-                          Voucher: {item.redemption.voucherCode}
-                          {item.redemption.status === "CANCELLED" && (
-                            <span className="ml-2 font-sans font-bold text-[var(--bad)]">
-                              (DIBATALKAN)
-                            </span>
-                          )}
-                        </span>
-                        {item.redemption.items &&
-                          item.redemption.items.length > 0 && (
-                            <span className="block text-[11.5px] text-[var(--brand)] font-medium">
-                              Isi paket:{" "}
-                              {item.redemption.items
-                                .map((it) => it.reward.name)
-                                .join(" + ")}
-                            </span>
-                          )}
-                      </div>
-                    )}
-                  </td>
-                  <td className="px-3.5 py-3 text-[13px] text-[var(--mut)] whitespace-nowrap">
-                    <div className="flex items-center gap-2">
-                      <span>
-                        {item.createdBy ? item.createdBy.name : "Sistem"}
-                      </span>
-                      {canCancel &&
-                        item.type === "REDEEM" &&
-                        item.redemption?.status === "USED" && (
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setCancelTarget({
-                                redemptionId: item.redemption!.id,
-                                voucherCode: item.redemption!.voucherCode,
-                                rewardName: item.redemption!.reward.name,
-                                memberName: item.member.name,
-                              });
-                              setCancelReason("");
-                            }}
-                            className="inline-flex items-center gap-1 px-2 py-1 rounded-md text-[11.5px] font-semibold bg-[var(--badbg)] text-[var(--bad)] hover:opacity-90 cursor-pointer"
-                            title="Batalkan penukaran"
+          <>
+            {/* Tampilan Kartu Mobile (< 640px) */}
+            <div className="sm:hidden">
+              {items.length === 0 ? (
+                <EmptyState
+                  icon={<History size={24} />}
+                  title="Tidak ada riwayat yang cocok"
+                  description="Ubah filter pencarian atau rentang tanggal."
+                />
+              ) : (
+                <div className="space-y-3">
+                  {items.map((item) => {
+                    const badge = typeLabel(item.type);
+                    const showCancelButton =
+                      canCancel &&
+                      item.type === "REDEEM" &&
+                      item.redemption?.status === "USED";
+                    return (
+                      <div
+                        key={item.id}
+                        className="rounded-[16px] border border-[var(--line)] bg-[var(--in)]/45 p-3.5 space-y-2.5 min-w-0"
+                      >
+                        <div className="flex items-start justify-between gap-2.5">
+                          <div className="min-w-0 flex-1">
+                            <h3 className="font-bold text-[14.5px] text-[var(--ink)] leading-snug break-words">
+                              {item.member.name}
+                            </h3>
+                            <div className="text-[12px] font-mono text-[var(--mut)] mt-0.5">
+                              {item.member.code}
+                            </div>
+                          </div>
+                          <b
+                            className={`shrink-0 text-[16px] font-bold tabular-nums ${
+                              item.points >= 0
+                                ? "text-[var(--brand)]"
+                                : "text-[var(--bad)]"
+                            }`}
                           >
-                            <Ban size={12} />
-                            Batalkan
-                          </button>
+                            {item.points >= 0
+                              ? `+${item.points}`
+                              : item.points}
+                          </b>
+                        </div>
+
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <StatusPill variant={badge.variant}>
+                            {badge.label}
+                          </StatusPill>
+                          <span className="text-[11.5px] text-[var(--mut)]">
+                            {formatTanggalWaktu(item.createdAt)}
+                          </span>
+                        </div>
+
+                        <div className="pt-2 border-t border-[var(--line)] text-[12.5px] text-[var(--ink)] space-y-1">
+                          <div className="break-words">{item.note || "—"}</div>
+                          {item.redemption && (
+                            <div className="space-y-0.5">
+                              <span className="block text-[12px] font-mono text-[var(--mut)]">
+                                Voucher: {item.redemption.voucherCode}
+                                {item.redemption.status === "CANCELLED" && (
+                                  <span className="ml-2 font-sans font-bold text-[var(--bad)]">
+                                    (DIBATALKAN)
+                                  </span>
+                                )}
+                              </span>
+                              {item.redemption.items &&
+                                item.redemption.items.length > 0 && (
+                                  <span className="block text-[11.5px] text-[var(--brand)] font-medium">
+                                    Isi paket:{" "}
+                                    {item.redemption.items
+                                      .map((it) => it.reward.name)
+                                      .join(" + ")}
+                                  </span>
+                                )}
+                            </div>
+                          )}
+                        </div>
+
+                        <div className="pt-2 border-t border-[var(--line)] flex flex-wrap items-center justify-between gap-2">
+                          <span className="text-[12px] text-[var(--mut)]">
+                            Petugas:{" "}
+                            <b className="font-semibold text-[var(--ink)]">
+                              {item.createdBy ? item.createdBy.name : "Sistem"}
+                            </b>
+                          </span>
+                          {showCancelButton && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setCancelTarget({
+                                  redemptionId: item.redemption!.id,
+                                  voucherCode: item.redemption!.voucherCode,
+                                  rewardName: item.redemption!.reward.name,
+                                  memberName: item.member.name,
+                                });
+                                setCancelReason("");
+                              }}
+                              className="min-h-[40px] inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-[10px] text-[12.5px] font-semibold bg-[var(--badbg)] text-[var(--bad)] hover:opacity-90 cursor-pointer"
+                            >
+                              <Ban size={14} />
+                              Batalkan
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+
+            {/* Tampilan Tabel Penuh (>= 640px) */}
+            <div className="hidden sm:block">
+              <DataTable
+                columns={[
+                  "Waktu",
+                  "Member",
+                  "Tipe",
+                  "Perubahan poin",
+                  "Keterangan",
+                  "Petugas",
+                ]}
+                isEmpty={items.length === 0}
+                empty={
+                  <EmptyState
+                    icon={<History size={24} />}
+                    title="Tidak ada riwayat yang cocok"
+                    description="Ubah filter pencarian atau rentang tanggal."
+                  />
+                }
+              >
+                {items.map((item) => {
+                  const badge = typeLabel(item.type);
+                  return (
+                    <tr
+                      key={item.id}
+                      className="hover:bg-[var(--bg)]/50 transition-colors"
+                    >
+                      <td className="px-3.5 py-3 text-[13px] text-[var(--mut)] whitespace-nowrap">
+                        {formatTanggalWaktu(item.createdAt)}
+                      </td>
+                      <td className="px-3.5 py-3">
+                        <b className="text-[var(--ink)]">{item.member.name}</b>
+                        <div className="text-[12px] font-mono text-[var(--mut)]">
+                          {item.member.code}
+                        </div>
+                      </td>
+                      <td className="px-3.5 py-3">
+                        <StatusPill variant={badge.variant}>
+                          {badge.label}
+                        </StatusPill>
+                      </td>
+                      <td className="px-3.5 py-3 whitespace-nowrap">
+                        <b
+                          className={
+                            item.points >= 0
+                              ? "text-[var(--brand)]"
+                              : "text-[var(--bad)]"
+                          }
+                        >
+                          {item.points >= 0 ? `+${item.points}` : item.points}
+                        </b>
+                      </td>
+                      <td className="px-3.5 py-3 text-[13px] text-[var(--ink)]">
+                        {item.note || "—"}
+                        {item.redemption && (
+                          <div className="mt-0.5 space-y-0.5">
+                            <span className="block text-[12px] font-mono text-[var(--mut)]">
+                              Voucher: {item.redemption.voucherCode}
+                              {item.redemption.status === "CANCELLED" && (
+                                <span className="ml-2 font-sans font-bold text-[var(--bad)]">
+                                  (DIBATALKAN)
+                                </span>
+                              )}
+                            </span>
+                            {item.redemption.items &&
+                              item.redemption.items.length > 0 && (
+                                <span className="block text-[11.5px] text-[var(--brand)] font-medium">
+                                  Isi paket:{" "}
+                                  {item.redemption.items
+                                    .map((it) => it.reward.name)
+                                    .join(" + ")}
+                                </span>
+                              )}
+                          </div>
                         )}
-                    </div>
-                  </td>
-                </tr>
-              );
-            })}
-          </DataTable>
+                      </td>
+                      <td className="px-3.5 py-3 text-[13px] text-[var(--mut)] whitespace-nowrap">
+                        <div className="flex items-center gap-2">
+                          <span>
+                            {item.createdBy ? item.createdBy.name : "Sistem"}
+                          </span>
+                          {canCancel &&
+                            item.type === "REDEEM" &&
+                            item.redemption?.status === "USED" && (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setCancelTarget({
+                                    redemptionId: item.redemption!.id,
+                                    voucherCode: item.redemption!.voucherCode,
+                                    rewardName: item.redemption!.reward.name,
+                                    memberName: item.member.name,
+                                  });
+                                  setCancelReason("");
+                                }}
+                                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md text-[11.5px] font-semibold bg-[var(--badbg)] text-[var(--bad)] hover:opacity-90 cursor-pointer"
+                                title="Batalkan penukaran"
+                              >
+                                <Ban size={12} />
+                                Batalkan
+                              </button>
+                            )}
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </DataTable>
+            </div>
+          </>
         )}
 
         {/* Paginasi */}
-        <div className="pt-4 mt-2 border-t border-[var(--line)] flex items-center justify-between text-[12.5px] text-[var(--mut)]">
+        <div className="pt-4 mt-2 border-t border-[var(--line)] flex flex-wrap items-center justify-between gap-2 text-[12.5px] text-[var(--mut)]">
           <span>
             Menampilkan halaman <b className="text-[var(--ink)]">{page}</b> dari{" "}
             <b className="text-[var(--ink)]">{totalPages || 1}</b>
@@ -412,7 +531,7 @@ function LedgerTableSection({
               type="button"
               onClick={() => setPage((p) => Math.max(1, p - 1))}
               disabled={page <= 1 || loading}
-              className="p-2 border border-[var(--line)] rounded-[10px] bg-[var(--card)] text-[var(--ink)] disabled:opacity-40 cursor-pointer"
+              className="min-w-[40px] min-h-[40px] sm:min-w-0 sm:min-h-0 p-2.5 sm:p-2 inline-flex items-center justify-center border border-[var(--line)] rounded-[10px] bg-[var(--card)] text-[var(--ink)] disabled:opacity-40 cursor-pointer"
               aria-label="Halaman sebelumnya"
             >
               <ChevronLeft size={16} />
@@ -421,7 +540,7 @@ function LedgerTableSection({
               type="button"
               onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
               disabled={page >= totalPages || loading}
-              className="p-2 border border-[var(--line)] rounded-[10px] bg-[var(--card)] text-[var(--ink)] disabled:opacity-40 cursor-pointer"
+              className="min-w-[40px] min-h-[40px] sm:min-w-0 sm:min-h-0 p-2.5 sm:p-2 inline-flex items-center justify-center border border-[var(--line)] rounded-[10px] bg-[var(--card)] text-[var(--ink)] disabled:opacity-40 cursor-pointer"
               aria-label="Halaman berikutnya"
             >
               <ChevronRight size={16} />
@@ -434,17 +553,18 @@ function LedgerTableSection({
         <div className="fixed inset-0 bg-black/55 z-50 flex items-center justify-center p-4">
           <form
             onSubmit={handleConfirmCancel}
-            className="bg-[var(--card)] border border-[var(--line)] rounded-[20px] max-w-md w-full p-6 space-y-4"
+            className="bg-[var(--card)] border border-[var(--line)] rounded-[20px] max-w-md w-full max-h-[90dvh] overflow-y-auto p-5 sm:p-6 space-y-4"
             style={{ boxShadow: "var(--sh)" }}
           >
-            <div className="flex items-center justify-between">
+            <div className="flex items-center justify-between gap-2">
               <h3 className="text-[16.5px] font-bold tracking-[-0.02em] text-[var(--ink)]">
                 Batalkan Penukaran Reward
               </h3>
               <button
                 type="button"
                 onClick={() => setCancelTarget(null)}
-                className="p-1 text-[var(--mut)] hover:text-[var(--ink)] cursor-pointer"
+                aria-label="Tutup modal"
+                className="w-10 h-10 -mr-2 inline-flex items-center justify-center rounded-[10px] text-[var(--mut)] hover:text-[var(--ink)] hover:bg-[var(--bg)] cursor-pointer shrink-0"
               >
                 <X size={18} />
               </button>
@@ -474,18 +594,18 @@ function LedgerTableSection({
                 className="w-full border border-[var(--line)] bg-[var(--in)] text-[var(--ink)] rounded-[12px] px-3.5 py-2.5 text-[13.5px] focus:outline-none focus:border-[var(--brand)]"
               />
             </div>
-            <div className="flex justify-end gap-2 pt-2">
+            <div className="flex flex-wrap justify-end gap-2 pt-2">
               <button
                 type="button"
                 onClick={() => setCancelTarget(null)}
-                className="border border-[var(--line)] bg-[var(--card)] text-[var(--ink)] rounded-[12px] px-4 py-2 text-[13.5px] font-semibold cursor-pointer"
+                className="border border-[var(--line)] bg-[var(--card)] text-[var(--ink)] rounded-[12px] px-4 py-2.5 min-h-[42px] sm:min-h-0 text-[13.5px] font-semibold cursor-pointer"
               >
                 Tutup
               </button>
               <button
                 type="submit"
                 disabled={cancelling || cancelReason.trim().length < 3}
-                className="bg-[var(--bad)] text-white rounded-[12px] px-4 py-2 text-[13.5px] font-semibold cursor-pointer disabled:opacity-50 inline-flex items-center gap-1.5"
+                className="bg-[var(--bad)] text-white rounded-[12px] px-4 py-2.5 min-h-[42px] sm:min-h-0 text-[13.5px] font-semibold cursor-pointer disabled:opacity-50 inline-flex items-center gap-1.5"
               >
                 {cancelling && <Loader2 size={15} className="animate-spin" />}
                 Ya, batalkan penukaran
@@ -571,7 +691,7 @@ export function LedgerHistoryView({
             <button
               type="button"
               onClick={() => setAdjustModalOpen(true)}
-              className="inline-flex items-center gap-2 bg-[#D97A06] text-white rounded-[12px] px-4 py-2.5 text-[14px] font-semibold cursor-pointer hover:opacity-95"
+              className="w-full sm:w-auto inline-flex items-center justify-center gap-2 bg-[#D97A06] text-white rounded-[12px] px-4 py-2.5 min-h-[42px] sm:min-h-0 text-[14px] font-semibold cursor-pointer hover:opacity-95"
             >
               <SlidersHorizontal size={16} />
               Koreksi poin (ADJUST)

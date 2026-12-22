@@ -42,29 +42,31 @@ export function VoucherCardModal({ voucher, onClose }: VoucherCardModalProps) {
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/65 backdrop-blur-xs animate-in fade-in duration-150">
-      <div className="bg-white dark:bg-kopi-dark-card rounded-2xl max-w-sm w-full shadow-2xl overflow-hidden border border-gray-100 dark:border-gray-800 print:shadow-none print:border-none print:p-0">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 min-[380px]:p-4 bg-black/65 backdrop-blur-xs animate-in fade-in duration-150">
+      <div className="bg-white rounded-2xl max-w-sm w-full shadow-2xl border border-gray-100 max-h-[92dvh] overflow-y-auto print:max-h-none print:overflow-visible print:shadow-none print:border-none print:p-0">
         {/* Header Modal - Hidden when print */}
-        <div className="flex items-center justify-between px-5 py-4 border-b border-gray-100 dark:border-gray-800 print:hidden">
-          <div className="flex items-center gap-2">
-            <Ticket className="text-kopi-green dark:text-kopi-olive" size={20} />
-            <h2 className="font-semibold text-gray-900 dark:text-gray-100 text-sm">
+        <div className="flex items-center justify-between gap-2 px-4 min-[380px]:px-5 py-3.5 border-b border-gray-100 sticky top-0 bg-white z-10 print:hidden">
+          <div className="flex items-center gap-2 min-w-0">
+            <Ticket className="text-kopi-green shrink-0" size={20} />
+            <h2 className="font-semibold text-gray-900 text-sm truncate">
               Voucher Penukaran Reward
             </h2>
           </div>
           <button
+            type="button"
             onClick={onClose}
-            className="p-1.5 text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 rounded-lg"
+            aria-label="Tutup detail voucher"
+            className="w-10 h-10 min-w-[40px] min-h-[40px] flex items-center justify-center text-gray-500 hover:text-gray-700 hover:bg-gray-100 rounded-lg cursor-pointer shrink-0"
           >
             <X size={18} />
           </button>
         </div>
 
         {/* Voucher Ticket Body */}
-        <div className="p-6 flex flex-col items-center text-center print:p-0">
+        <div className="p-4 min-[380px]:p-6 flex flex-col items-center text-center print:p-0">
           <div
             id="printable-loyalty-card"
-            className="w-full rounded-2xl bg-gradient-to-br from-[#1F5C2E] to-stone-900 text-white p-6 shadow-xl relative overflow-hidden border border-emerald-500/40 print:w-[80mm] print:rounded-none print:border print:border-black print:text-black print:bg-white"
+            className="w-full rounded-2xl bg-gradient-to-br from-[#1F5C2E] to-stone-900 text-white p-4 min-[380px]:p-6 shadow-xl relative overflow-hidden border border-emerald-500/40 print:w-[80mm] print:rounded-none print:border print:border-black print:text-black print:bg-white"
           >
             {/* Header Voucher */}
             <div className="flex items-center justify-center gap-2 mb-4">
@@ -81,7 +83,7 @@ export function VoucherCardModal({ voucher, onClose }: VoucherCardModalProps) {
                 <h3 className="font-bold text-xs tracking-wider uppercase text-white print:text-black">
                   KOPI NURI
                 </h3>
-                <p className="text-[9px] text-gray-300 print:text-gray-600">
+                <p className="text-[9px] text-white/80 print:text-gray-600">
                   COFFEE &amp; SPACE
                 </p>
               </div>
@@ -89,7 +91,7 @@ export function VoucherCardModal({ voucher, onClose }: VoucherCardModalProps) {
 
             {/* Nama Reward */}
             <div className="py-2 border-y border-white/15 print:border-black/20 my-2">
-              <p className="text-[10px] uppercase tracking-wider text-gray-300 print:text-gray-600">
+              <p className="text-[10px] uppercase tracking-wider text-white/80 print:text-gray-600">
                 Reward Ditukar
               </p>
               <h4 className="text-lg font-extrabold text-white print:text-black mt-0.5">
@@ -122,7 +124,7 @@ export function VoucherCardModal({ voucher, onClose }: VoucherCardModalProps) {
                     className="w-[130px] h-[130px] block"
                   />
                 ) : (
-                  <div className="w-[130px] h-[130px] flex items-center justify-center bg-gray-100 text-gray-400">
+                  <div className="w-[130px] h-[130px] flex items-center justify-center bg-gray-100 text-gray-600">
                     <QrCode size={40} />
                   </div>
                 )}
@@ -131,10 +133,10 @@ export function VoucherCardModal({ voucher, onClose }: VoucherCardModalProps) {
 
             {/* Kode Voucher Unik */}
             <div className="bg-black/30 print:bg-gray-100 rounded-lg p-2.5 my-2">
-              <p className="text-[9px] uppercase tracking-wider text-gray-300 print:text-gray-600">
+              <p className="text-[9px] uppercase tracking-wider text-white/80 print:text-gray-600">
                 Kode Voucher
               </p>
-              <p className="font-mono text-xl font-black tracking-widest text-amber-300 print:text-black mt-0.5">
+              <p className="font-mono text-lg min-[380px]:text-xl font-black tracking-widest text-amber-300 print:text-black mt-0.5 break-all">
                 {voucher.voucherCode}
               </p>
             </div>
@@ -152,7 +154,7 @@ export function VoucherCardModal({ voucher, onClose }: VoucherCardModalProps) {
               </p>
             )}
 
-            <p className="text-[10px] text-gray-400 print:text-gray-500 mt-1">
+            <p className="text-[10px] text-white/75 print:text-gray-500 mt-1">
               Diterbitkan: {formatTanggalWaktu(voucher.createdAt)}
             </p>
 
@@ -170,21 +172,21 @@ export function VoucherCardModal({ voucher, onClose }: VoucherCardModalProps) {
         </div>
 
         {/* Action Buttons - Hidden when print */}
-        <div className="px-5 py-3.5 bg-gray-50 dark:bg-gray-800/50 border-t border-gray-100 dark:border-gray-800 flex items-center justify-between print:hidden">
+        <div className="px-4 min-[380px]:px-5 py-3.5 bg-gray-50 border-t border-gray-100 flex flex-wrap items-center justify-between gap-2 print:hidden">
           <button
             type="button"
             onClick={handleCopy}
-            className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-gray-700 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-700 rounded-lg transition-colors"
+            className="min-h-[40px] flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-gray-700 hover:bg-gray-200 rounded-lg transition-colors cursor-pointer"
           >
             {copied ? <Check size={14} className="text-emerald-500" /> : <Copy size={14} />}
             {copied ? "Tersalin" : "Salin Kode"}
           </button>
 
-          <div className="flex gap-2">
+          <div className="flex flex-wrap gap-2">
             <button
               type="button"
               onClick={handlePrint}
-              className="flex items-center gap-1.5 px-3 py-1.5 bg-gray-200 hover:bg-gray-300 dark:bg-gray-700 dark:hover:bg-gray-600 text-xs font-semibold rounded-lg transition-colors"
+              className="min-h-[40px] flex items-center gap-1.5 px-3 py-1.5 bg-gray-200 hover:bg-gray-300 text-gray-800 text-xs font-semibold rounded-lg transition-colors cursor-pointer"
             >
               <Printer size={14} />
               Cetak
@@ -192,7 +194,7 @@ export function VoucherCardModal({ voucher, onClose }: VoucherCardModalProps) {
             <button
               type="button"
               onClick={onClose}
-              className="px-3 py-1.5 bg-kopi-green hover:bg-kopi-green/90 text-white text-xs font-semibold rounded-lg transition-colors"
+              className="min-h-[40px] px-3.5 py-1.5 bg-kopi-green hover:bg-kopi-green/90 text-white text-xs font-semibold rounded-lg transition-colors cursor-pointer"
             >
               Selesai
             </button>

@@ -182,10 +182,10 @@ export default function KasirPage() {
 
       {/* Banner transaksi sukses terakhir */}
       {lastSuccess && (
-        <div className="mb-4 bg-[var(--mint)] border border-[var(--brand)]/30 text-[var(--brand)] rounded-[16px] px-4 py-3 flex items-center justify-between gap-3">
-          <div className="flex items-center gap-2.5 text-[13.5px] font-semibold">
-            <CheckCircle2 size={18} />
-            <span>
+        <div className="mb-4 bg-[var(--mint)] border border-[var(--brand)]/30 text-[var(--brand)] rounded-[16px] px-4 py-3 flex flex-wrap sm:flex-nowrap items-start sm:items-center justify-between gap-2.5">
+          <div className="flex items-start sm:items-center gap-2.5 text-[13.5px] font-semibold min-w-0 flex-1">
+            <CheckCircle2 size={18} className="shrink-0 mt-0.5 sm:mt-0" />
+            <span className="min-w-0">
               Transaksi {lastSuccess.memberName} ({lastSuccess.memberCode}) sebesar{" "}
               {formatRupiah(lastSuccess.amount)} tercatat: +{lastSuccess.pointsEarned} poin.
             </span>
@@ -193,7 +193,7 @@ export default function KasirPage() {
           <button
             type="button"
             onClick={() => setLastSuccess(null)}
-            className="text-[12px] font-bold underline cursor-pointer"
+            className="min-h-[36px] px-2.5 py-1 rounded-lg text-[12px] font-bold underline cursor-pointer shrink-0 ml-auto"
           >
             Tutup
           </button>
@@ -203,10 +203,10 @@ export default function KasirPage() {
       <div className="grid grid-cols-1 lg:grid-cols-[1.3fr_1fr] gap-4">
         {/* Panel Kiri: Scan QR */}
         <div
-          className="bg-[var(--card)] border border-[var(--line)] rounded-[20px] px-5 py-[18px]"
+          className="bg-[var(--card)] border border-[var(--line)] rounded-[20px] p-4 sm:px-5 sm:py-[18px] min-w-0"
           style={{ boxShadow: "var(--sh)" }}
         >
-          <div className="flex items-center justify-between gap-2 mb-3.5">
+          <div className="flex flex-wrap items-center justify-between gap-2 mb-3.5">
             <h2 className="text-[16.5px] font-bold tracking-[-0.02em] text-[var(--ink)]">
               Scan QR member
             </h2>
@@ -221,17 +221,17 @@ export default function KasirPage() {
             onKeyDown={handleScanKeyDown}
             disabled={scanning}
             placeholder="Arahkan scanner atau ketik MBR-000001 / no. HP, lalu tekan Enter"
-            className="w-full text-[17px] px-[18px] py-4 border-2 border-[var(--brand)] bg-[var(--in)] text-[var(--ink)] rounded-[16px] focus:outline-none focus:ring-3 focus:ring-[var(--mint)]"
+            className="w-full min-w-0 text-[15px] sm:text-[17px] px-3.5 sm:px-[18px] py-3.5 sm:py-4 border-2 border-[var(--brand)] bg-[var(--in)] text-[var(--ink)] rounded-[16px] focus:outline-none focus:ring-3 focus:ring-[var(--mint)]"
           />
 
           {detectedVoucherCode && (
             <div className="mt-3 px-3.5 py-2.5 rounded-[12px] bg-[var(--warnbg)] border border-[var(--warn)]/30 text-[var(--ink)] text-[13px] flex flex-wrap items-center justify-between gap-2">
-              <span>
+              <span className="min-w-0">
                 Kode <b className="font-mono">{detectedVoucherCode}</b> adalah Voucher Member.
               </span>
               <Link
                 href={`/kasir/voucher?code=${encodeURIComponent(detectedVoucherCode)}`}
-                className="inline-flex items-center gap-1 bg-[var(--btn)] text-white rounded-[10px] px-3 py-1.5 text-[12px] font-bold"
+                className="min-h-[40px] inline-flex items-center gap-1 bg-[var(--btn)] text-white rounded-[10px] px-3 py-1.5 text-[12px] font-bold"
               >
                 Buka Scan Voucher
                 <ArrowRight size={13} />
@@ -241,8 +241,8 @@ export default function KasirPage() {
 
           {searchError && (
             <div className="mt-3 px-3.5 py-2.5 rounded-[12px] bg-[var(--badbg)] text-[var(--bad)] text-[13px] font-semibold flex items-center gap-2">
-              <AlertTriangle size={16} />
-              <span>{searchError}</span>
+              <AlertTriangle size={16} className="shrink-0" />
+              <span className="min-w-0">{searchError}</span>
             </div>
           )}
 
@@ -251,7 +251,7 @@ export default function KasirPage() {
               type="button"
               onClick={() => handleSearchMember(scanInput)}
               disabled={scanning || !scanInput.trim()}
-              className="inline-flex items-center gap-2 border border-[var(--line)] bg-[var(--card)] text-[var(--ink)] rounded-[12px] px-3.5 py-2.5 text-[14px] font-semibold cursor-pointer disabled:opacity-50"
+              className="min-h-[44px] flex-1 min-[380px]:flex-initial inline-flex items-center justify-center gap-2 border border-[var(--line)] bg-[var(--card)] text-[var(--ink)] rounded-[12px] px-3.5 py-2.5 text-[14px] font-semibold cursor-pointer disabled:opacity-50"
               style={{ boxShadow: "var(--sh)" }}
             >
               {scanning ? <Loader2 size={16} className="animate-spin" /> : <Search size={16} />}
@@ -260,7 +260,7 @@ export default function KasirPage() {
             <button
               type="button"
               onClick={() => setCameraModalOpen(true)}
-              className="inline-flex items-center gap-2 bg-[var(--btn)] text-white rounded-[12px] px-3.5 py-2.5 text-[14px] font-semibold cursor-pointer hover:opacity-95"
+              className="min-h-[44px] flex-1 min-[380px]:flex-initial inline-flex items-center justify-center gap-2 bg-[var(--btn)] text-white rounded-[12px] px-3.5 py-2.5 text-[14px] font-semibold cursor-pointer hover:opacity-95"
             >
               <Camera size={16} />
               Scan dengan kamera
@@ -270,7 +270,7 @@ export default function KasirPage() {
 
         {/* Panel Kanan: Member Terpilih + Input Nominal */}
         <div
-          className="bg-[var(--card)] border border-[var(--line)] rounded-[20px] px-5 py-[18px]"
+          className="bg-[var(--card)] border border-[var(--line)] rounded-[20px] p-4 sm:px-5 sm:py-[18px] min-w-0"
           style={{ boxShadow: "var(--sh)" }}
         >
           {!member ? (
@@ -282,22 +282,24 @@ export default function KasirPage() {
           ) : (
             <form onSubmit={handleTransactionSubmit} className="space-y-4">
               {/* Info Member */}
-              <div className="flex items-center gap-3 pb-3 border-b border-[var(--line)]">
-                <div className="w-10 h-10 rounded-full bg-[var(--olive)] text-[#10331F] grid place-items-center font-bold shrink-0">
-                  {member.name.charAt(0).toUpperCase()}
-                </div>
-                <div className="flex-1 min-w-0">
-                  <b className="block text-[14px] font-semibold text-[var(--ink)] truncate">{member.name}</b>
-                  <div className="flex items-center gap-1.5 text-[11.5px] font-normal text-[var(--mut)] mt-0.5">
-                    <span className="font-mono">{member.code}</span>
-                    <span>·</span>
-                    <span>{formatPhoneDisplay(member.phone)}</span>
-                    <StatusPill variant={levelVariant(member.levelInfo.level)}>
-                      {member.levelInfo.level}
-                    </StatusPill>
+              <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-[var(--line)]">
+                <div className="flex items-center gap-3 min-w-0 flex-1 basis-[210px]">
+                  <div className="w-10 h-10 rounded-full bg-[var(--olive)] text-[#10331F] grid place-items-center font-bold shrink-0">
+                    {member.name.charAt(0).toUpperCase()}
+                  </div>
+                  <div className="flex-1 min-w-0">
+                    <b className="block text-[14px] font-semibold text-[var(--ink)] truncate">{member.name}</b>
+                    <div className="flex flex-wrap items-center gap-x-1.5 gap-y-1 text-[11.5px] font-normal text-[var(--mut)] mt-0.5">
+                      <span className="font-mono">{member.code}</span>
+                      <span aria-hidden="true">·</span>
+                      <span className="whitespace-nowrap">{formatPhoneDisplay(member.phone)}</span>
+                      <StatusPill variant={levelVariant(member.levelInfo.level)}>
+                        {member.levelInfo.level}
+                      </StatusPill>
+                    </div>
                   </div>
                 </div>
-                <div className="text-right shrink-0">
+                <div className="text-right shrink-0 ml-auto">
                   <span className="text-[29px] font-bold tracking-[-0.025em] text-[var(--brand)] leading-none tabular-nums">
                     {member.balance.toLocaleString("id-ID")}
                   </span>
@@ -318,7 +320,7 @@ export default function KasirPage() {
                   value={amountStr}
                   onChange={(e) => setAmountStr(e.target.value)}
                   placeholder="50000"
-                  className="border border-[var(--line)] bg-[var(--in)] text-[var(--ink)] rounded-[12px] px-3.5 py-2.5 text-[16px] font-bold focus:outline-none focus:border-[var(--brand)]"
+                  className="w-full min-w-0 border border-[var(--line)] bg-[var(--in)] text-[var(--ink)] rounded-[12px] px-3.5 py-2.5 text-[16px] font-bold focus:outline-none focus:border-[var(--brand)]"
                 />
               </FormField>
 
@@ -330,11 +332,11 @@ export default function KasirPage() {
                 </div>
               </div>
 
-              <div className="flex gap-2 pt-1">
+              <div className="flex flex-wrap sm:flex-nowrap gap-2 pt-1">
                 <button
                   type="button"
                   onClick={resetForm}
-                  className="inline-flex items-center justify-center gap-2 border border-[var(--line)] bg-[var(--card)] text-[var(--ink)] rounded-[12px] px-3.5 py-3 text-[14px] font-semibold cursor-pointer"
+                  className="min-h-[44px] inline-flex items-center justify-center gap-2 border border-[var(--line)] bg-[var(--card)] text-[var(--ink)] rounded-[12px] px-4 py-2.5 text-[14px] font-semibold cursor-pointer hover:bg-[var(--in)]"
                 >
                   <RotateCcw size={16} />
                   Ganti
@@ -342,7 +344,7 @@ export default function KasirPage() {
                 <button
                   type="submit"
                   disabled={submitting || amountNum <= 0}
-                  className="flex-1 inline-flex items-center justify-center gap-2 bg-[var(--btn)] text-white rounded-[12px] px-4 py-3 text-[14px] font-semibold cursor-pointer disabled:opacity-50"
+                  className="min-h-[44px] flex-1 min-w-[160px] inline-flex items-center justify-center gap-2 bg-[var(--btn)] text-white rounded-[12px] px-4 py-2.5 text-[14px] font-semibold cursor-pointer disabled:opacity-50"
                 >
                   {submitting ? <Loader2 size={17} className="animate-spin" /> : <Save size={17} />}
                   Catat transaksi

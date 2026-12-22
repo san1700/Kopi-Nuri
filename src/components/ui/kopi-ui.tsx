@@ -1,6 +1,7 @@
 import React from "react";
 import { FlaskConical } from "lucide-react";
 import { PageHeaderBridge } from "@/components/page-header-context";
+import { getSegmentedGridColsClass } from "@/lib/rwd-helpers";
 
 export function PageHeader({
   title,
@@ -48,14 +49,14 @@ export function StatCard({
 }) {
   return (
     <div
-      className={`rounded-[20px] px-5 py-[18px] flex flex-col justify-between min-w-0 border ${
+      className={`rounded-[20px] p-4 sm:px-5 sm:py-[18px] flex flex-col justify-between min-w-0 border ${
         cardClassName || "bg-[var(--card)] border-[var(--line)]"
       }`}
       style={{ boxShadow: "var(--sh)" }}
     >
       <div>
         <div
-          className={`flex items-center justify-between gap-2 font-medium text-[13px] leading-5 ${
+          className={`flex items-center justify-between gap-2 font-medium text-[12.5px] sm:text-[13px] leading-5 ${
             labelClassName || "text-[var(--mut)]"
           }`}
         >
@@ -74,7 +75,7 @@ export function StatCard({
         </div>
         <div className="flex items-center justify-between gap-2.5 mt-2.5 mb-1.5 min-w-0">
           <div
-            className={`text-[29px] font-bold tracking-[-0.025em] leading-[1.15] tabular-nums min-w-0 truncate ${
+            className={`text-[24px] min-[380px]:text-[29px] font-bold tracking-[-0.025em] leading-[1.15] tabular-nums min-w-0 truncate ${
               valueClassName || "text-[var(--ink)]"
             }`}
             title={
@@ -160,7 +161,7 @@ export function DataTable({
   isEmpty?: boolean;
 }) {
   return (
-    <div className="overflow-x-auto">
+    <div className="w-full min-w-0 max-w-full overflow-x-auto">
       <table className="w-full border-collapse min-w-[620px]">
         <thead>
           <tr>
@@ -222,9 +223,10 @@ export function SegmentedControl<T extends string>({
   value: T;
   onChange: (value: T) => void;
 }) {
+  const mobileGridCols = getSegmentedGridColsClass(options.length);
   return (
     <div
-      className="inline-flex bg-[var(--bg)] rounded-[12px] p-[3px]"
+      className={`w-full sm:w-auto grid ${mobileGridCols} sm:inline-flex bg-[var(--bg)] rounded-[12px] p-[3px] gap-0.5 sm:gap-0 min-w-0`}
       style={{ boxShadow: "var(--sh)" }}
     >
       {options.map((opt) => {
@@ -235,7 +237,7 @@ export function SegmentedControl<T extends string>({
             type="button"
             aria-pressed={active}
             onClick={() => onChange(opt.value)}
-            className={`px-4 py-[7px] rounded-[9px] text-[13px] font-semibold transition-colors cursor-pointer ${
+            className={`min-w-0 min-h-[40px] sm:min-h-0 px-1 min-[360px]:px-2 sm:px-4 py-2 sm:py-[7px] rounded-[9px] text-[10.5px] min-[360px]:text-[11.5px] sm:text-[13px] tracking-[-0.01em] sm:tracking-normal font-semibold whitespace-nowrap text-center flex items-center justify-center transition-colors cursor-pointer ${
               active
                 ? "bg-[var(--btn)] text-white"
                 : "text-[var(--mut)] hover:text-[var(--ink)]"
@@ -268,7 +270,7 @@ export function FilterChips<T extends string>({
             type="button"
             aria-pressed={active}
             onClick={() => onChange(opt.value)}
-            className={`text-[12px] leading-4 font-medium px-3 py-1 rounded-full transition-colors cursor-pointer ${
+            className={`inline-flex items-center justify-center min-h-[36px] sm:min-h-0 text-[12px] leading-4 font-medium px-3.5 py-1.5 sm:px-3 sm:py-1 rounded-full whitespace-nowrap transition-colors cursor-pointer ${
               active
                 ? "bg-[var(--btn)] text-white"
                 : "bg-[var(--bg)] text-[var(--mut)] hover:text-[var(--ink)]"
@@ -297,7 +299,7 @@ export function SwitchToggle({
       role="switch"
       aria-checked={checked}
       onClick={onToggle}
-      className="inline-flex items-center gap-2 text-[12px] font-medium text-[var(--mut)] hover:text-[var(--ink)] cursor-pointer select-none"
+      className="inline-flex items-center gap-2 min-h-[36px] sm:min-h-[32px] py-1 text-[12px] font-medium text-[var(--mut)] hover:text-[var(--ink)] cursor-pointer select-none"
     >
       <span
         aria-hidden="true"

@@ -69,17 +69,17 @@ export default function LoginPage() {
             </span>
             <span className="w-full border-t border-[var(--line)]" />
           </div>
-          <div className="grid grid-cols-2 gap-2.5">
+          <div className="grid grid-cols-1 min-[360px]:grid-cols-2 gap-2.5">
             <Link
               href="/member/login"
-              className="inline-flex items-center justify-center gap-2 border border-[var(--line)] bg-[var(--card)] hover:bg-[var(--in)] text-[var(--ink)] rounded-[12px] px-3 py-2.5 text-[13px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand)]/25"
+              className="inline-flex items-center justify-center gap-2 min-h-[44px] border border-[var(--line)] bg-[var(--card)] hover:bg-[var(--in)] text-[var(--ink)] rounded-[12px] px-3 py-2.5 text-[13px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand)]/25"
             >
               <Store size={15} className="text-[var(--brand)] shrink-0" />
               <span>Portal Member</span>
             </Link>
             <Link
               href="/member/daftar"
-              className="inline-flex items-center justify-center gap-2 border border-[var(--line)] bg-[var(--card)] hover:bg-[var(--in)] text-[var(--ink)] rounded-[12px] px-3 py-2.5 text-[13px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand)]/25"
+              className="inline-flex items-center justify-center gap-2 min-h-[44px] border border-[var(--line)] bg-[var(--card)] hover:bg-[var(--in)] text-[var(--ink)] rounded-[12px] px-3 py-2.5 text-[13px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand)]/25"
             >
               <UserPlus size={15} className="text-[var(--brand)] shrink-0" />
               <span>Daftar Member</span>

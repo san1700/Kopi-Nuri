@@ -207,30 +207,31 @@ export function RewardFormModal({
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 min-[380px]:p-4 bg-black/60 backdrop-blur-xs">
       <div
-        className="bg-[var(--card)] rounded-[20px] max-w-md w-full overflow-hidden border border-[var(--line)] max-h-[92vh] overflow-y-auto"
+        className="bg-[var(--card)] rounded-[20px] max-w-md w-full border border-[var(--line)] max-h-[92dvh] overflow-y-auto"
         style={{ boxShadow: "var(--sh)" }}
       >
         {/* Header Modal */}
-        <div className="flex items-center justify-between px-6 py-4 border-b border-[var(--line)]">
-          <div className="flex items-center gap-2">
-            <Gift className="text-[var(--brand)]" size={20} />
-            <h2 className="font-bold text-[var(--ink)]">
+        <div className="flex items-center justify-between gap-2 px-4 min-[380px]:px-6 py-3.5 border-b border-[var(--line)] sticky top-0 bg-[var(--card)] z-10">
+          <div className="flex items-center gap-2 min-w-0">
+            <Gift className="text-[var(--brand)] shrink-0" size={20} />
+            <h2 className="font-bold text-[var(--ink)] truncate">
               {isEditing ? "Edit Katalog Reward" : "Tambah Reward Baru"}
             </h2>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="p-1.5 text-[var(--mut)] hover:text-[var(--ink)] rounded-lg cursor-pointer"
+            aria-label="Tutup form reward"
+            className="w-10 h-10 min-w-[40px] min-h-[40px] flex items-center justify-center text-[var(--mut)] hover:text-[var(--ink)] hover:bg-[var(--in)] rounded-lg cursor-pointer shrink-0"
           >
             <X size={18} />
           </button>
         </div>
 
         {/* Form Body */}
-        <form onSubmit={handleSubmit} className="p-6 space-y-4">
+        <form onSubmit={handleSubmit} className="p-4 min-[380px]:p-6 space-y-4">
           {error && (
             <div className="p-3 text-xs text-[var(--bad)] bg-[var(--badbg)] rounded-lg border border-[var(--bad)]/20">
               {error}
@@ -273,7 +274,7 @@ export function RewardFormModal({
             />
           </div>
 
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label className="block text-xs font-semibold text-[var(--mut)] uppercase tracking-wider mb-1">
                 Jenis Reward
@@ -357,7 +358,7 @@ export function RewardFormModal({
             <label className="block text-xs font-semibold text-[var(--mut)] uppercase tracking-wider mb-1.5">
               Paket Biaya Poin <span className="text-[var(--bad)]">*</span>
             </label>
-            <div className="grid grid-cols-3 gap-2" role="radiogroup" aria-label="Paket Biaya Poin">
+            <div className="grid grid-cols-1 min-[360px]:grid-cols-3 gap-2" role="radiogroup" aria-label="Paket Biaya Poin">
               {REWARD_POINT_TIERS.map((tier) => {
                 const active = pointsCost === tier;
                 const locked = kind === "BUNDLE";
@@ -442,7 +443,7 @@ export function RewardFormModal({
                   onChange={(e) => setStockStr(e.target.value.replace(/\D/g, ""))}
                   placeholder="50"
                   required
-                  className="w-32 px-3 py-1.5 rounded-[10px] border border-[var(--line)] bg-[var(--in)] text-[var(--ink)] text-sm font-mono"
+                  className="w-full min-[360px]:w-32 px-3 py-1.5 rounded-[10px] border border-[var(--line)] bg-[var(--in)] text-[var(--ink)] text-sm font-mono"
                 />
               </div>
             )}
@@ -464,19 +465,19 @@ export function RewardFormModal({
           </div>
 
           {/* Tombol Aksi */}
-          <div className="flex justify-end gap-2 pt-4 border-t border-[var(--line)]">
+          <div className="flex flex-wrap justify-end gap-2 pt-4 border-t border-[var(--line)]">
             <button
               type="button"
               onClick={onClose}
               disabled={loading}
-              className="px-4 py-2 text-sm text-[var(--mut)] hover:text-[var(--ink)] rounded-[12px] border border-[var(--line)] cursor-pointer"
+              className="min-h-[42px] px-4 py-2 text-sm text-[var(--mut)] hover:text-[var(--ink)] rounded-[12px] border border-[var(--line)] cursor-pointer"
             >
               Batal
             </button>
             <button
               type="submit"
               disabled={loading}
-              className="flex items-center gap-2 px-5 py-2 bg-[var(--btn)] text-white text-sm font-semibold rounded-[12px] cursor-pointer disabled:opacity-50"
+              className="min-h-[42px] flex items-center gap-2 px-5 py-2 bg-[var(--btn)] text-white text-sm font-semibold rounded-[12px] cursor-pointer disabled:opacity-50"
             >
               {loading ? (
                 <>

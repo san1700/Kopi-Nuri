@@ -283,7 +283,7 @@ function KasirScanVoucherContent() {
 
       {/* Panel Scan / Input Kode Voucher */}
       <div
-        className="bg-[var(--card)] border border-[var(--line)] rounded-[20px] px-5 py-5 max-w-[900px]"
+        className="bg-[var(--card)] border border-[var(--line)] rounded-[20px] p-4 sm:p-5 max-w-[900px] min-w-0"
         style={{ boxShadow: "var(--sh)" }}
       >
         <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
@@ -307,13 +307,13 @@ function KasirScanVoucherContent() {
             }}
             disabled={searching}
             placeholder="Scan QR Voucher atau ketik kode (mis. VCR-XXXXXX), lalu tekan Enter"
-            className="flex-1 min-w-[240px] border-2 border-[var(--brand)] bg-[var(--in)] text-[var(--ink)] rounded-[14px] px-4 py-3 text-[15px] font-mono font-semibold focus:outline-none focus:ring-3 focus:ring-[var(--mint)]"
+            className="w-full min-w-0 sm:w-auto sm:flex-1 sm:min-w-[240px] border-2 border-[var(--brand)] bg-[var(--in)] text-[var(--ink)] rounded-[14px] px-3.5 sm:px-4 py-3 text-[14px] sm:text-[15px] font-mono font-semibold focus:outline-none focus:ring-3 focus:ring-[var(--mint)]"
           />
           <button
             type="button"
             onClick={() => void handleCheckVoucher()}
             disabled={searching}
-            className="inline-flex items-center gap-2 bg-[var(--btn)] text-white rounded-[12px] px-4 py-3 text-[14px] font-semibold cursor-pointer disabled:opacity-50"
+            className="min-h-[44px] flex-1 sm:flex-initial inline-flex items-center justify-center gap-2 bg-[var(--btn)] text-white rounded-[12px] px-4 py-2.5 text-[14px] font-semibold cursor-pointer disabled:opacity-50"
           >
             {searching ? (
               <Loader2 size={16} className="animate-spin" />
@@ -325,7 +325,7 @@ function KasirScanVoucherContent() {
           <button
             type="button"
             onClick={() => setCameraModalOpen(true)}
-            className="inline-flex items-center gap-2 border border-[var(--line)] bg-[var(--card)] text-[var(--ink)] rounded-[12px] px-4 py-3 text-[14px] font-semibold cursor-pointer hover:bg-[var(--in)]"
+            className="min-h-[44px] flex-1 sm:flex-initial inline-flex items-center justify-center gap-2 border border-[var(--line)] bg-[var(--card)] text-[var(--ink)] rounded-[12px] px-4 py-2.5 text-[14px] font-semibold cursor-pointer hover:bg-[var(--in)]"
             style={{ boxShadow: "var(--sh)" }}
           >
             <Camera size={16} />
@@ -334,27 +334,27 @@ function KasirScanVoucherContent() {
         </div>
 
         {searchError && (
-          <div className="mt-3.5 px-4 py-3 rounded-[12px] bg-[var(--badbg)] border border-[var(--bad)]/20 text-[var(--bad)] text-[13px] font-semibold flex items-center gap-2">
-            <AlertTriangle size={16} className="shrink-0" />
-            <span>{searchError}</span>
+          <div className="mt-3.5 px-4 py-3 rounded-[12px] bg-[var(--badbg)] border border-[var(--bad)]/20 text-[var(--bad)] text-[13px] font-semibold flex items-start sm:items-center gap-2">
+            <AlertTriangle size={16} className="shrink-0 mt-0.5 sm:mt-0" />
+            <span className="min-w-0">{searchError}</span>
           </div>
         )}
 
         {/* Banner sukses setelah ACC */}
         {justApproved && voucher && (
           <div className="mt-4 px-4 py-3 rounded-[14px] bg-[var(--mint)] border border-[var(--brand)]/30 text-[var(--brand)] flex flex-wrap items-center justify-between gap-3">
-            <div className="flex items-center gap-2.5 text-[13.5px] font-semibold">
-              <CheckCircle2 size={18} className="shrink-0" />
-              <span>
+            <div className="flex items-start sm:items-center gap-2.5 text-[13.5px] font-semibold min-w-0 flex-1 basis-[220px]">
+              <CheckCircle2 size={18} className="shrink-0 mt-0.5 sm:mt-0" />
+              <span className="min-w-0">
                 Penukaran voucher <b>{voucher.voucherCode}</b> ({voucher.reward.name}) telah di-ACC untuk{" "}
                 <b>{voucher.member.name}</b>.
               </span>
             </div>
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
               <button
                 type="button"
                 onClick={() => setShowReceiptModal(true)}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[10px] bg-white border border-[var(--brand)]/25 text-[var(--brand)] text-[12.5px] font-bold cursor-pointer"
+                className="min-h-[44px] sm:min-h-[36px] flex-1 sm:flex-initial inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-[10px] bg-white border border-[var(--brand)]/25 text-[var(--brand)] text-[12.5px] font-bold cursor-pointer"
               >
                 <Printer size={14} />
                 Struk / Cetak
@@ -362,7 +362,7 @@ function KasirScanVoucherContent() {
               <button
                 type="button"
                 onClick={handleReset}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[10px] bg-[var(--brand)] text-white text-[12.5px] font-bold cursor-pointer"
+                className="min-h-[44px] sm:min-h-[36px] flex-1 sm:flex-initial inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-[10px] bg-[var(--brand)] text-white text-[12.5px] font-bold cursor-pointer"
               >
                 <RotateCcw size={14} />
                 Scan berikutnya
@@ -381,8 +381,8 @@ function KasirScanVoucherContent() {
             />
           </div>
         ) : (
-          <div className="mt-6 pt-5 border-t border-[var(--line)] flex flex-col sm:flex-row gap-5 items-start">
-            <div className="bg-white p-2.5 rounded-[16px] border border-[var(--line)] shrink-0">
+          <div className="mt-6 pt-5 border-t border-[var(--line)] flex flex-col sm:flex-row gap-4 sm:gap-5 items-start">
+            <div className="bg-white p-2.5 rounded-[16px] border border-[var(--line)] shrink-0 mx-auto sm:mx-0">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
                 src={voucher.qrDataUrl}
@@ -393,8 +393,8 @@ function KasirScanVoucherContent() {
 
             <div className="flex-1 space-y-3 min-w-0 w-full">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="font-mono text-[20px] font-extrabold text-[var(--ink)] tracking-wide">
+                <div className="flex flex-wrap items-center gap-2 min-w-0">
+                  <span className="font-mono text-[18px] sm:text-[20px] font-extrabold text-[var(--ink)] tracking-wide break-all">
                     {voucher.voucherCode}
                   </span>
                   {voucher.status === "UNUSED" ? (
@@ -415,7 +415,7 @@ function KasirScanVoucherContent() {
                 <button
                   type="button"
                   onClick={handleReset}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[10px] border border-[var(--line)] bg-[var(--card)] text-[var(--ink)] text-[12.5px] font-semibold cursor-pointer hover:bg-[var(--in)]"
+                  className="min-h-[44px] sm:min-h-[36px] inline-flex items-center justify-center gap-1.5 px-3.5 py-2 sm:py-1.5 rounded-[10px] border border-[var(--line)] bg-[var(--card)] text-[var(--ink)] text-[12.5px] font-semibold cursor-pointer hover:bg-[var(--in)]"
                 >
                   <RotateCcw size={13} />
                   Reset
@@ -452,17 +452,17 @@ function KasirScanVoucherContent() {
                 </div>
               )}
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[13px] text-[var(--mut)] bg-[var(--in)] border border-[var(--line)] rounded-[12px] p-3">
-                <div>
+              <div className="grid grid-cols-1 min-[420px]:grid-cols-2 gap-3 text-[13px] text-[var(--mut)] bg-[var(--in)] border border-[var(--line)] rounded-[12px] p-3">
+                <div className="min-w-0 break-words">
                   <span className="block text-[11px] uppercase tracking-wider font-semibold">
                     Member
                   </span>
                   <b className="text-[var(--ink)]">{voucher.member.name}</b>
-                  <div className="text-[12px] font-mono">
+                  <div className="text-[12px] font-mono break-all">
                     {voucher.member.code} · {formatPhoneDisplay(voucher.member.phone)}
                   </div>
                 </div>
-                <div>
+                <div className="min-w-0 break-words">
                   <span className="block text-[11px] uppercase tracking-wider font-semibold">
                     Riwayat Voucher
                   </span>
@@ -489,7 +489,7 @@ function KasirScanVoucherContent() {
                   {!voucher.outletStock.isAvailable ? (
                     <div className="px-4 py-3 rounded-[12px] bg-[var(--badbg)] border border-[var(--bad)]/25 text-[var(--bad)] text-[13px] font-semibold flex items-start gap-2.5">
                       <AlertTriangle size={17} className="shrink-0 mt-0.5" />
-                      <div>
+                      <div className="min-w-0">
                         <div>
                           {voucher.outletStock.insufficientReason ||
                             "Stok outlet tidak mencukupi untuk voucher ini."}
@@ -521,7 +521,7 @@ function KasirScanVoucherContent() {
                       type="button"
                       onClick={() => void handleApproveVoucher()}
                       disabled={validating || !canApprove}
-                      className="inline-flex items-center gap-2 bg-[var(--btn)] text-white rounded-[12px] px-5 py-3 text-[14px] font-bold cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed hover:opacity-95"
+                      className="min-h-[44px] w-full sm:w-auto inline-flex items-center justify-center gap-2 bg-[var(--btn)] text-white rounded-[12px] px-5 py-3 text-[14px] font-bold cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed hover:opacity-95"
                     >
                       {validating ? (
                         <Loader2 size={17} className="animate-spin" />
@@ -542,13 +542,13 @@ function KasirScanVoucherContent() {
       </div>
 
       {/* Tautan jalur cadangan tukar langsung 1 langkah */}
-      <div className="mt-4 max-w-[900px] flex flex-wrap items-center justify-between gap-2 px-4 py-3 rounded-[14px] bg-[var(--in)] border border-[var(--line)] text-[13px] text-[var(--mut)]">
-        <span>
+      <div className="mt-4 max-w-[900px] flex flex-wrap items-center justify-between gap-2.5 px-4 py-3 rounded-[14px] bg-[var(--in)] border border-[var(--line)] text-[13px] text-[var(--mut)]">
+        <span className="min-w-0">
           Member belum menyiapkan Voucher di portal Member? Gunakan jalur cadangan penukaran langsung di kasir.
         </span>
         <Link
           href="/kasir/tukar"
-          className="inline-flex items-center gap-1 font-bold text-[var(--brand)] hover:underline shrink-0"
+          className="min-h-[40px] inline-flex items-center gap-1 font-bold text-[var(--brand)] hover:underline shrink-0"
         >
           Tukar reward (1 langkah)
           <ArrowRight size={14} />

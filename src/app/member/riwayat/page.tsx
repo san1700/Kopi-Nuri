@@ -158,7 +158,7 @@ export default function RiwayatPage() {
                   key={f.value}
                   type="button"
                   onClick={() => handleFilterChange(f.value)}
-                  className={`flex-shrink-0 px-3.5 py-1.5 rounded-full text-[12px] font-bold transition-all cursor-pointer ${
+                  className={`flex-shrink-0 min-h-[36px] px-3.5 py-1.5 rounded-full text-[12px] font-bold transition-all cursor-pointer ${
                     active
                       ? "bg-[var(--btn)] text-white shadow-xs"
                       : "bg-[var(--card)] text-[var(--mut)] border border-[var(--line)] hover:text-[var(--ink)]"
@@ -191,12 +191,12 @@ export default function RiwayatPage() {
             {entries.map((item) => (
               <div
                 key={item.id}
-                className="bg-[var(--card)] border border-[var(--line)] rounded-[18px] p-3.5 shadow-xs flex items-center gap-3.5"
+                className="bg-[var(--card)] border border-[var(--line)] rounded-[18px] p-3 min-[360px]:p-3.5 shadow-xs flex items-center gap-3 min-[360px]:gap-3.5"
               >
                 <ActivityIcon type={item.type} />
                 <div className="flex-1 min-w-0">
-                  <div className="flex items-center gap-1.5 min-w-0">
-                    <p className="text-[13px] font-bold text-[var(--ink)] truncate">
+                  <div className="flex flex-wrap items-center gap-1.5 min-w-0">
+                    <p className="text-[13px] font-bold text-[var(--ink)] truncate max-w-full">
                       {item.type === "REDEEM" && item.redemption?.reward?.name
                         ? `Tukar: ${item.redemption.reward.name}`
                         : TYPE_LABEL[item.type]}

@@ -272,8 +272,8 @@ export function OmzetSplineChart({
   const gradId = useId();
 
   return (
-    <div className="h-[260px] w-full min-w-0">
-      <ResponsiveContainer width="100%" height="100%">
+    <div className="h-[220px] sm:h-[260px] w-full min-w-0">
+      <ResponsiveContainer width="100%" height="100%" minWidth={0}>
         <AreaChart
           data={data}
           margin={{ top: 18, right: 16, left: 0, bottom: 0 }}
@@ -420,8 +420,8 @@ export function MemberTxSplineChart({
   const gradId = useId();
 
   return (
-    <div className="h-[260px] w-full min-w-0">
-      <ResponsiveContainer width="100%" height="100%">
+    <div className="h-[220px] sm:h-[260px] w-full min-w-0">
+      <ResponsiveContainer width="100%" height="100%" minWidth={0}>
         <AreaChart data={data} margin={{ top: 18, right: 16, left: 0, bottom: 0 }}>
           <defs>
             <linearGradient id={gradId} x1="0" y1="0" x2="0" y2="1">
@@ -531,7 +531,7 @@ function CustomComparisonTooltip({
   const item = payload[0].payload;
   return (
     <div
-      className="rounded-[12px] border border-[var(--line)] bg-[var(--side)] text-white px-3.5 py-2.5 text-[12px] shadow-md min-w-[200px]"
+      className="rounded-[12px] border border-[var(--line)] bg-[var(--side)] text-white px-3.5 py-2.5 text-[12px] shadow-md min-w-[180px] max-w-[260px] sm:max-w-none"
       style={{ boxShadow: "var(--sh)" }}
     >
       <div className="flex items-center justify-between gap-2 mb-1.5">
@@ -610,7 +610,7 @@ function ComparisonXAxisTick({
         y={14}
         textAnchor="middle"
         fill="var(--mut)"
-        fontSize={12}
+        fontSize={11.5}
         fontWeight={500}
       >
         <tspan x={0} dy={0}>
@@ -638,14 +638,16 @@ export function BrandOutletComparisonChart({
   data: ComparisonChartDatum[];
   entityLabel: "Brand" | "Outlet";
 }) {
-  const needsHorizontalScroll = data.length > 7;
-  const minChartWidth = needsHorizontalScroll ? `${data.length * 88}px` : undefined;
+  const needsHorizontalScroll = data.length > 3;
+  const minChartWidth = needsHorizontalScroll
+    ? `${Math.max(data.length * 84, 380)}px`
+    : undefined;
   const memberLegendLabel = `Member ${entityLabel}`;
 
   return (
     <div className="w-full min-w-0">
       <div
-        className="flex flex-wrap items-center gap-4 mb-2.5 text-[12px] font-medium text-[var(--mut)]"
+        className="flex flex-wrap items-center gap-x-4 gap-y-1.5 mb-2.5 text-[12px] font-medium text-[var(--mut)]"
         aria-label={`Legenda grafik perbandingan ${entityLabel.toLowerCase()}`}
       >
         <span className="inline-flex items-center gap-2">
@@ -666,10 +668,10 @@ export function BrandOutletComparisonChart({
 
       <div className="w-full overflow-x-auto pb-1">
         <div
-          style={{ height: 268, minWidth: minChartWidth }}
-          className="w-full min-w-0"
+          style={{ minWidth: minChartWidth }}
+          className="w-full min-w-0 h-[225px] sm:h-[268px]"
         >
-          <ResponsiveContainer width="100%" height="100%">
+          <ResponsiveContainer width="100%" height="100%" minWidth={0}>
             <BarChart
               data={data}
               margin={{ top: 10, right: 12, left: -6, bottom: 38 }}

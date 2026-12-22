@@ -61,9 +61,10 @@ interface MemberChatData {
 }
 
 const QUICK_PROMPTS = [
-  "Bagaimana cara mendapatkan dan menukar poin?",
-  "Reward apa saja yang tersedia saat ini?",
-  "Saya ingin memberi saran untuk outlet ini",
+  "Cara kumpul poin & pakai Voucher?",
+  "Apa syarat naik Level Member?",
+  "Daftar Reward & stok Outlet ini?",
+  "Saya ingin beri saran untuk Outlet",
 ];
 
 function formatChatTime(d: string | Date): string {
@@ -218,14 +219,14 @@ export default function MemberChatPage() {
       >
         {/* Sticky Header */}
         <header className="sticky top-0 bg-[var(--bg)]/95 backdrop-blur-md z-20 px-4 pt-4 pb-3 border-b border-[var(--line)]">
-          <div className="flex items-center justify-between gap-2">
-            <div>
-              <h1 className="text-[18px] font-extrabold text-[var(--ink)] tracking-tight flex items-center gap-1.5">
-                <MessageCircle className="w-4 h-4 text-[var(--brand)]" />
-                Chat &amp; Masukan
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="min-w-0 flex-1">
+              <h1 className="text-[16.5px] min-[360px]:text-[18px] font-extrabold text-[var(--ink)] tracking-tight flex items-center gap-1.5">
+                <MessageCircle className="w-4 h-4 text-[var(--brand)] shrink-0" />
+                <span className="truncate">Chat &amp; Masukan</span>
               </h1>
               {data && (
-                <p className="text-[11.5px] font-semibold text-[var(--mut)]">
+                <p className="text-[11.5px] font-semibold text-[var(--mut)] truncate">
                   {data.brand.name} · {data.branch.name}
                 </p>
               )}
@@ -236,20 +237,20 @@ export default function MemberChatPage() {
                 type="button"
                 onClick={handleStartNewSession}
                 disabled={isPending}
-                className="inline-flex items-center gap-1 text-[11.5px] font-bold bg-[var(--mint)] text-[var(--brand)] px-3 py-1.5 rounded-full cursor-pointer disabled:opacity-50"
+                className="inline-flex items-center gap-1 min-h-[38px] text-[11.5px] font-bold bg-[var(--mint)] text-[var(--brand)] px-3 py-1.5 rounded-full cursor-pointer disabled:opacity-50 shrink-0 whitespace-nowrap"
               >
-                <Plus className="w-3.5 h-3.5" />
-                Topik Baru
+                <Plus className="w-3.5 h-3.5 shrink-0" />
+                <span>Topik Baru</span>
               </button>
             ) : (
               <button
                 type="button"
                 onClick={handleEscalateToSm}
                 disabled={isPending}
-                className="inline-flex items-center gap-1 text-[11.5px] font-bold bg-[var(--card)] border border-[var(--line)] text-[var(--brand)] px-3 py-1.5 rounded-full shadow-2xs cursor-pointer disabled:opacity-50"
+                className="inline-flex items-center gap-1 min-h-[38px] text-[11.5px] font-bold bg-[var(--card)] border border-[var(--line)] text-[var(--brand)] px-2.5 min-[360px]:px-3 py-1.5 rounded-full shadow-2xs cursor-pointer disabled:opacity-50 shrink-0 whitespace-nowrap"
               >
-                <PhoneCall className="w-3.5 h-3.5" />
-                Hubungi SM Outlet
+                <PhoneCall className="w-3.5 h-3.5 shrink-0" />
+                <span>Hubungi SM Outlet</span>
               </button>
             )}
           </div>
@@ -263,14 +264,16 @@ export default function MemberChatPage() {
                 <div className="w-9 h-9 rounded-[12px] bg-[var(--mint)] text-[var(--brand)] flex items-center justify-center flex-shrink-0">
                   <Bot className="w-5 h-5" />
                 </div>
-                <div className="space-y-1">
+                <div className="min-w-0 space-y-1">
                   <h2 className="text-[14px] font-extrabold text-[var(--ink)]">
                     Halo, {data?.member.name}!
                   </h2>
                   <p className="text-[12.5px] text-[var(--mut)] leading-relaxed">
-                    Kirim saran, kritik, masukan, atau pertanyaan seputar poin &amp; reward{" "}
-                    <b>{data?.brand.name}</b>. Jika perlu tindak lanjut langsung, percakapan akan
-                    diteruskan ke WhatsApp Store Manager <b>{data?.branch.name}</b>.
+                    Asisten AI <b>{data?.brand.name}</b> siap menjawab instan seputar cara kumpul
+                    poin, alur <b>Voucher</b>, syarat <b>Level Member</b>, daftar <b>Reward</b>{" "}
+                    &amp; stok <b>Outlet</b>, hingga menerima saran atau masukan untuk{" "}
+                    <b>{data?.branch.name}</b>. Butuh bantuan langsung? Tekan{" "}
+                    <b>Hubungi SM Outlet</b> untuk terhubung ke WhatsApp Store Manager.
                   </p>
                 </div>
               </div>
@@ -282,7 +285,7 @@ export default function MemberChatPage() {
                     type="button"
                     onClick={() => handleSend(q)}
                     disabled={isPending}
-                    className="text-left text-[12px] font-medium bg-[var(--in)] hover:bg-[var(--mint)]/60 border border-[var(--line)] text-[var(--ink)] rounded-[12px] px-3 py-2 transition-colors cursor-pointer disabled:opacity-50"
+                    className="max-w-full text-left text-[12px] font-medium leading-snug bg-[var(--in)] hover:bg-[var(--mint)]/60 border border-[var(--line)] text-[var(--ink)] rounded-[12px] px-3 py-2.5 min-h-[42px] transition-colors cursor-pointer disabled:opacity-50 break-words"
                   >
                     {q}
                   </button>
@@ -377,9 +380,9 @@ export default function MemberChatPage() {
 
       {/* Composer Fixed Above BottomNav */}
       <div
-        className="fixed left-1/2 -translate-x-1/2 w-full sm:max-w-md z-30 px-3"
+        className="fixed left-1/2 -translate-x-1/2 w-full sm:max-w-md z-30 px-2.5 min-[360px]:px-3"
         style={{
-          bottom: "calc(4.85rem + env(safe-area-inset-bottom, 0.5rem))",
+          bottom: "calc(4.9rem + env(safe-area-inset-bottom, 0.5rem))",
         }}
       >
         <form
@@ -390,7 +393,7 @@ export default function MemberChatPage() {
           className="bg-[var(--card)]/95 backdrop-blur-md border border-[var(--line)] rounded-[20px] p-2 shadow-md space-y-1.5"
         >
           {!isEscalated && (
-            <div className="flex items-center justify-between px-2 pt-0.5">
+            <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5 px-2 pt-0.5">
               <span className="text-[11px] text-[var(--mut)]">
                 Butuh bantuan langsung outlet?
               </span>
@@ -398,7 +401,7 @@ export default function MemberChatPage() {
                 type="button"
                 onClick={handleEscalateToSm}
                 disabled={isPending}
-                className="text-[11px] font-bold text-[var(--brand)] hover:underline cursor-pointer disabled:opacity-50"
+                className="text-[11px] font-bold text-[var(--brand)] hover:underline py-0.5 cursor-pointer disabled:opacity-50 whitespace-nowrap"
               >
                 Hubungi SM Outlet →
               </button>
@@ -416,13 +419,13 @@ export default function MemberChatPage() {
                   ? "Tulis pesan untuk memulai topik baru..."
                   : "Tulis saran, kritik, atau pertanyaan..."
               }
-              className="flex-1 bg-[var(--in)] border border-[var(--line)] text-[var(--ink)] rounded-[14px] px-3.5 py-2.5 text-[13.5px] focus:outline-none focus:border-[var(--brand)]"
+              className="flex-1 min-w-0 bg-[var(--in)] border border-[var(--line)] text-[var(--ink)] rounded-[14px] px-3.5 py-2.5 min-h-[44px] text-[13.5px] focus:outline-none focus:border-[var(--brand)]"
             />
             <button
               type="submit"
               disabled={isPending || !input.trim()}
               aria-label="Kirim pesan"
-              className="w-10 h-10 rounded-[14px] bg-[var(--btn)] text-white flex items-center justify-center flex-shrink-0 cursor-pointer disabled:opacity-45"
+              className="w-11 h-11 rounded-[14px] bg-[var(--btn)] text-white flex items-center justify-center flex-shrink-0 cursor-pointer disabled:opacity-45"
             >
               {isPending ? (
                 <Loader2 className="w-4 h-4 animate-spin" />
