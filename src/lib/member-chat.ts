@@ -2,6 +2,7 @@ import prisma from "@/lib/prisma";
 import { recordAuditLog } from "@/lib/audit";
 import {
   formatActiveBranches,
+  formatPointRoundingRule,
   formatRewardAvailabilityTag,
   isMerchReward,
   readChatSettings,
@@ -19,6 +20,7 @@ import { ChatMessageSender, ChatSessionStatus } from "@prisma/client";
 
 export {
   formatActiveBranches,
+  formatPointRoundingRule,
   formatRewardAvailabilityTag,
   isMerchReward,
   readChatSettings,
@@ -37,7 +39,7 @@ export type MemberChatAiResponder = (input: {
 
 export type MemberChatWaSender = typeof sendTemplate;
 
-const GEMINI_TEMPORARY_ERROR_REPLY =
+export const GEMINI_TEMPORARY_ERROR_REPLY =
   'Maaf, asisten AI sedang mengalami gangguan sementara sehingga belum dapat memproses pesan ini. Silakan coba kirim ulang beberapa saat lagi, atau tekan tombol "Hubungi SM Outlet" bila mendesak.';
 
 function buildTechnicalErrorReply(): AiReplyResult {
@@ -110,7 +112,7 @@ export function buildMemberChatSystemPrompt(ctx: MemberChatContext): string {
     `Kamu sedang melayani member bernama "${ctx.memberName}" (Level Member saat ini: ${ctx.level}, Saldo Poin saat ini: ${ctx.balance} poin).`,
     "",
     "Aturan poin resmi Brand:",
-    `- Pengumpulan poin: setiap belanja di kasir dengan memindai QR Kartu Member statis mendapat ${pointsPerUnit} poin per kelipatan penuh Rp ${rupiahUnit.toLocaleString("id-ID")} (rumus floor(total / ${rupiahUnit}) * ${pointsPerUnit}; sisa nominal di bawah kelipatan hangus dan tidak diakumulasi).`,
+    `- Pengumpulan poin: setiap belanja di kasir dengan memindai QR Kartu Member statis mendapat ${pointsPerUnit} poin per kelipatan penuh Rp ${rupiahUnit.toLocaleString("id-ID")} (${formatPointRoundingRule()}).`,
     `- Bonus daftar member baru: ${signupBonus} poin (diberikan satu kali setelah profil pendaftaran dilengkapi).`,
     `- Kedaluwarsa poin: saat ini poin tidak memiliki masa kedaluwarsa.`,
     `- Syarat penukaran reward: minimal Saldo Poin ${redeemMin} poin, batas penukaran harian ${dailyLimitRule}.`,
@@ -304,6 +306,60 @@ export async function callGeminiChatResponder(input: {
   }
 }
 
+// Menjaga tautan wa.me/?text= tetap aman dan ringkas di bawah batas ~200 karakter
+const MAX_WA_PREFILL_TOPIC_LENGTH = 195;
+
+function sanitizeWaTopicSegment(content: string): string {
+  return content
+    .replace(/"+/g, "'")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+function clipWaTopicText(text: string, maxLen: number): string {
+  if (text.length <= maxLen) return text;
+  const sliceLimit = maxLen - 3;
+  const rawSlice = text.slice(0, sliceLimit);
+  const lastSpace = rawSlice.lastIndexOf(" ");
+  // Gunakan batas spasi hanya jika >= 60% panjang potong agar tidak memotong terlalu pendek menjadi fragmen kata
+  const cleanCut =
+    lastSpace >= Math.floor(sliceLimit * 0.6)
+      ? rawSlice.slice(0, lastSpace)
+      : rawSlice;
+  return `${cleanCut.trimEnd()}...`;
+}
+
+function buildSmWaPrefillDraft(params: {
+  brandName: string;
+  branchName: string;
+  memberName: string;
+  messages: Array<{ sender: string; content: string }>;
+}): string {
+  const memberMessages = params.messages
+    .filter((m) => m.sender === "MEMBER")
+    .map((m) => sanitizeWaTopicSegment(m.content))
+    .filter((text) => text.length > 0)
+    .slice(-2);
+
+  if (memberMessages.length === 0) {
+    return `Halo Kak ${params.memberName}, saya Store Manager ${params.branchName} (${params.brandName}). Menindaklanjuti permintaan Kakak melalui menu Chat di Portal Member. Ada yang bisa kami bantu, Kak?`;
+  }
+
+  // Gabungkan hingga 2 pesan Member terakhir jika masih muat; jika melebihi batas, fallback ke pesan terakhir saja
+  const last = memberMessages[memberMessages.length - 1];
+  let topic = clipWaTopicText(last, MAX_WA_PREFILL_TOPIC_LENGTH);
+  if (memberMessages.length === 2) {
+    const prev = memberMessages[0];
+    const separator = /[.!?]$/.test(prev) ? " " : "; ";
+    const combined = `${prev}${separator}${last}`;
+    if (combined.length <= MAX_WA_PREFILL_TOPIC_LENGTH) {
+      topic = combined;
+    }
+  }
+
+  return `Halo Kak ${params.memberName}, saya Store Manager ${params.branchName} (${params.brandName}). Menindaklanjuti pesan Kakak di Portal Member mengenai: "${topic}". Ada yang bisa kami bantu lebih lanjut, Kak?`;
+}
+
 /**
  * Susun isi pesan WhatsApp satu arah ke SM Outlet berisi nama Member, ringkasan chat, dan tautan wa.me/.
  */
@@ -317,8 +373,17 @@ export function buildSmEscalationMessage(params: {
   messages: Array<{ sender: string; content: string }>;
 }): string {
   const normalizedMemberPhone = normalizePhone(params.memberPhone);
+  const draftText = buildSmWaPrefillDraft({
+    brandName: params.brandName,
+    branchName: params.branchName,
+    memberName: params.memberName,
+    messages: params.messages,
+  });
   const recentLines = params.messages
-    .filter((m) => m.sender !== "SYSTEM")
+    .filter(
+      (m) =>
+        m.sender !== "SYSTEM" && m.content.trim() !== GEMINI_TEMPORARY_ERROR_REPLY
+    )
     .slice(-6)
     .map((m) => {
       const label = m.sender === "MEMBER" ? "Member" : "AI";
@@ -343,7 +408,7 @@ export function buildSmEscalationMessage(params: {
     summaryBlock,
     "",
     "Silakan hubungi Member langsung melalui WhatsApp:",
-    `https://wa.me/${normalizedMemberPhone}`,
+    `https://wa.me/${normalizedMemberPhone}?text=${encodeURIComponent(draftText)}`,
   ].join("\n");
 }
 

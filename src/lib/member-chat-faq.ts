@@ -72,6 +72,14 @@ export function readChatSettings(settings: Record<string, string>): ChatSettings
 }
 
 /**
+ * Format keterangan aturan pembulatan poin agar konsisten di prompt AI dan FAQ lokal.
+ */
+export function formatPointRoundingRule(unitLabel?: string): string {
+  const threshold = unitLabel?.trim() || "kelipatan";
+  return `kelipatan penuh dengan pembulatan ke bawah, sisa nominal di bawah ${threshold} hangus dan tidak diakumulasi`;
+}
+
+/**
  * Cek apakah reward termasuk kategori merchandise yang memiliki stok per Outlet.
  */
 export function isMerchReward(
@@ -443,7 +451,7 @@ export function respondWithLocalFaq(
     answers.push(
       [
         `${roundingLead}Aturan poin ${ctx.brandName} (Saldo Poin ${ctx.memberName} saat ini: ${ctx.balance} poin):`,
-        `• Cara mengumpulkan poin: tunjukkan QR Kartu Member di tab Beranda ke kasir saat bertransaksi. Setiap kelipatan penuh Rp ${unitLabel} menghasilkan ${cfg.pointsPerUnit} poin (rumus floor(total / ${cfg.rupiahUnit}) * ${cfg.pointsPerUnit}; sisa di bawah Rp ${unitLabel} tidak diakumulasi/hangus).`,
+        `• Cara mengumpulkan poin: tunjukkan QR Kartu Member di tab Beranda ke kasir saat bertransaksi. Setiap kelipatan penuh Rp ${unitLabel} menghasilkan ${cfg.pointsPerUnit} poin (${formatPointRoundingRule(`Rp ${unitLabel}`)}).`,
         `• Poin belum memiliki masa kedaluwarsa, minimal penukaran ${cfg.redeemMin} poin, dan detail mutasi poin dapat dilihat di tab Riwayat.`,
       ].join("\n")
     );
