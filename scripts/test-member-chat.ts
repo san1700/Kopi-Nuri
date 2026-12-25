@@ -15,6 +15,7 @@ import {
   buildSmEscalationMessage,
   callGeminiChatResponder,
   escalateMemberChatToSm,
+  GEMINI_TEMPORARY_ERROR_REPLY,
   getMemberChatState,
   normalizeSmPhoneInput,
   parseGeminiChatResponse,
@@ -862,8 +863,6 @@ async function runPureSeamTests() {
   );
 
   // Penyaringan Ringkasan percakapan: buang SYSTEM dan pesan gangguan sementara AI sebelum mengambil 6 baris terakhir
-  const tempAiErrorText =
-    'Maaf, asisten AI sedang mengalami gangguan sementara sehingga belum dapat memproses pesan ini. Silakan coba kirim ulang beberapa saat lagi, atau tekan tombol "Hubungi SM Outlet" bila mendesak.';
   const waFilteredSummaryBody = buildSmEscalationMessage({
     brandName: "Kopi Nuri Indonesia",
     branchName: "Kopi Nuri Concat",
@@ -874,13 +873,13 @@ async function runPureSeamTests() {
     messages: [
       { sender: "MEMBER", content: "Pesan lama 0" },
       { sender: "MEMBER", content: "Pesan valid 1" },
-      { sender: "AI", content: tempAiErrorText },
+      { sender: "AI", content: GEMINI_TEMPORARY_ERROR_REPLY },
       { sender: "AI", content: "Balasan valid 2" },
       { sender: "SYSTEM", content: "Info sistem internal" },
       { sender: "MEMBER", content: "Pesan valid 3" },
       { sender: "AI", content: "Balasan valid 4" },
       { sender: "MEMBER", content: "Pesan valid 5" },
-      { sender: "AI", content: tempAiErrorText },
+      { sender: "AI", content: GEMINI_TEMPORARY_ERROR_REPLY },
       { sender: "AI", content: "Balasan valid 6" },
     ],
   });
@@ -914,7 +913,7 @@ async function runPureSeamTests() {
     reason: "Eskalasi manual",
     messages: [
       { sender: "SYSTEM", content: "Pesan sistem" },
-      { sender: "AI", content: tempAiErrorText },
+      { sender: "AI", content: GEMINI_TEMPORARY_ERROR_REPLY },
     ],
   });
   assert.ok(

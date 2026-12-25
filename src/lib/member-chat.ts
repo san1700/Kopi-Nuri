@@ -2,6 +2,7 @@ import prisma from "@/lib/prisma";
 import { recordAuditLog } from "@/lib/audit";
 import {
   formatActiveBranches,
+  formatPointRoundingRule,
   formatRewardAvailabilityTag,
   isMerchReward,
   readChatSettings,
@@ -19,6 +20,7 @@ import { ChatMessageSender, ChatSessionStatus } from "@prisma/client";
 
 export {
   formatActiveBranches,
+  formatPointRoundingRule,
   formatRewardAvailabilityTag,
   isMerchReward,
   readChatSettings,
@@ -37,7 +39,7 @@ export type MemberChatAiResponder = (input: {
 
 export type MemberChatWaSender = typeof sendTemplate;
 
-const GEMINI_TEMPORARY_ERROR_REPLY =
+export const GEMINI_TEMPORARY_ERROR_REPLY =
   'Maaf, asisten AI sedang mengalami gangguan sementara sehingga belum dapat memproses pesan ini. Silakan coba kirim ulang beberapa saat lagi, atau tekan tombol "Hubungi SM Outlet" bila mendesak.';
 
 function buildTechnicalErrorReply(): AiReplyResult {
@@ -110,7 +112,7 @@ export function buildMemberChatSystemPrompt(ctx: MemberChatContext): string {
     `Kamu sedang melayani member bernama "${ctx.memberName}" (Level Member saat ini: ${ctx.level}, Saldo Poin saat ini: ${ctx.balance} poin).`,
     "",
     "Aturan poin resmi Brand:",
-    `- Pengumpulan poin: setiap belanja di kasir dengan memindai QR Kartu Member statis mendapat ${pointsPerUnit} poin per kelipatan penuh Rp ${rupiahUnit.toLocaleString("id-ID")} (kelipatan penuh dengan pembulatan ke bawah, sisa nominal di bawah kelipatan hangus dan tidak diakumulasi).`,
+    `- Pengumpulan poin: setiap belanja di kasir dengan memindai QR Kartu Member statis mendapat ${pointsPerUnit} poin per kelipatan penuh Rp ${rupiahUnit.toLocaleString("id-ID")} (${formatPointRoundingRule()}).`,
     `- Bonus daftar member baru: ${signupBonus} poin (diberikan satu kali setelah profil pendaftaran dilengkapi).`,
     `- Kedaluwarsa poin: saat ini poin tidak memiliki masa kedaluwarsa.`,
     `- Syarat penukaran reward: minimal Saldo Poin ${redeemMin} poin, batas penukaran harian ${dailyLimitRule}.`,
@@ -304,6 +306,7 @@ export async function callGeminiChatResponder(input: {
   }
 }
 
+// Menjaga tautan wa.me/?text= tetap aman dan ringkas di bawah batas ~200 karakter
 const MAX_WA_PREFILL_TOPIC_LENGTH = 195;
 
 function sanitizeWaTopicSegment(content: string): string {
@@ -318,6 +321,7 @@ function clipWaTopicText(text: string, maxLen: number): string {
   const sliceLimit = maxLen - 3;
   const rawSlice = text.slice(0, sliceLimit);
   const lastSpace = rawSlice.lastIndexOf(" ");
+  // Gunakan batas spasi hanya jika >= 60% panjang potong agar tidak memotong terlalu pendek menjadi fragmen kata
   const cleanCut =
     lastSpace >= Math.floor(sliceLimit * 0.6)
       ? rawSlice.slice(0, lastSpace)
@@ -341,6 +345,7 @@ function buildSmWaPrefillDraft(params: {
     return `Halo Kak ${params.memberName}, saya Store Manager ${params.branchName} (${params.brandName}). Menindaklanjuti permintaan Kakak melalui menu Chat di Portal Member. Ada yang bisa kami bantu, Kak?`;
   }
 
+  // Gabungkan hingga 2 pesan Member terakhir jika masih muat; jika melebihi batas, fallback ke pesan terakhir saja
   const last = memberMessages[memberMessages.length - 1];
   let topic = clipWaTopicText(last, MAX_WA_PREFILL_TOPIC_LENGTH);
   if (memberMessages.length === 2) {
