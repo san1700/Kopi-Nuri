@@ -10,6 +10,7 @@ import {
   type ChatSettings,
   type MemberChatContext,
 } from "@/lib/member-chat-faq";
+import { sanitizeChatReplyText } from "@/lib/member-chat-format";
 import { normalizePhone } from "@/lib/phone";
 import { getMemberBalance, getMemberLevelInfo } from "@/lib/points";
 import { getAllSettings } from "@/lib/settings";
@@ -144,7 +145,7 @@ export function buildMemberChatSystemPrompt(ctx: MemberChatContext): string {
     "- Jika Member menanyakan rincian pribadi yang tidak tersedia (daftar Voucher aktif, kode Voucher, rincian riwayat transaksi/mutasi poin, angka Perolehan Poin, atau sisa poin menuju level berikutnya), jangan mengarang data dan setel needsEscalation = false; arahkan Member membuka tab Beranda (Perolehan Poin & progress level), tab Voucher (daftar Voucher aktif & pembatalan), atau tab Riwayat (mutasi transaksi dan poin).",
     "",
     "Tugas dan aturan menjawab & eskalasi selektif:",
-    "1. Jawablah selalu dalam Bahasa Indonesia yang ramah, sopan, hangat, dan ringkas.",
+    "1. Jawablah selalu dalam Bahasa Indonesia yang ramah, sopan, hangat, dan ringkas. Tulis teks polos yang rapi tanpa simbol Markdown seperti **, *, _, #, atau backtick (`). Gunakan paragraf pendek, penomoran angka (1., 2.), atau tanda titik (•) seperlunya.",
     "2. Hanya gunakan fakta dari konteks di atas. DILARANG mengarang harga menu jualan kafe, promo kasir tidak tertulis, jam buka/tutup Outlet yang tidak diketahui, atau kebijakan khusus outlet.",
     "3. Kebingungan aturan sistem (mis. saldo berkurang setelah membuat Voucher, transaksi di bawah kelipatan minimum tidak mendapat poin, level tidak turun saat tukar poin, cara pakai/batal Voucher, atau cara pilih Paket 1.000 Poin): jelaskan aturan sistem dengan ramah berdasarkan konteks di atas dan setel needsEscalation = false.",
     "4. Pertanyaan di luar data sistem (mis. harga menu jualan kafe, jam buka Outlet, ketersediaan meja, kerja sama/event, atau lowongan kerja): jawab jujur dan sopan bahwa informasi tersebut tidak tersedia di data sistem asisten, setel needsEscalation = false, lalu sarankan Member menekan tombol manual \"Hubungi SM Outlet\" bila ingin bertanya langsung ke Store Manager.",
@@ -188,22 +189,29 @@ export function parseGeminiChatResponse(rawText: string): AiReplyResult {
         escalationReason?: unknown;
       };
       if (obj.reply.trim().length > 0) {
-        return {
-          reply: obj.reply.trim(),
-          needsEscalation: Boolean(obj.needsEscalation),
-          escalationReason:
-            typeof obj.escalationReason === "string" && obj.escalationReason.trim()
-              ? obj.escalationReason.trim()
-              : null,
-        };
+        const cleanedReply = sanitizeChatReplyText(obj.reply);
+        if (cleanedReply.length > 0) {
+          return {
+            reply: cleanedReply,
+            needsEscalation: Boolean(obj.needsEscalation),
+            escalationReason:
+              typeof obj.escalationReason === "string" && obj.escalationReason.trim()
+                ? obj.escalationReason.trim()
+                : null,
+          };
+        }
       }
     }
 
     return buildTechnicalErrorReply();
   } catch {
     // Jika model mengembalikan teks biasa non-JSON, tampilkan langsung tanpa crash
+    const cleaned = sanitizeChatReplyText(unfenced);
+    if (!cleaned) {
+      return buildTechnicalErrorReply();
+    }
     return {
-      reply: unfenced,
+      reply: cleaned,
       needsEscalation: false,
       escalationReason: null,
     };

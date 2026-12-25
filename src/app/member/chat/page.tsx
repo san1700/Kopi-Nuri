@@ -8,6 +8,10 @@ import {
   startNewMemberChatAction,
 } from "@/app/actions/member-chat";
 import { BottomNav } from "@/components/member/bottom-nav";
+import {
+  parseFormattedChatLines,
+  type ChatInlineSegment,
+} from "@/lib/member-chat-format";
 import { toast } from "sonner";
 import {
   Bot,
@@ -73,6 +77,60 @@ function formatChatTime(d: string | Date): string {
     minute: "2-digit",
     timeZone: "Asia/Jakarta",
   });
+}
+
+function renderInlineSegments(segments: ChatInlineSegment[]) {
+  return segments.map((seg, idx) =>
+    seg.bold ? (
+      <strong key={idx} className="font-semibold text-[var(--ink)]">
+        {seg.text}
+      </strong>
+    ) : (
+      <span key={idx}>{seg.text}</span>
+    )
+  );
+}
+
+function FormattedAiMessage({ content }: { content: string }) {
+  const lines = parseFormattedChatLines(content);
+
+  return (
+    <div className="space-y-1 text-[13px] leading-relaxed text-[var(--ink)] break-words">
+      {lines.map((line, idx) => {
+        if (line.kind === "spacer") {
+          return <div key={idx} className="h-1.5" aria-hidden="true" />;
+        }
+        if (line.kind === "bullet") {
+          return (
+            <div key={idx} className="flex items-start gap-2 pl-1">
+              <span
+                className="text-[var(--brand)] font-bold select-none shrink-0"
+                aria-hidden="true"
+              >
+                •
+              </span>
+              <span className="min-w-0 flex-1">{renderInlineSegments(line.segments)}</span>
+            </div>
+          );
+        }
+        if (line.kind === "numbered") {
+          return (
+            <div key={idx} className="flex items-start gap-1.5">
+              <span className="font-semibold text-[var(--ink)] shrink-0">
+                {line.marker}
+              </span>
+              <span className="min-w-0 flex-1">{renderInlineSegments(line.segments)}</span>
+            </div>
+          );
+        }
+        return (
+          <p key={idx} className="leading-relaxed">
+            {renderInlineSegments(line.segments)}
+          </p>
+        );
+      })}
+    </div>
+  );
 }
 
 export default function MemberChatPage() {
@@ -335,9 +393,7 @@ export default function MemberChatPage() {
                       <Sparkles className="w-3 h-3" />
                       Asisten AI {data?.brand.name}
                     </div>
-                    <p className="text-[13px] leading-relaxed whitespace-pre-wrap break-words">
-                      {msg.content}
-                    </p>
+                    <FormattedAiMessage content={msg.content} />
                     <span className="block text-[10px] text-[var(--mut)]">
                       {formatChatTime(msg.createdAt)}
                     </span>

@@ -24,6 +24,7 @@ import {
   type MemberChatAiResponder,
   type MemberChatContext,
 } from "../src/lib/member-chat";
+import { parseFormattedChatLines } from "../src/lib/member-chat-format";
 import type { SendTemplateOptions, SendTemplateResult } from "../src/lib/whatsapp";
 
 async function runPureSeamTests() {
@@ -199,6 +200,59 @@ async function runPureSeamTests() {
   const parsedInvalid = parseGeminiChatResponse("not-json-plain-text");
   assert.equal(parsedInvalid.reply, "not-json-plain-text");
   assert.equal(parsedInvalid.needsEscalation, false);
+
+  const parsedMarkdown = parseGeminiChatResponse(
+    JSON.stringify({
+      reply:
+        "Halo Kak SAN_ MHMD17!\n\n### Cara Pakai\n1. **Cara Mengumpulkan Poin:** Tunjukkan **QR Kartu Member** di tab `Beranda`.\n  - **Voucher Mandiri:** Cek di tab *Reward*.",
+      needsEscalation: false,
+      escalationReason: null,
+    })
+  );
+  assert.ok(
+    parsedMarkdown.reply.includes("Halo Kak SAN_ MHMD17!"),
+    "Underscore pada nama Member tidak boleh rusak"
+  );
+  assert.ok(
+    !parsedMarkdown.reply.includes("**") &&
+      !parsedMarkdown.reply.includes("###") &&
+      !parsedMarkdown.reply.includes("`") &&
+      !parsedMarkdown.reply.includes("*Reward*"),
+    "Simbol Markdown mentah harus dibersihkan dari balasan AI"
+  );
+  assert.ok(
+    parsedMarkdown.reply.includes("• Voucher Mandiri: Cek di tab Reward."),
+    "Bullet markdown '-' harus dirapikan menjadi '•'"
+  );
+  assert.ok(
+    /tanpa simbol Markdown/i.test(prompt),
+    "Prompt harus mengarahkan AI agar menulis teks rapi tanpa simbol Markdown"
+  );
+
+  // Formatter UI untuk pesan AI (termasuk riwayat lama dengan **bold** dan - bullet)
+  const uiLines = parseFormattedChatLines(
+    "Halo Kak SAN_ MHMD17!\n\n1. **Cara Mengumpulkan Poin:** Tunjukkan **QR Kartu Member**.\n  - **Voucher Mandiri:** Pilih di tab `Reward`."
+  );
+  const numberedLine = uiLines.find((l) => l.kind === "numbered");
+  assert.ok(numberedLine && numberedLine.kind === "numbered");
+  assert.equal(numberedLine.marker, "1.");
+  assert.ok(
+    numberedLine.segments.some((s) => s.bold && s.text === "Cara Mengumpulkan Poin:") &&
+      numberedLine.segments.some((s) => s.bold && s.text === "QR Kartu Member"),
+    "Formatter UI harus mengubah **...** menjadi segmen tebal tanpa tanda bintang"
+  );
+  const bulletLine = uiLines.find((l) => l.kind === "bullet");
+  assert.ok(bulletLine && bulletLine.kind === "bullet");
+  assert.ok(
+    bulletLine.segments.some((s) => s.bold && s.text === "Voucher Mandiri:") &&
+      bulletLine.segments.some((s) => !s.bold && s.text.includes("Reward")),
+    "Formatter UI harus merapikan bullet '- ' dan menghapus backtick"
+  );
+  const introLine = uiLines[0];
+  assert.ok(
+    introLine.kind === "paragraph" && introLine.segments[0]?.text === "Halo Kak SAN_ MHMD17!",
+    "Formatter UI tidak boleh merusak underscore pada nama Member"
+  );
 
   const parsedEmpty = parseGeminiChatResponse("   ");
   assert.equal(
