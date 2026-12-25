@@ -129,6 +129,14 @@ async function runPureSeamTests() {
   assert.ok(prompt.includes("Kopi Nuri Gejayan"), "Prompt harus memuat daftar Outlet aktif Brand");
   assert.ok(prompt.includes("Rp 15.000") || prompt.includes("15000"), "Prompt harus memuat earn_rupiah_unit dinamis");
   assert.ok(prompt.includes("7 poin"), "Prompt harus memuat earn_points_per_unit dinamis");
+  assert.ok(
+    !prompt.toLowerCase().includes("floor("),
+    "Prompt sistem AI tidak boleh menuliskan istilah teknis floor("
+  );
+  assert.ok(
+    /kelipatan penuh.*pembulatan ke bawah/i.test(prompt),
+    "Prompt sistem AI harus menjelaskan aturan pembulatan poin dengan bahasa natural"
+  );
   assert.ok(prompt.includes("25 poin"), "Prompt harus memuat signup_bonus dinamis");
   assert.ok(prompt.includes("120 poin"), "Prompt harus memuat redeem_min_points dinamis");
   assert.ok(prompt.includes("2 kali per hari"), "Prompt harus memuat redeem_daily_limit dinamis");
@@ -442,11 +450,23 @@ async function runPureSeamTests() {
       "FAQ poin harus memakai angka dinamis dari Setting"
     );
     assert.ok(pointsFaq.reply.includes("250 poin"), "FAQ poin harus menampilkan Saldo Poin saat ini");
+    assert.ok(
+      !pointsFaq.reply.toLowerCase().includes("floor("),
+      "Respons FAQ poin tidak boleh menuliskan istilah teknis floor("
+    );
+    assert.ok(
+      /kelipatan penuh.*pembulatan ke bawah/i.test(pointsFaq.reply),
+      "Respons FAQ poin harus menjelaskan aturan pembulatan poin dengan bahasa natural"
+    );
 
     // Kebingungan pembulatan (bukan insiden) - termasuk kalimat natural dengan nominal di bawah earn_rupiah_unit
     const roundingFaq = await askLocalFaq("Kenapa belanja Rp 8.000 di bawah kelipatan tidak dapat poin?");
     assert.equal(roundingFaq.needsEscalation, false, "Kebingungan pembulatan tidak boleh auto-eskalasi");
     assert.ok(roundingFaq.reply.includes("15.000"), "FAQ pembulatan harus menyebut kelipatan dinamis");
+    assert.ok(
+      !roundingFaq.reply.toLowerCase().includes("floor("),
+      "Respons FAQ pembulatan tidak boleh menuliskan istilah teknis floor("
+    );
 
     for (const naturalRoundingMsg of [
       "Kenapa belanja 5.000 poin saya tidak masuk?",

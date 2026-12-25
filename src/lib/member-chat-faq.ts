@@ -443,7 +443,7 @@ export function respondWithLocalFaq(
     answers.push(
       [
         `${roundingLead}Aturan poin ${ctx.brandName} (Saldo Poin ${ctx.memberName} saat ini: ${ctx.balance} poin):`,
-        `• Cara mengumpulkan poin: tunjukkan QR Kartu Member di tab Beranda ke kasir saat bertransaksi. Setiap kelipatan penuh Rp ${unitLabel} menghasilkan ${cfg.pointsPerUnit} poin (rumus floor(total / ${cfg.rupiahUnit}) * ${cfg.pointsPerUnit}; sisa di bawah Rp ${unitLabel} tidak diakumulasi/hangus).`,
+        `• Cara mengumpulkan poin: tunjukkan QR Kartu Member di tab Beranda ke kasir saat bertransaksi. Setiap kelipatan penuh Rp ${unitLabel} menghasilkan ${cfg.pointsPerUnit} poin (kelipatan penuh dengan pembulatan ke bawah, sisa nominal di bawah Rp ${unitLabel} hangus dan tidak diakumulasi).`,
         `• Poin belum memiliki masa kedaluwarsa, minimal penukaran ${cfg.redeemMin} poin, dan detail mutasi poin dapat dilihat di tab Riwayat.`,
       ].join("\n")
     );

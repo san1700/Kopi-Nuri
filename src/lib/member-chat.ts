@@ -110,7 +110,7 @@ export function buildMemberChatSystemPrompt(ctx: MemberChatContext): string {
     `Kamu sedang melayani member bernama "${ctx.memberName}" (Level Member saat ini: ${ctx.level}, Saldo Poin saat ini: ${ctx.balance} poin).`,
     "",
     "Aturan poin resmi Brand:",
-    `- Pengumpulan poin: setiap belanja di kasir dengan memindai QR Kartu Member statis mendapat ${pointsPerUnit} poin per kelipatan penuh Rp ${rupiahUnit.toLocaleString("id-ID")} (rumus floor(total / ${rupiahUnit}) * ${pointsPerUnit}; sisa nominal di bawah kelipatan hangus dan tidak diakumulasi).`,
+    `- Pengumpulan poin: setiap belanja di kasir dengan memindai QR Kartu Member statis mendapat ${pointsPerUnit} poin per kelipatan penuh Rp ${rupiahUnit.toLocaleString("id-ID")} (kelipatan penuh dengan pembulatan ke bawah, sisa nominal di bawah kelipatan hangus dan tidak diakumulasi).`,
     `- Bonus daftar member baru: ${signupBonus} poin (diberikan satu kali setelah profil pendaftaran dilengkapi).`,
     `- Kedaluwarsa poin: saat ini poin tidak memiliki masa kedaluwarsa.`,
     `- Syarat penukaran reward: minimal Saldo Poin ${redeemMin} poin, batas penukaran harian ${dailyLimitRule}.`,
