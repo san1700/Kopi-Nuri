@@ -720,7 +720,13 @@ async function runPureSeamTests() {
     }
   }
 
-  // 1e. Format pesan WA eskalasi ke SM berisi nama member, ringkasan, dan link wa.me/
+  // 1e. Format pesan WA eskalasi ke SM berisi nama member, ringkasan, dan link wa.me/?text=
+  const extractWaUrl = (body: string, phone: string): URL => {
+    const match = body.match(new RegExp(`https://wa\\.me/${phone}(?:\\?[^\\s]+)?`));
+    assert.ok(match, `Pesan WA ke SM harus memuat tautan https://wa.me/${phone}`);
+    return new URL(match[0]);
+  };
+
   const waBody = buildSmEscalationMessage({
     brandName: "Kopi Nuri Indonesia",
     branchName: "Kopi Nuri Concat",
@@ -736,12 +742,188 @@ async function runPureSeamTests() {
   assert.ok(waBody.includes("Budi Santoso"), "Pesan WA ke SM harus memuat nama Member");
   assert.ok(waBody.includes("Kopi Nuri Concat"), "Pesan WA ke SM harus memuat nama Outlet");
   assert.ok(
-    waBody.includes("https://wa.me/6281234567890"),
-    "Pesan WA ke SM harus memuat tautan wa.me/ Member"
-  );
-  assert.ok(
     waBody.includes("Minuman saya tadi kurang manis"),
     "Pesan WA ke SM harus memuat ringkasan percakapan"
+  );
+  const waSingleUrl = extractWaUrl(waBody, "6281234567890");
+  const waSingleRawText = waSingleUrl.searchParams.get("text");
+  assert.equal(
+    waSingleRawText,
+    'Halo Kak Budi Santoso, saya Store Manager Kopi Nuri Concat (Kopi Nuri Indonesia). Menindaklanjuti pesan Kakak di Portal Member mengenai: "Minuman saya tadi kurang manis dan belum dapat poin". Ada yang bisa kami bantu lebih lanjut, Kak?',
+    "Tautan wa.me/ harus menyertakan ?text= berisi draf pesan pembuka dengan topik pesan Member"
+  );
+  assert.ok(
+    waBody.includes(`https://wa.me/6281234567890?text=${encodeURIComponent(waSingleRawText!)}`),
+    "Parameter ?text= pada tautan wa.me/ harus di-encode dengan encodeURIComponent"
+  );
+
+  // Maksimal 2 pesan Member terakhir digabung bila muat, whitespace dirapikan, dan tanda kutip ganda disanitasi
+  const waTwoMsgBody = buildSmEscalationMessage({
+    brandName: "Kopi Nuri Indonesia",
+    branchName: "Kopi Nuri Concat",
+    memberName: "Siti Aminah",
+    memberCode: "MBR-TEST02",
+    memberPhone: "081298765432",
+    reason: "Kendala pesanan",
+    messages: [
+      { sender: "MEMBER", content: "Halo min" },
+      { sender: "AI", content: "Halo Kak" },
+      { sender: "MEMBER", content: 'Pesanan "Es Kopi"\n  belum datang' },
+      { sender: "AI", content: "Baik Kak" },
+      { sender: "MEMBER", content: "Sudah 30 menit menunggu" },
+    ],
+  });
+  const waTwoMsgText = extractWaUrl(waTwoMsgBody, "6281298765432").searchParams.get("text") ?? "";
+  assert.ok(
+    waTwoMsgText.startsWith(
+      "Halo Kak Siti Aminah, saya Store Manager Kopi Nuri Concat (Kopi Nuri Indonesia). Menindaklanjuti pesan Kakak di Portal Member mengenai: \""
+    ),
+    "Draf 2 pesan harus mengikuti format pembuka resmi"
+  );
+  assert.ok(
+    !waTwoMsgText.includes("Halo min") &&
+      waTwoMsgText.includes("Pesanan 'Es Kopi' belum datang") &&
+      waTwoMsgText.includes("Sudah 30 menit menunggu"),
+    "Draf harus mengambil maksimal 2 pesan Member terakhir, merapikan whitespace, dan mengamankan tanda kutip ganda"
+  );
+  assert.equal(
+    (waTwoMsgText.match(/"/g) ?? []).length,
+    2,
+    "Tanda kutip ganda pada draf hanya boleh membungkus topik agar tidak terlihat rusak"
+  );
+
+  // Bila gabungan 2 pesan terlalu panjang, pakai pesan terakhir saja; dan bila pesan terakhir > 200 karakter, potong rapi dengan ...
+  const shortPrevMsg =
+    "Saya mau tanya promo kopi hari ini dan apakah berlaku untuk semua varian minuman di outlet?";
+  const mediumLastMsg =
+    "Selain itu kemarin saya pesan paket hemat di kasir jam 4 sore tapi poin belanja belum masuk ke saldo saya.";
+  const waFallbackLastBody = buildSmEscalationMessage({
+    brandName: "Kopi Nuri Indonesia",
+    branchName: "Kopi Nuri Concat",
+    memberName: "Andi",
+    memberCode: "MBR-TEST03",
+    memberPhone: "081311223344",
+    reason: "Poin belum masuk",
+    messages: [
+      { sender: "MEMBER", content: shortPrevMsg },
+      { sender: "MEMBER", content: mediumLastMsg },
+    ],
+  });
+  const waFallbackLastText =
+    extractWaUrl(waFallbackLastBody, "6281311223344").searchParams.get("text") ?? "";
+  assert.ok(
+    !waFallbackLastText.includes(shortPrevMsg) && waFallbackLastText.includes(mediumLastMsg),
+    "Bila gabungan 2 pesan melebihi batas aman, gunakan pesan Member terakhir saja tanpa terpotong"
+  );
+
+  const veryLongLastMsg =
+    "Tadi siang sekitar jam satu saya datang ke outlet bersama teman-teman lalu memesan tiga es kopi susu dan dua croissant namun setelah membayar di kasir dan memindai QR Member saldo poin saya tidak bertambah sama sekali padahal total transaksi sudah lebih dari seratus ribu rupiah";
+  const waClippedBody = buildSmEscalationMessage({
+    brandName: "Kopi Nuri Indonesia",
+    branchName: "Kopi Nuri Concat",
+    memberName: "Rina",
+    memberCode: "MBR-TEST04",
+    memberPhone: "081355667788",
+    reason: "Keluhan poin",
+    messages: [{ sender: "MEMBER", content: veryLongLastMsg }],
+  });
+  const waClippedText =
+    extractWaUrl(waClippedBody, "6281355667788").searchParams.get("text") ?? "";
+  const topicMatch = waClippedText.match(/mengenai: "([^"]+)"\./);
+  assert.ok(topicMatch, "Draf pesan panjang harus tetap membungkus topik dalam tanda kutip");
+  const clippedTopic = topicMatch[1];
+  assert.ok(
+    clippedTopic.endsWith("...") &&
+      clippedTopic.length <= 200 &&
+      clippedTopic.length >= 160,
+    `Topik pesan panjang harus dipotong rapi di kisaran 180-200 karakter dengan ellipsis (actual: ${clippedTopic.length})`
+  );
+
+  // Sesi tanpa pesan Member (mis. langsung menekan tombol Hubungi SM Outlet) -> pakai draf pembuka umum
+  const waEmptyMemberBody = buildSmEscalationMessage({
+    brandName: "Kopi Nuri Indonesia",
+    branchName: "Kopi Nuri Concat",
+    memberName: "Dewi Lestari",
+    memberCode: "MBR-TEST05",
+    memberPhone: "081400112233",
+    reason: "Member menekan tombol Hubungi SM Outlet",
+    messages: [],
+  });
+  const waEmptyMemberText =
+    extractWaUrl(waEmptyMemberBody, "6281400112233").searchParams.get("text") ?? "";
+  assert.equal(
+    waEmptyMemberText,
+    "Halo Kak Dewi Lestari, saya Store Manager Kopi Nuri Concat (Kopi Nuri Indonesia). Menindaklanjuti permintaan Kakak melalui menu Chat di Portal Member. Ada yang bisa kami bantu, Kak?",
+    "Tanpa pesan Member, draf harus memakai kalimat pembuka umum yang sopan"
+  );
+  assert.ok(
+    !waEmptyMemberText.includes("tombol"),
+    "Draf pembuka umum tidak boleh menyebut alasan internal tombol"
+  );
+
+  // Penyaringan Ringkasan percakapan: buang SYSTEM dan pesan gangguan sementara AI sebelum mengambil 6 baris terakhir
+  const tempAiErrorText =
+    'Maaf, asisten AI sedang mengalami gangguan sementara sehingga belum dapat memproses pesan ini. Silakan coba kirim ulang beberapa saat lagi, atau tekan tombol "Hubungi SM Outlet" bila mendesak.';
+  const waFilteredSummaryBody = buildSmEscalationMessage({
+    brandName: "Kopi Nuri Indonesia",
+    branchName: "Kopi Nuri Concat",
+    memberName: "Bagus",
+    memberCode: "MBR-TEST06",
+    memberPhone: "081512345678",
+    reason: "Eskalasi manual setelah AI error",
+    messages: [
+      { sender: "MEMBER", content: "Pesan lama 0" },
+      { sender: "MEMBER", content: "Pesan valid 1" },
+      { sender: "AI", content: tempAiErrorText },
+      { sender: "AI", content: "Balasan valid 2" },
+      { sender: "SYSTEM", content: "Info sistem internal" },
+      { sender: "MEMBER", content: "Pesan valid 3" },
+      { sender: "AI", content: "Balasan valid 4" },
+      { sender: "MEMBER", content: "Pesan valid 5" },
+      { sender: "AI", content: tempAiErrorText },
+      { sender: "AI", content: "Balasan valid 6" },
+    ],
+  });
+  const summarySection = waFilteredSummaryBody.split("Ringkasan percakapan:\n")[1]?.split("\n\nSilakan hubungi")[0] ?? "";
+  assert.ok(
+    !summarySection.includes("gangguan sementara") &&
+      !summarySection.includes("Info sistem internal") &&
+      !summarySection.includes("Pesan lama 0"),
+    "Ringkasan percakapan harus menyaring pesan SYSTEM dan pesan gangguan sementara AI sebelum mengambil 6 baris terakhir"
+  );
+  for (const expectedLine of [
+    "Pesan valid 1",
+    "Balasan valid 2",
+    "Pesan valid 3",
+    "Balasan valid 4",
+    "Pesan valid 5",
+    "Balasan valid 6",
+  ]) {
+    assert.ok(
+      summarySection.includes(expectedLine),
+      `Ringkasan percakapan harus tetap memuat 6 pesan relevan terakhir (${expectedLine})`
+    );
+  }
+
+  const waOnlyErrorBody = buildSmEscalationMessage({
+    brandName: "Kopi Nuri Indonesia",
+    branchName: "Kopi Nuri Concat",
+    memberName: "Bagus",
+    memberCode: "MBR-TEST06",
+    memberPhone: "081512345678",
+    reason: "Eskalasi manual",
+    messages: [
+      { sender: "SYSTEM", content: "Pesan sistem" },
+      { sender: "AI", content: tempAiErrorText },
+    ],
+  });
+  assert.ok(
+    waOnlyErrorBody.includes("• Member meminta tindak lanjut langsung dari Store Manager."),
+    "Jika hanya ada pesan SYSTEM dan gangguan sementara AI, ringkasan harus memakai fallback standar"
+  );
+  assert.ok(
+    !waOnlyErrorBody.includes("gangguan sementara"),
+    "Pesan gangguan sementara AI tidak boleh muncul di notifikasi SM"
   );
 
   // 1f. Route guard: /member/chat wajib terautentikasi sebagai active member
