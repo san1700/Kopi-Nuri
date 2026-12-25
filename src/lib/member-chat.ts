@@ -224,10 +224,10 @@ export async function callGeminiChatResponder(input: {
     return respondWithLocalFaq(input.userMessage, input.context);
   }
 
-  const model = process.env.GEMINI_MODEL?.trim() || "gemini-2.5-flash";
+  const model = process.env.GEMINI_MODEL?.trim() || "gemini-3.5-flash-lite";
   const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
     model
-  )}:generateContent?key=${encodeURIComponent(apiKey)}`;
+  )}:generateContent`;
 
   const contents = [
     ...input.history.map((h) => ({
@@ -243,7 +243,10 @@ export async function callGeminiChatResponder(input: {
   try {
     const response = await fetch(endpoint, {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: {
+        "Content-Type": "application/json",
+        "x-goog-api-key": apiKey,
+      },
       signal: AbortSignal.timeout(15000),
       body: JSON.stringify({
         systemInstruction: {
@@ -251,35 +254,44 @@ export async function callGeminiChatResponder(input: {
         },
         contents,
         generationConfig: {
-          temperature: 0.4,
           responseMimeType: "application/json",
         },
       }),
     });
 
     if (!response.ok) {
+      const errDetail = await response.text().catch(() => "");
+      console.error(
+        `[member-chat] Gemini API HTTP ${response.status} (model=${model}): ${errDetail.slice(0, 300)}`
+      );
       return buildTechnicalErrorReply();
     }
 
     const data = (await response.json().catch(() => null)) as {
       candidates?: Array<{
         content?: {
-          parts?: Array<{ text?: string }>;
+          parts?: Array<{ text?: string; thought?: boolean }>;
         };
       }>;
     } | null;
 
     const text = data?.candidates?.[0]?.content?.parts
-      ?.map((p) => p.text ?? "")
+      ?.filter((p) => !p.thought)
+      .map((p) => p.text ?? "")
       .join("")
       .trim();
 
     if (!text) {
+      console.error(`[member-chat] Gemini API returned empty text (model=${model})`);
       return buildTechnicalErrorReply();
     }
 
     return parseGeminiChatResponse(text);
-  } catch {
+  } catch (err) {
+    console.error(
+      `[member-chat] Gemini API request failed (model=${model}):`,
+      err instanceof Error ? `${err.name}: ${err.message}` : "Unknown error"
+    );
     return buildTechnicalErrorReply();
   }
 }
@@ -736,7 +748,11 @@ export async function sendMemberChatMessage(params: {
   }
 
   const history = session.messages
-    .filter((m) => m.sender === ChatMessageSender.MEMBER || m.sender === ChatMessageSender.AI)
+    .filter(
+      (m) =>
+        (m.sender === ChatMessageSender.MEMBER || m.sender === ChatMessageSender.AI) &&
+        m.content !== GEMINI_TEMPORARY_ERROR_REPLY
+    )
     .slice(-12)
     .map((m) => ({
       role: (m.sender === ChatMessageSender.MEMBER ? "user" : "model") as "user" | "model",

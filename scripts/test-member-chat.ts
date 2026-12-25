@@ -290,6 +290,74 @@ async function runPureSeamTests() {
     });
     assert.equal(emptyBodyRes.needsEscalation, false, "Respons kosong tidak boleh eskalasi otomatis");
     assert.equal(emptyBodyRes.escalationReason, null);
+
+    // Payload & response handling kompatibel dengan Gemini 3.5 Flash-Lite
+    let capturedUrl = "";
+    let capturedHeaders: Record<string, string> = {};
+    let capturedBody: Record<string, unknown> = {};
+    globalThis.fetch = (async (input, init) => {
+      capturedUrl = String(input);
+      capturedHeaders = (init?.headers ?? {}) as Record<string, string>;
+      capturedBody = JSON.parse(String(init?.body ?? "{}")) as Record<string, unknown>;
+      return new Response(
+        JSON.stringify({
+          candidates: [
+            {
+              content: {
+                parts: [
+                  { thought: true, text: "Berpikir tentang aturan poin..." },
+                  {
+                    text: JSON.stringify({
+                      reply: "Tunjukkan QR Member saat transaksi ya Kak!",
+                      needsEscalation: false,
+                      escalationReason: null,
+                    }),
+                  },
+                ],
+              },
+            },
+          ],
+        }),
+        {
+          status: 200,
+          headers: { "Content-Type": "application/json" },
+        }
+      );
+    }) as typeof fetch;
+
+    const prevModelEnv = process.env.GEMINI_MODEL;
+    delete process.env.GEMINI_MODEL;
+    try {
+      const okGeminiRes = await callGeminiChatResponder({
+        systemPrompt: prompt,
+        history: [],
+        userMessage: "Cara kumpul poin?",
+      });
+      assert.ok(
+        capturedUrl.includes("/models/gemini-3.5-flash-lite:generateContent"),
+        "Model default harus menggunakan gemini-3.5-flash-lite yang masih aktif"
+      );
+      assert.ok(
+        !capturedUrl.includes("key="),
+        "API key sebaiknya dikirim lewat header x-goog-api-key, bukan query string URL"
+      );
+      assert.equal(capturedHeaders["x-goog-api-key"], "test-gemini-key");
+      const genConfig = (capturedBody.generationConfig ?? {}) as Record<string, unknown>;
+      assert.equal(
+        "temperature" in genConfig,
+        false,
+        "generationConfig tidak boleh mengirim temperature yang ditolak model Gemini 3.5+"
+      );
+      assert.equal(genConfig.responseMimeType, "application/json");
+      assert.equal(okGeminiRes.reply, "Tunjukkan QR Member saat transaksi ya Kak!");
+      assert.equal(okGeminiRes.needsEscalation, false);
+    } finally {
+      if (prevModelEnv === undefined) {
+        delete process.env.GEMINI_MODEL;
+      } else {
+        process.env.GEMINI_MODEL = prevModelEnv;
+      }
+    }
   } finally {
     globalThis.fetch = originalFetch;
     if (prevKeyForErrorTest === undefined) {
