@@ -1,35 +1,10 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
-import Link from "next/link";
-import Image from "next/image";
-import {
-  ArrowUpRight,
-  Award,
-  CalendarCheck2,
-  Check,
-  ChevronDown,
-  ChevronRight,
-  Store,
-  Trophy,
-  UserPlus,
-} from "lucide-react";
-import type {
-  OutletMonthlyRanking,
-  OutletRankingTier,
-} from "@/lib/outlet-ranking";
-import {
-  computeStackedScoreSegments,
-  filterVisibleOutletRankings,
-  partitionOutletRankings,
-  resolveRepeatDailyTarget,
-} from "@/lib/outlet-ranking-summary";
-import {
-  EmptyState,
-  StatusPill,
-  SwitchToggle,
-} from "@/components/ui/kopi-ui";
+import type { ReactNode } from "react";
+import { Award, CalendarCheck2, UserPlus } from "lucide-react";
 import { InfoTip } from "@/components/ui/info-tip";
+import type { OutletMonthlyRanking, OutletRankingTier } from "@/lib/outlet-ranking";
+import { computeStackedScoreSegments, partitionOutletRankings } from "@/lib/outlet-ranking-summary";
 
 const TIER_STYLES: Record<
   OutletRankingTier,
@@ -84,7 +59,14 @@ export function OutletTierBadge({
 /**
  * Kartu Peringkat Outlet bulanan untuk Dashboard SM.
  */
-export function SmOutletRankingCard({ ranking }: { ranking: OutletMonthlyRanking }) {
+export function SmOutletRankingCard({
+  ranking,
+  showName = false,
+}: {
+  ranking: OutletMonthlyRanking;
+  /** Tulis nama outletnya, saat dashboard menampilkan lebih dari satu outlet. */
+  showName?: boolean;
+}) {
   const { totalScore } = ranking;
   const nextTierHint =
     totalScore >= 150
@@ -108,7 +90,10 @@ export function SmOutletRankingCard({ ranking }: { ranking: OutletMonthlyRanking
               Putih 0–99, Silver 100–149, Gold 150. Skor dihitung ulang setiap awal bulan.
             </InfoTip>
           </div>
-          <p className="mt-0.5 text-[12.5px] text-[var(--mut)]">{ranking.monthLabel}</p>
+          <p className="mt-0.5 text-[12.5px] text-[var(--mut)]">
+            {showName && `${ranking.branchName} · `}
+            {ranking.monthLabel}
+          </p>
         </div>
         <OutletTierBadge tier={ranking.tier} size="lg" />
       </div>
@@ -166,7 +151,7 @@ export function SmOutletRankingCard({ ranking }: { ranking: OutletMonthlyRanking
   );
 }
 
-function StackedOutletScoreBar({ item }: { item: OutletMonthlyRanking }) {
+export function StackedOutletScoreBar({ item }: { item: OutletMonthlyRanking }) {
   const segments = computeStackedScoreSegments({
     repeatScore: item.repeatScore,
     newMemberScore: item.newMemberScore,
@@ -210,404 +195,80 @@ function StackedOutletScoreBar({ item }: { item: OutletMonthlyRanking }) {
   );
 }
 
-function InteractiveOutletCard({
-  item,
-  onSelectOutlet,
-  buildOutletHref,
-  className,
-  children,
+/** Peringkat semua outlet aktif untuk GM. Klik outlet membuka dashboard-nya. */
+export function GmOutletRankingCard({
+  ranked,
+  more,
+  onOpen,
 }: {
-  item: OutletMonthlyRanking;
-  onSelectOutlet?: (brandId: string, branchId: string) => void;
-  buildOutletHref?: (brandId: string, branchId: string) => string;
-  className: string;
-  children: React.ReactNode;
+  /** Outlet aktif, skor tertinggi dulu. */
+  ranked: OutletMonthlyRanking[];
+  more: ReactNode;
+  onOpen: (brandId: string, branchId: string) => void;
 }) {
-  const href = buildOutletHref?.(item.brandId, item.branchId);
-  const focusRing =
-    "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand)]";
+  const { activeTierCounts } = partitionOutletRankings(ranked);
 
-  if (onSelectOutlet) {
-    return (
-      <button
-        type="button"
-        onClick={() => onSelectOutlet(item.brandId, item.branchId)}
-        title={`Filter dashboard ke ${item.branchName}`}
-        className={`${className} ${focusRing} w-full text-left cursor-pointer`}
-      >
-        {children}
-      </button>
-    );
-  }
-
-  if (href) {
-    return (
-      <Link
-        href={href}
-        title={`Buka detail ${item.branchName}`}
-        className={`${className} ${focusRing}`}
-      >
-        {children}
-      </Link>
-    );
-  }
-
-  return <div className={className}>{children}</div>;
-}
-
-function OutletBranchHeading({
-  branchName,
-  interactive,
-}: {
-  branchName: string;
-  interactive: boolean;
-}) {
-  return (
-    <span
-      className={`inline-flex items-center gap-1 max-w-full text-[13px] font-semibold text-[var(--ink)] ${
-        interactive ? "group-hover:text-[var(--brand)] transition-colors" : ""
-      }`}
-      title={branchName}
-    >
-      <span className="truncate">{branchName}</span>
-      {interactive && (
-        <ChevronRight
-          size={13}
-          aria-hidden="true"
-          className="text-[var(--mut)] shrink-0"
-        />
-      )}
-    </span>
+  const list = (
+    <ul className="divide-y divide-[var(--line)]">
+      {ranked.slice(0, 3).map((item) => (
+        <li key={item.branchId}>
+          <button
+            type="button"
+            onClick={() => onOpen(item.brandId, item.branchId)}
+            className="-mx-2 w-[calc(100%+16px)] space-y-1.5 rounded-[12px] px-2 py-2.5 text-left cursor-pointer hover:bg-[var(--in)]"
+          >
+            <span className="flex items-center gap-2.5">
+              <b className="min-w-0 flex-1 truncate text-[13.5px] font-semibold">
+                {item.branchName}
+              </b>
+              <span className="shrink-0 text-[12.5px] text-[var(--mut)] tabular-nums">
+                <b className="text-[13.5px] text-[var(--ink)]">{item.totalScore}</b> dari{" "}
+                {item.maxTotalScore}
+              </span>
+              <OutletTierBadge tier={item.tier} />
+            </span>
+            <StackedOutletScoreBar item={item} />
+            <span className="block text-[12.5px] text-[var(--mut)] tabular-nums">
+              {item.greenDaysCount} Hari Hijau · {item.newMembersCount} member baru
+            </span>
+          </button>
+        </li>
+      ))}
+    </ul>
   );
-}
-
-function OutletActiveStatusPill({ isActive }: { isActive: boolean }) {
-  return (
-    <StatusPill variant={isActive ? "success" : "neutral"}>
-      {isActive ? "Aktif" : "Nonaktif"}
-    </StatusPill>
-  );
-}
-
-function OutletTotalScoreSummary({
-  item,
-}: {
-  item: OutletMonthlyRanking;
-}) {
-  const segments = computeStackedScoreSegments({
-    repeatScore: item.repeatScore,
-    newMemberScore: item.newMemberScore,
-    maxTotalScore: item.maxTotalScore,
-  });
-
-  return (
-    <div className="space-y-1.5">
-      <div className="flex items-baseline justify-between gap-2 tabular-nums">
-        <span className="text-[11.5px] font-medium text-[var(--mut)]">
-          Total Skor
-        </span>
-        <div className="flex items-baseline gap-1.5">
-          <span className="text-[15px] font-bold text-[var(--ink)]">
-            {item.totalScore}
-          </span>
-          <span className="text-[11.5px] font-medium text-[var(--mut)]">
-            / {item.maxTotalScore} ({Math.round(segments.totalPct)}%)
-          </span>
-        </div>
-      </div>
-      <StackedOutletScoreBar item={item} />
-    </div>
-  );
-}
-
-/**
- * Rekap Peringkat Outlet modern untuk Dashboard GM.
- */
-export function GmOutletRankingSummaryCard({
-  items,
-  selectedBranchId,
-  onSelectOutlet,
-  buildOutletHref,
-}: {
-  items: OutletMonthlyRanking[];
-  selectedBranchId?: string;
-  onSelectOutlet?: (brandId: string, branchId: string) => void;
-  buildOutletHref?: (brandId: string, branchId: string) => string;
-}) {
-  const [onlyActive, setOnlyActive] = useState(true);
-  const [showInactiveDrawer, setShowInactiveDrawer] = useState(false);
-
-  const { inactiveItems, inactiveCount, activeTierCounts } = useMemo(
-    () => partitionOutletRankings(items),
-    [items]
-  );
-
-  const visibleItems = useMemo(
-    () => filterVisibleOutletRankings(items, onlyActive, selectedBranchId),
-    [items, onlyActive, selectedBranchId]
-  );
-
-  const repeatDailyTarget = useMemo(
-    () => resolveRepeatDailyTarget(items),
-    [items]
-  );
-
-  const monthLabel = items[0]?.monthLabel ?? "Bulan Berjalan";
-  const isInteractive = Boolean(onSelectOutlet || buildOutletHref);
-  const isSingleOutlet = visibleItems.length === 1;
 
   return (
     <section
-      aria-label="Rekap Peringkat Outlet"
-      className="mt-3.5 sm:mt-4 bg-[var(--card)] border border-[var(--line)] rounded-[20px] p-4 sm:px-5 sm:py-[18px] min-w-0"
-      style={{ boxShadow: "var(--sh)" }}
+      aria-label="Peringkat Outlet"
+      className="h-full rounded-[20px] border border-[var(--line)] bg-[var(--card)] p-3.5 shadow-[var(--sh)] sm:px-5 sm:py-[18px]"
     >
-      <div className="flex flex-wrap items-start justify-between gap-3 mb-4">
+      <div className="mb-1.5 flex flex-wrap items-start justify-between gap-2">
         <div className="min-w-0">
-          <h2 className="text-[16.5px] font-bold tracking-[-0.02em] text-[var(--ink)] flex items-center gap-2">
-            <Trophy
-              size={17}
-              strokeWidth={1.75}
-              className="text-[var(--brand)] shrink-0"
-              aria-hidden="true"
-            />
-            <span>
-              Rekap Peringkat Outlet ({visibleItems.length}
-              {onlyActive && visibleItems.length !== items.length
-                ? `/${items.length}`
-                : ""}
-              )
-            </span>
-          </h2>
-          <p className="text-[12px] text-[var(--mut)] mt-0.5">{monthLabel}</p>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2.5">
-          <div
-            className="flex flex-wrap items-center gap-1.5 text-[11.5px] tabular-nums"
-            aria-label="Ringkasan peringkat outlet aktif"
-          >
-            <span className="px-2.5 py-1 rounded-full bg-[#F6F3D4] text-[#5C5208] border border-[#8E8A22]/70 font-semibold">
-              Gold: {activeTierCounts.Gold}
-            </span>
-            <span className="px-2.5 py-1 rounded-full bg-[#E8EBE6] text-[#1F2E24] border border-[#6E7D73]/70 font-semibold">
-              Silver: {activeTierCounts.Silver}
-            </span>
-            <span className="px-2.5 py-1 rounded-full bg-[#F3F5F1] text-[#12261A] border border-[#788A7E] font-semibold">
-              Putih: {activeTierCounts.Putih}
-            </span>
+          <div className="flex items-center gap-2">
+            <Award size={17} className="shrink-0 text-[var(--brand)]" aria-hidden="true" />
+            <h2 className="text-[15.5px] font-bold tracking-[-0.015em]">Peringkat Outlet</h2>
+            <InfoTip label="Peringkat Outlet">
+              Putih 0–99, Silver 100–149, Gold 150. Skor dari Hari Hijau (hijau) dan member baru
+              (kuning), dihitung ulang setiap awal bulan. Tidak mengikuti periode.
+            </InfoTip>
           </div>
-
-          <SwitchToggle
-            label="Hanya outlet aktif"
-            checked={onlyActive}
-            onToggle={() => setOnlyActive((v) => !v)}
-          />
+          <p className="mt-0.5 text-[12.5px] text-[var(--mut)] tabular-nums">
+            {[
+              ranked[0]?.monthLabel,
+              ...(["Gold", "Silver", "Putih"] as const).map(
+                (tier) => `${tier} ${activeTierCounts[tier]}`
+              ),
+            ]
+              .filter(Boolean)
+              .join(" · ")}
+          </p>
         </div>
+        {more}
       </div>
-
-      {visibleItems.length === 0 ? (
-        <EmptyState
-          icon={<Store size={22} />}
-          title="Belum ada outlet aktif pada filter ini"
-          description={
-            inactiveCount > 0
-              ? `Terdapat ${inactiveCount} outlet nonaktif di bawah.`
-              : "Sesuaikan filter brand atau outlet di atas."
-          }
-        />
+      {ranked.length === 0 ? (
+        <p className="py-6 text-center text-[13px] text-[var(--mut)]">Belum ada outlet aktif.</p>
       ) : (
-        <div
-          className={
-            isSingleOutlet
-              ? "grid grid-cols-1"
-              : "grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3"
-          }
-        >
-          {visibleItems.map((item, idx) => {
-            const isSelected = selectedBranchId === item.branchId;
-            const rank = idx + 1;
-
-            return (
-              <InteractiveOutletCard
-                key={item.branchId}
-                item={item}
-                onSelectOutlet={onSelectOutlet}
-                buildOutletHref={buildOutletHref}
-                className={`group rounded-[16px] border p-4 transition-all ${
-                  isSelected
-                    ? "bg-[var(--mint)]/45 border-[var(--brand)]/50"
-                    : "bg-[#F7FAF7] border-[#DCE4DC] hover:bg-[var(--card)] hover:border-[var(--brand)]"
-                } ${
-                  isSingleOutlet
-                    ? "grid grid-cols-1 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)_minmax(0,1fr)] items-center gap-4"
-                    : "flex flex-col justify-between gap-3.5"
-                }`}
-              >
-                {/* Identitas Outlet & Peringkat */}
-                <div className="min-w-0 flex flex-col gap-2">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div className="flex items-center gap-2 min-w-0">
-                      <span className="inline-flex items-center justify-center h-6 min-w-[26px] px-2 rounded-full bg-[var(--card)] border border-[var(--line)] text-[11px] font-bold text-[var(--mut)] tabular-nums shrink-0">
-                        #{rank}
-                      </span>
-                      <OutletTierBadge tier={item.tier} />
-                      {!item.isActive && (
-                        <OutletActiveStatusPill isActive={false} />
-                      )}
-                    </div>
-
-                    {isInteractive && (
-                      <span className="inline-flex items-center gap-1 text-[11.5px] font-semibold text-[var(--brand)] shrink-0">
-                        {isSelected ? (
-                          <>
-                            <Check size={12} aria-hidden="true" />
-                            <span>Terpilih</span>
-                          </>
-                        ) : (
-                          <>
-                            <span>Filter outlet</span>
-                            <ArrowUpRight size={12} aria-hidden="true" />
-                          </>
-                        )}
-                      </span>
-                    )}
-                  </div>
-
-                  <div className="flex items-center gap-2.5 min-w-0">
-                    {item.brandLogoUrl && (
-                      <span className="w-10 h-9 rounded-[10px] bg-white border border-[var(--line)] px-1 py-0.5 flex items-center justify-center shrink-0 overflow-hidden">
-                        <Image
-                          src={item.brandLogoUrl}
-                          alt={item.brandName}
-                          width={34}
-                          height={28}
-                          className="object-contain w-full h-full"
-                        />
-                      </span>
-                    )}
-                    <div className="min-w-0">
-                      <div className="truncate">
-                        <OutletBranchHeading
-                          branchName={item.branchName}
-                          interactive={isInteractive}
-                        />
-                      </div>
-                      <div
-                        className="text-[12px] text-[var(--mut)] truncate mt-0.5"
-                        title={item.brandName}
-                      >
-                        {item.brandName}
-                      </div>
-                    </div>
-                  </div>
-                </div>
-
-                {/* Dua Kartu Metrik Inti */}
-                <div className="grid grid-cols-2 gap-2 sm:gap-2.5 tabular-nums">
-                  <div className="rounded-[12px] bg-[var(--card)] border border-[var(--line)] px-2.5 sm:px-3 py-2 min-w-0">
-                    <div
-                      className="text-[11px] font-medium text-[var(--mut)] truncate"
-                      title={`Target ≥${repeatDailyTarget} kunjungan ulang/hari`}
-                    >
-                      Hari Hijau (≥{repeatDailyTarget}/hari)
-                    </div>
-                    <div className="text-[15px] font-bold text-[var(--ink)] mt-0.5">
-                      {item.greenDaysCount} hari
-                    </div>
-                  </div>
-                  <div className="rounded-[12px] bg-[var(--card)] border border-[var(--line)] px-2.5 sm:px-3 py-2 min-w-0">
-                    <div className="text-[11px] font-medium text-[var(--mut)] truncate">
-                      Member Baru
-                    </div>
-                    <div className="text-[15px] font-bold text-[var(--ink)] mt-0.5">
-                      {item.newMembersCount}{" "}
-                      <span className="text-[12px] font-medium text-[var(--mut)]">
-                        / {item.newMembersTarget}
-                      </span>
-                    </div>
-                  </div>
-                </div>
-
-                {/* Total Skor & Stacked Bar */}
-                <div className="rounded-[12px] bg-[var(--card)] border border-[var(--line)] px-3 py-2.5">
-                  <OutletTotalScoreSummary item={item} />
-                </div>
-              </InteractiveOutletCard>
-            );
-          })}
-        </div>
-      )}
-
-      {/* Bagian lipat khusus Outlet Nonaktif */}
-      {onlyActive && inactiveCount > 0 && (
-        <div className="mt-3.5 pt-3 border-t border-[var(--line)]">
-          <button
-            type="button"
-            aria-expanded={showInactiveDrawer}
-            onClick={() => setShowInactiveDrawer((v) => !v)}
-            className="w-full min-h-[44px] flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-[12px] bg-[var(--bg)] border border-[var(--line)] text-[12.5px] font-semibold text-[var(--ink)] hover:bg-[var(--in)] transition-colors cursor-pointer"
-          >
-            <span className="flex items-center gap-2">
-              <Store
-                size={15}
-                className="text-[var(--mut)] shrink-0"
-                aria-hidden="true"
-              />
-              <span>Outlet nonaktif ({inactiveCount})</span>
-            </span>
-            <ChevronDown
-              size={16}
-              aria-hidden="true"
-              className={`text-[var(--mut)] transition-transform ${
-                showInactiveDrawer ? "rotate-180" : ""
-              }`}
-            />
-          </button>
-
-          {showInactiveDrawer && (
-            <div className="mt-2.5 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
-              {inactiveItems.map((item) => (
-                <InteractiveOutletCard
-                  key={item.branchId}
-                  item={item}
-                  onSelectOutlet={onSelectOutlet}
-                  buildOutletHref={buildOutletHref}
-                  className={`group rounded-[12px] bg-[var(--bg)]/60 border border-[var(--line)] px-3 py-2.5 flex items-center justify-between gap-2 ${
-                    isInteractive ? "hover:bg-[var(--in)] transition-colors" : ""
-                  }`}
-                >
-                  <div className="flex items-center gap-2.5 min-w-0">
-                    {item.brandLogoUrl && (
-                      <span className="w-9 h-8 rounded-[8px] bg-white border border-[var(--line)] px-1 py-0.5 flex items-center justify-center shrink-0 overflow-hidden">
-                        <Image
-                          src={item.brandLogoUrl}
-                          alt={item.brandName}
-                          width={28}
-                          height={24}
-                          className="object-contain w-full h-full"
-                        />
-                      </span>
-                    )}
-                    <div className="min-w-0">
-                      <OutletBranchHeading
-                        branchName={item.branchName}
-                        interactive={isInteractive}
-                      />
-                      <div
-                        className="text-[11px] text-[var(--mut)] truncate"
-                        title={item.brandName}
-                      >
-                        {item.brandName}
-                      </div>
-                    </div>
-                  </div>
-                  <OutletTierBadge tier={item.tier} />
-                </InteractiveOutletCard>
-              ))}
-            </div>
-          )}
-        </div>
+        list
       )}
     </section>
   );

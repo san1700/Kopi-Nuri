@@ -256,37 +256,6 @@ export async function updateRewardForActor(
   });
 }
 
-export async function toggleRewardActiveForActor(actorId: string, id: string) {
-  await assertGmActor(actorId);
-
-  return prisma.$transaction(async (tx) => {
-    const reward = await tx.reward.findUnique({
-      where: { id },
-      select: { isActive: true, brandId: true, name: true },
-    });
-    if (!reward) throw new Error("Reward tidak ditemukan");
-
-    const updated = await tx.reward.update({
-      where: { id },
-      data: { isActive: !reward.isActive },
-    });
-
-    await recordAuditLog(
-      {
-        brandId: reward.brandId,
-        actorId,
-        action: "REWARD_TOGGLE",
-        targetType: "Reward",
-        targetId: updated.id,
-        reason: `${updated.isActive ? "Aktifkan" : "Nonaktifkan"} reward "${reward.name}"`,
-      },
-      tx
-    );
-
-    return updated;
-  });
-}
-
 export async function deleteRewardForActor(actorId: string, id: string) {
   await assertGmActor(actorId);
 
@@ -355,7 +324,7 @@ export async function getOutletMerchStocksForStaff(
   });
   if (!branch) throw new Error("Outlet tidak ditemukan");
 
-  const [merchRewards, stocks, waiting, branches] = await Promise.all([
+  const [merchRewards, stocks, waiting] = await Promise.all([
     prisma.reward.findMany({
       where: { brandId: branch.brandId, kind: "MERCH" },
       orderBy: [{ isActive: "desc" }, { pointsCost: "asc" }, { name: "asc" }],
@@ -383,12 +352,6 @@ export async function getOutletMerchStocksForStaff(
       },
       _count: true,
     }),
-    user.role === "GM"
-      ? prisma.branch.findMany({
-          orderBy: [{ isActive: "desc" }, { name: "asc" }],
-          select: { id: true, name: true, brandId: true, isActive: true },
-        })
-      : Promise.resolve([]),
   ]);
 
   const waitingMap = new Map(waiting.map((w) => [w.rewardId, w._count]));
@@ -420,7 +383,6 @@ export async function getOutletMerchStocksForStaff(
       brandId: branch.brandId,
       brandName: branch.brand.name,
     },
-    branches,
     items,
     groups,
     uncategorized,

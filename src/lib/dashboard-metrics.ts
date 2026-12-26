@@ -54,38 +54,6 @@ export function computeRedemptionRate(pointsRedeemed: number, pointsCirculating:
   return Number(((pointsRedeemed / pointsCirculating) * 100).toFixed(1));
 }
 
-export function computeMemberWeekDelta(
-  thisWeek: number,
-  prevWeek: number
-): {
-  pct: number | null;
-  label: string;
-  tone: "up" | "down" | "neutral";
-} {
-  const curr = Number.isFinite(thisWeek) ? Math.max(0, thisWeek) : 0;
-  const prev = Number.isFinite(prevWeek) ? Math.max(0, prevWeek) : 0;
-
-  if (prev === 0) {
-    if (curr === 0) {
-      return { pct: 0, label: "0% vs minggu lalu", tone: "neutral" };
-    }
-    return {
-      pct: null,
-      label: `+${curr} baru (minggu lalu 0)`,
-      tone: "up",
-    };
-  }
-
-  const pct = Math.round(((curr - prev) / prev) * 100);
-  if (pct > 0) {
-    return { pct, label: `+${pct}% vs minggu lalu`, tone: "up" };
-  }
-  if (pct < 0) {
-    return { pct, label: `${pct}% vs minggu lalu`, tone: "down" };
-  }
-  return { pct: 0, label: "0% vs minggu lalu", tone: "neutral" };
-}
-
 export function computeAverage7Days(values: number[]): number {
   if (!values.length) return 0;
   const total = values.reduce((sum, v) => sum + (Number.isFinite(v) ? v : 0), 0);
@@ -363,4 +331,17 @@ export function buildPeriodChartSkeleton(
     }
   }
   return buckets;
+}
+
+/** Angka total di akhir tiap hari selama 7 hari terakhir (WIB), dihitung mundur dari total sekarang. */
+export function sevenDayTrend(
+  total: number,
+  changes: ReadonlyArray<{ createdAt: Date; delta: number }>,
+  now: Date
+): number[] {
+  const dated = changes.map((c) => ({ day: toWibDateKey(c.createdAt), delta: c.delta }));
+  return Array.from({ length: 7 }, (_, i) => {
+    const day = toWibDateKey(new Date(now.getTime() - (6 - i) * 86_400_000));
+    return dated.reduce((sum, c) => (c.day > day ? sum - c.delta : sum), total);
+  });
 }

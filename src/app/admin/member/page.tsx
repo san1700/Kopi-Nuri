@@ -20,7 +20,8 @@ import { setMembersActiveAction } from "@/app/actions/bulk";
 import { getLedgerList } from "@/app/actions/ledger";
 import { getMembersList } from "@/app/actions/member";
 import { AdjustPointsModal } from "@/components/adjust-points-modal";
-import { GmDrilldownView } from "@/components/admin/gm-drilldown-view";
+import { useGmScope } from "@/components/admin/gm-scope";
+import { TopMembersButton, TopMembersPanel } from "@/components/admin/top-members-panel";
 import { MemberCardModal } from "@/components/member-card-modal";
 import { MemberFormModal } from "@/components/member-form-modal";
 import {
@@ -230,6 +231,8 @@ function MemberTableSection({
   const canManage = (m: MemberItem) =>
     isSM && (!userBranchId || m.branch?.id === userBranchId);
   const chosen = members.filter((m) => selected.has(m.id));
+  /** Ambang level diatur per Brand, jadi GM harus memilih Brand dulu untuk menyaringnya. */
+  const canFilterLevel = isSM || Boolean(brandId);
 
   function applyFilter(next: MemberFilter) {
     setFilter(next);
@@ -241,6 +244,15 @@ function MemberTableSection({
       window.history.pushState(null, "", "#detail");
     }
     setDetail(m);
+  }
+  async function openByCode(code: string) {
+    try {
+      const res = await getMembersList({ search: code, brandId, branchId, limit: 1 });
+      const member = (res.members as MemberItem[]).find((m) => m.code === code);
+      if (member) openDetail(member);
+    } catch {
+      toast.error("Gagal membuka data member");
+    }
   }
   function askToggle(targets: MemberItem[], isActive: boolean) {
     setToggle({ members: targets, isActive });
@@ -309,7 +321,7 @@ function MemberTableSection({
           ? "Ubah pencarian atau filternya."
           : isSM
             ? "Klik “Tambah member” untuk mendaftarkan yang pertama."
-            : "Belum ada member terdaftar di outlet ini."
+            : "Belum ada member terdaftar di Brand atau Outlet ini."
       }
     />
   );
@@ -333,6 +345,9 @@ function MemberTableSection({
                 placeholder="Nama, kode, HP"
               />
               <FilterButton count={chips.length} onClick={() => setFilterOpen(true)} />
+              {!isSM && branchId && (
+                <TopMembersButton branchId={branchId} onPick={openByCode} className="lg:hidden" />
+              )}
             </div>
             {chips.length > 0 && (
               <div className="mt-2.5 flex flex-wrap items-center gap-2">
@@ -434,7 +449,7 @@ function MemberTableSection({
                                 Nonaktif ·{" "}
                               </b>
                             )}
-                            {isSM && !canManage(m) && m.branch
+                            {(isSM ? !canManage(m) : !branchId) && m.branch
                               ? m.branch.name
                               : formatPhoneDisplay(m.phone)}
                           </span>
@@ -531,6 +546,10 @@ function MemberTableSection({
                 </>
               }
             />
+          ) : !isSM && branchId ? (
+            <div className="ghost-scroll min-h-0 flex-1 p-4 lg:overflow-y-auto lg:overscroll-contain">
+              <TopMembersPanel branchId={branchId} onPick={openByCode} />
+            </div>
           ) : (
             <div className="grid flex-1 place-items-center">
               <EmptyState
@@ -570,6 +589,7 @@ function MemberTableSection({
         open={filterOpen}
         onClose={() => setFilterOpen(false)}
         value={filter}
+        canFilterLevel={canFilterLevel}
         base={{ search: debouncedSearch, brandId, branchId }}
         onApply={(next) => {
           applyFilter(next);
@@ -850,12 +870,14 @@ function MemberFilterPanel({
   open,
   onClose,
   value,
+  canFilterLevel,
   base,
   onApply,
 }: {
   open: boolean;
   onClose: () => void;
   value: MemberFilter;
+  canFilterLevel: boolean;
   base: { search: string; brandId?: string; branchId?: string };
   onApply: (next: MemberFilter) => void;
 }) {
@@ -891,12 +913,21 @@ function MemberFilterPanel({
       total={count?.key === key ? count.total : null}
     >
       <div className="-mt-6">
-        <CheckGroup
-          legend="Level"
-          options={LEVEL_OPTIONS}
-          value={draft.levels}
-          onChange={(levels) => setDraft({ ...draft, levels })}
-        />
+        {canFilterLevel ? (
+          <CheckGroup
+            legend="Level"
+            options={LEVEL_OPTIONS}
+            value={draft.levels}
+            onChange={(levels) => setDraft({ ...draft, levels })}
+          />
+        ) : (
+          <div className="mt-6">
+            <h3 className="text-[14px] font-bold">Level</h3>
+            <p className="mt-1 text-[13px] text-[var(--mut)]">
+              Pilih satu Brand dulu. Batas poin tiap level berbeda per Brand.
+            </p>
+          </div>
+        )}
         <CheckGroup
           legend="Kunjungan"
           options={VISIT_OPTIONS}
@@ -921,11 +952,7 @@ function AdminMemberContent() {
   const isSM = role === "SM";
 
   const initialSearch = searchParams.get("search")?.trim() ?? "";
-  const rawBrandId = searchParams.get("brandId")?.trim() ?? "";
-  const rawBranchId = searchParams.get("branchId")?.trim() ?? "";
-  const initialBrandId = rawBrandId && rawBrandId !== "ALL" ? rawBrandId : null;
-  const initialBranchId =
-    rawBranchId && rawBranchId !== "ALL" ? rawBranchId : null;
+  const gm = useGmScope();
 
   const [formModalOpen, setFormModalOpen] = useState(false);
   const [editingMember, setEditingMember] = useState<MemberItem | null>(null);
@@ -941,28 +968,19 @@ function AdminMemberContent() {
     );
   }
 
-  // GM: 3-level drill-down Kartu Brand -> Kartu Outlet -> Total Member + Top 10 + Tabel Member (read-only + cetak QR)
-  if (role === "GM") {
+  // GM: semua outlet sekaligus, lihat saja + cetak kartu QR
+  if (gm) {
     return (
-      <GmDrilldownView
-        key={`${initialBrandId ?? ""}-${initialBranchId ?? ""}-${initialSearch}`}
-        mode="member"
-        pageTitle="Data member"
-        initialBrandId={initialBrandId}
-        initialBranchId={initialBranchId}
-        renderOutletContent={({ brandId, branchId, isInitialDrilldown }) => {
-          const effectiveSearch = isInitialDrilldown ? initialSearch : "";
-          return (
-            <MemberTableSection
-              key={`${brandId}-${branchId}-${effectiveSearch}`}
-              isSM={false}
-              brandId={brandId}
-              branchId={branchId}
-              initialSearch={effectiveSearch}
-            />
-          );
-        }}
-      />
+      <div>
+        <PageHeader title="Data member" subtitle="Lihat saja" />
+        <MemberTableSection
+          key={`${gm.brandId}-${gm.branchId}-${initialSearch}`}
+          isSM={false}
+          brandId={gm.brandId}
+          branchId={gm.branchId}
+          initialSearch={initialSearch}
+        />
+      </div>
     );
   }
 

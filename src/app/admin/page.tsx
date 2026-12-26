@@ -1,6 +1,5 @@
 import { getAdminDashboardData } from "@/app/actions/dashboard";
 import { DashboardClient } from "@/components/admin/dashboard-client";
-import { SmDashboard } from "@/components/admin/sm-dashboard";
 
 export const dynamic = "force-dynamic";
 
@@ -23,9 +22,8 @@ export default async function AdminDashboard({
     from: sp.from,
     to: sp.to,
   });
-  const Dashboard = data.role === "SM" ? SmDashboard : DashboardClient;
   return (
-    <Dashboard
+    <DashboardClient
       key={`${data.period.period}:${data.period.fromStr}:${data.period.toStr}`}
       data={data}
     />

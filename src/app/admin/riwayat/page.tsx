@@ -9,8 +9,6 @@ export default async function AdminRiwayatPage({
 }: {
   searchParams?: Promise<{
     search?: string;
-    brandId?: string;
-    branchId?: string;
   }>;
 }) {
   const staff = await requireVerifiedStaffPageSession();
@@ -32,8 +30,6 @@ export default async function AdminRiwayatPage({
       allowAdjust={isSM}
       initialRole={role}
       initialSearch={sp.search?.trim() || undefined}
-      initialBrandId={sp.brandId?.trim() || undefined}
-      initialBranchId={sp.branchId?.trim() || undefined}
     />
   );
 }

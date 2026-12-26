@@ -4,8 +4,6 @@ import path from "node:path";
 import prisma from "../src/lib/prisma";
 import type { AuthenticatedStaff } from "../src/lib/staff-scope";
 import {
-  getGmBrandCardsForStaff,
-  getGmOutletCardsByBrandForStaff,
   getOutletSummaryAndTop10ForStaff,
   queryMembersList,
   queryLedgerList,
@@ -136,16 +134,6 @@ async function main() {
     };
 
     // Snapshot awal sebelum menambah member uji
-    const baselineBrands = await getGmBrandCardsForStaff(gmUser);
-    const baseBrandA = baselineBrands.find((b) => b.id === brandA.id);
-    const baseBrandB = baselineBrands.find((b) => b.id === brandB.id);
-    assert.ok(baseBrandA && baseBrandB, "Kartu Brand A & B harus muncul untuk GM");
-
-    const baselineOutletsA = await getGmOutletCardsByBrandForStaff(gmUser, brandA.id);
-    const baseOutletA1 = baselineOutletsA.outlets.find((o) => o.id === outletA1.id);
-    const baseOutletA2 = baselineOutletsA.outlets.find((o) => o.id === outletA2.id);
-    assert.ok(baseOutletA1 && baseOutletA2, "Kartu Outlet A1 & A2 harus muncul di bawah Brand A");
-
     const baselineSummaryA1 = await getOutletSummaryAndTop10ForStaff(gmUser, outletA1.id);
 
     // ------------------------------------------------------------------
@@ -327,21 +315,6 @@ async function main() {
     // 2. Uji Role & Isolasi SM/CASHIER vs GM
     // ------------------------------------------------------------------
     await assert.rejects(
-      () => getGmBrandCardsForStaff(smUser),
-      /GM/i,
-      "SM tidak boleh mengakses kartu Brand GM"
-    );
-    await assert.rejects(
-      () => getGmBrandCardsForStaff(cashierUser),
-      /GM/i,
-      "CASHIER tidak boleh mengakses kartu Brand GM"
-    );
-    await assert.rejects(
-      () => getGmOutletCardsByBrandForStaff(smUser, brandA.id),
-      /GM/i,
-      "SM tidak boleh mengakses daftar kartu Outlet per Brand milik GM"
-    );
-    await assert.rejects(
       () => getOutletSummaryAndTop10ForStaff(cashierUser, outletA1.id),
       /GM atau SM/i,
       "CASHIER tidak boleh mengakses ringkasan manajerial outlet"
@@ -374,44 +347,17 @@ async function main() {
     console.log("✔ 1. Isolasi role GM / SM / CASHIER terverifikasi");
 
     // ------------------------------------------------------------------
-    // 3. Verifikasi Ringkasan Kartu Brand & Kartu Outlet GM
+    // 3. GM tanpa pilihan Brand/Outlet melihat semua member
     // ------------------------------------------------------------------
-    const afterBrands = await getGmBrandCardsForStaff(gmUser);
-    assert.equal(afterBrands.length, brands.length, "Jumlah kartu Brand harus sesuai DB");
-
-    const afterBrandA = afterBrands.find((b) => b.id === brandA.id)!;
-    const afterBrandB = afterBrands.find((b) => b.id === brandB.id)!;
-    assert.equal(
-      afterBrandA.totalMembers - baseBrandA.totalMembers,
-      14,
-      "Brand A harus bertambah 14 member (12 aktif A1 + 1 nonaktif A1 + 1 aktif A2)"
-    );
-    assert.equal(
-      afterBrandA.activeMembers - baseBrandA.activeMembers,
-      13,
-      "Brand A harus bertambah 13 member aktif"
-    );
-    assert.equal(
-      afterBrandB.totalMembers - baseBrandB.totalMembers,
-      1,
-      "Brand B harus bertambah 1 member"
-    );
-
-    const afterOutletsA = await getGmOutletCardsByBrandForStaff(gmUser, brandA.id);
-    assert.equal(afterOutletsA.brand.id, brandA.id);
-    assert.equal(afterOutletsA.outlets.length, brandA.branches.length);
-
-    const afterOutletA1 = afterOutletsA.outlets.find((o) => o.id === outletA1.id)!;
-    const afterOutletA2 = afterOutletsA.outlets.find((o) => o.id === outletA2.id)!;
-    assert.equal(afterOutletA1.totalMembers - baseOutletA1.totalMembers, 13);
-    assert.equal(afterOutletA1.activeMembers - baseOutletA1.activeMembers, 12);
-    assert.equal(afterOutletA2.totalMembers - baseOutletA2.totalMembers, 1);
-
-    await assert.rejects(
-      () => getGmOutletCardsByBrandForStaff(gmUser, "non-existent-brand-id"),
-      /Brand tidak ditemukan/i
-    );
-    console.log("✔ 2. Ringkasan Kartu Brand & Kartu Outlet GM akurat");
+    const allMembers = await queryMembersList(gmUser, { limit: 100 });
+    assert.equal(allMembers.totalCount, await prisma.member.count());
+    for (const outletId of [outletA1.id, outletA2.id, outletB1.id]) {
+      assert.ok(
+        allMembers.members.some((m) => m.branch?.id === outletId),
+        "Daftar GM harus memuat member dari setiap outlet"
+      );
+    }
+    console.log("✔ 2. GM tanpa pilihan Brand melihat member lintas brand dan outlet");
 
     // ------------------------------------------------------------------
     // 4. Verifikasi Total Member & Urutan Top 10 Member per Outlet
@@ -536,21 +482,20 @@ async function main() {
       path.join(process.cwd(), "src/app/actions/gm-drilldown.ts"),
       "utf8"
     );
-    assert.ok(actionSrc.includes("requireGM()"), "gm-drilldown action harus memakai requireGM()");
     assert.ok(actionSrc.includes("requireManager()"), "getOutletSummaryAndTop10 harus memakai requireManager()");
 
     const memberPageSrc = fs.readFileSync(
       path.join(process.cwd(), "src/app/admin/member/page.tsx"),
       "utf8"
     );
-    assert.ok(memberPageSrc.includes("GmDrilldownView"), "admin/member harus merender GmDrilldownView untuk GM");
+    assert.ok(memberPageSrc.includes("useGmScope"), "admin/member harus mengikuti Brand dan Outlet pilihan GM");
     assert.ok(memberPageSrc.includes("MemberCardModal"), "admin/member harus tetap mendukung cetak kartu QR");
 
     const ledgerViewSrc = fs.readFileSync(
       path.join(process.cwd(), "src/components/ledger-history-view.tsx"),
       "utf8"
     );
-    assert.ok(ledgerViewSrc.includes("GmDrilldownView"), "ledger-history-view harus merender GmDrilldownView untuk GM");
+    assert.ok(ledgerViewSrc.includes("useGmScope"), "ledger-history-view harus mengikuti Brand dan Outlet pilihan GM");
     assert.ok(ledgerViewSrc.includes('role === "SM"'), "Adjust hanya untuk SM");
     console.log("✔ 5. Verifikasi guard Server Actions & UI read-only GM lolos");
 

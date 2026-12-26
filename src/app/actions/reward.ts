@@ -1,6 +1,5 @@
 "use server";
 
-import prisma from "@/lib/prisma";
 import {
   requireStaff,
   requireManager,
@@ -11,7 +10,6 @@ import {
   deleteRewardForActor,
   getOutletMerchStocksForStaff,
   listRewardsForStaff,
-  toggleRewardActiveForActor,
   updateRewardForActor,
   type RewardFormData,
   type RewardTierFilter,
@@ -35,17 +33,6 @@ export async function getRewardsList(
     onlyActive,
     requestedBrandId,
     pointTier,
-  });
-}
-
-/**
- * Ambil daftar Brand untuk halaman katalog reward GM
- */
-export async function getBrandsForCatalog() {
-  await requireGM();
-  return prisma.brand.findMany({
-    orderBy: [{ isActive: "desc" }, { name: "asc" }],
-    select: { id: true, slug: true, name: true, isActive: true },
   });
 }
 
@@ -75,20 +62,6 @@ export async function updateReward(id: string, data: RewardFormData) {
   revalidatePath("/kasir/tukar");
   revalidatePath("/member/reward");
   return { success: true, reward: updated };
-}
-
-/**
- * Toggle Status Aktif / Nonaktif Reward (KHUSUS GM)
- */
-export async function toggleRewardActive(id: string) {
-  const user = await requireGM();
-  const updated = await toggleRewardActiveForActor(user.id, id);
-
-  revalidatePath("/admin/reward");
-  revalidatePath("/admin/stok-merch");
-  revalidatePath("/kasir/tukar");
-  revalidatePath("/member/reward");
-  return { success: true, isActive: updated.isActive };
 }
 
 /**

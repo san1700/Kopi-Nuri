@@ -6,46 +6,42 @@ import {
   requireManager,
   resolveBranchScope,
 } from "@/lib/auth-guard";
-import { getAllSettings, SETTING_KEYS } from "@/lib/settings";
+import { getAllSettings } from "@/lib/settings";
+import { previewBrandSettings, saveBrandSettings } from "@/lib/brand-settings";
+import { RULE_FIELDS, type RuleValues } from "@/lib/brand-settings-fields";
+import { getWibDayBounds } from "@/lib/format";
 import { recordAuditLog } from "@/lib/audit";
 import { updateGmCredentials } from "@/lib/gm-security";
-import { updateOutletSmPhone } from "@/lib/member-chat";
 import {
   deleteUnusedStaff,
   hasStaffActivity,
   STAFF_ACTIVITY_COUNT_SELECT,
 } from "@/lib/staff-management";
+import type { Prisma } from "@prisma/client";
 import { hash } from "bcryptjs";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 
-const SettingsSchema = z
+const RulesSchema = z
   .object({
-    brandId: z.string().min(1, "Brand wajib dipilih"),
-    earn_rupiah_unit: z.coerce.number().int().min(1000, "Minimal Rp 1.000 per unit"),
-    earn_points_per_unit: z.coerce.number().int().min(1, "Minimal 1 poin per unit"),
+    earn_rupiah_unit: z.coerce.number().int().min(1000, "Belanja kelipatan minimal Rp1.000"),
+    earn_points_per_unit: z.coerce.number().int().min(1, "Poin per kelipatan minimal 1"),
     signup_bonus: z.coerce.number().int().min(0, "Bonus daftar tidak boleh negatif"),
-    redeem_min_points: z.coerce.number().int().min(1, "Minimal tukar minimal 1 poin"),
+    redeem_min_points: z.coerce.number().int().min(1, "Minimal poin untuk menukar adalah 1"),
     redeem_daily_limit: z.coerce
       .number()
       .int()
-      .min(0, "Batas penukaran harian minimal 0 (0 = tanpa batas)"),
-    level_silver_min: z.coerce.number().int().min(0, "Ambang Silver minimal 0"),
-    level_gold_min: z.coerce.number().int().min(1, "Ambang Gold minimal 1"),
-    level_platinum_min: z.coerce.number().int().min(2, "Ambang Platinum minimal 2"),
-    wa_inactive_days: z.coerce.number().int().min(1, "Hari tidak aktif minimal 1"),
-    wa_cooldown_days: z.coerce.number().int().min(1, "Cooldown minimal 1 hari"),
-    wa_enable_comeback: z.enum(["true", "false"]).default("true"),
-    wa_enable_welcome: z.enum(["true", "false"]).default("false"),
-    wa_enable_transaction: z.enum(["true", "false"]).default("false"),
-    wa_enable_redemption: z.enum(["true", "false"]).default("false"),
+      .min(0, "Batas penukaran per hari minimal 0 (0 = tanpa batas)"),
+    level_silver_min: z.coerce.number().int().min(0, "Batas Silver minimal 0"),
+    level_gold_min: z.coerce.number().int().min(1, "Batas Gold minimal 1"),
+    level_platinum_min: z.coerce.number().int().min(2, "Batas Platinum minimal 2"),
   })
   .refine((d) => d.level_gold_min > d.level_silver_min, {
-    message: "Ambang Gold harus lebih besar dari Silver",
+    message: "Batas Gold harus lebih besar dari Silver",
     path: ["level_gold_min"],
   })
   .refine((d) => d.level_platinum_min > d.level_gold_min, {
-    message: "Ambang Platinum harus lebih besar dari Gold",
+    message: "Batas Platinum harus lebih besar dari Gold",
     path: ["level_platinum_min"],
   });
 
@@ -73,228 +69,81 @@ const DeleteStaffSchema = z.object({
   userId: z.string().trim().min(1, "ID staf wajib diisi"),
 });
 
-/**
- * Ambil pengaturan aturan bisnis per Brand & seluruh staf SM/Kasir (KHUSUS GM)
- */
-export async function getSettingsAndCashiers(requestedBrandId?: string) {
-  await requireGM();
-
-  const brands = await prisma.brand.findMany({
-    orderBy: [{ isActive: "desc" }, { name: "asc" }],
-    select: { id: true, slug: true, name: true, isActive: true },
-  });
-
-  const selectedBrand =
-    (requestedBrandId && brands.find((b) => b.id === requestedBrandId)) ||
-    brands.find((b) => b.slug === "kopi-nuri-indonesia") ||
-    brands[0];
-
-  if (!selectedBrand) {
-    throw new Error("Data brand tidak ditemukan");
-  }
-
-  const [settingsMap, rawUsers, outlets] = await Promise.all([
-    getAllSettings(selectedBrand.id),
-    prisma.user.findMany({
-      where: { role: { in: ["GM", "SM", "CASHIER"] } },
-      orderBy: [{ role: "asc" }, { createdAt: "asc" }],
-      select: {
-        id: true,
-        name: true,
-        username: true,
-        role: true,
-        isActive: true,
-        branchId: true,
-        brandId: true,
-        createdAt: true,
-        branch: { select: { id: true, name: true, isActive: true } },
-        brand: { select: { id: true, name: true } },
-        _count: { select: STAFF_ACTIVITY_COUNT_SELECT },
-      },
-    }),
-    prisma.branch.findMany({
-      orderBy: [{ isActive: "desc" }, { name: "asc" }],
-      select: { id: true, name: true, brandId: true, isActive: true, smPhone: true },
-    }),
+/** Data halaman Pengaturan (KHUSUS GM). `rules` kosong selama Brand belum dipilih. */
+export async function getPengaturanData(brandId?: string) {
+  const actor = await requireGM();
+  const [rules, me] = await Promise.all([
+    brandId ? getAllSettings(brandId) : null,
+    prisma.user.findUniqueOrThrow({ where: { id: actor.id }, select: { username: true } }),
   ]);
-
-  const users = rawUsers.map(({ _count, ...user }) => ({
-    ...user,
-    hasActivity: hasStaffActivity(_count),
-  }));
-
   return {
-    brands,
-    outlets,
-    selectedBrandId: selectedBrand.id,
-    settings: {
-      earn_rupiah_unit: settingsMap[SETTING_KEYS.EARN_RUPIAH_UNIT] ?? "10000",
-      earn_points_per_unit:
-        settingsMap[SETTING_KEYS.EARN_POINTS_PER_UNIT] ?? "5",
-      signup_bonus: settingsMap[SETTING_KEYS.SIGNUP_BONUS] ?? "10",
-      redeem_min_points: settingsMap[SETTING_KEYS.REDEEM_MIN_POINTS] ?? "100",
-      redeem_daily_limit: settingsMap[SETTING_KEYS.REDEEM_DAILY_LIMIT] ?? "0",
-      level_silver_min: settingsMap[SETTING_KEYS.LEVEL_SILVER_MIN] ?? "0",
-      level_gold_min: settingsMap[SETTING_KEYS.LEVEL_GOLD_MIN] ?? "500",
-      level_platinum_min:
-        settingsMap[SETTING_KEYS.LEVEL_PLATINUM_MIN] ?? "1500",
-      wa_inactive_days: settingsMap[SETTING_KEYS.WA_INACTIVE_DAYS] ?? "3",
-      wa_cooldown_days: settingsMap[SETTING_KEYS.WA_COOLDOWN_DAYS] ?? "7",
-      wa_enable_comeback: settingsMap[SETTING_KEYS.WA_ENABLE_COMEBACK] ?? "true",
-      wa_enable_welcome: settingsMap[SETTING_KEYS.WA_ENABLE_WELCOME] ?? "false",
-      wa_enable_transaction:
-        settingsMap[SETTING_KEYS.WA_ENABLE_TRANSACTION] ?? "false",
-      wa_enable_redemption:
-        settingsMap[SETTING_KEYS.WA_ENABLE_REDEMPTION] ?? "false",
-    },
-    users,
+    username: me.username,
+    rules:
+      rules && (Object.fromEntries(RULE_FIELDS.map((f) => [f.key, rules[f.key]])) as RuleValues),
   };
 }
 
-/**
- * Simpan pengaturan aturan poin/level/WA per Brand (KHUSUS GM)
- */
-export async function updateSettings(raw: Record<string, string | number>) {
-  const user = await requireGM();
-
-  const parsed = SettingsSchema.safeParse(raw);
+/** Lihat dulu apa saja yang berubah sebelum aturan poin disimpan (KHUSUS GM). */
+export async function previewRulesAction(brandId: string, raw: RuleValues) {
+  await requireGM();
+  const parsed = RulesSchema.safeParse(raw);
   if (!parsed.success) {
-    return {
-      success: false,
-      error: parsed.error.issues[0].message,
-    };
+    return { success: false as const, error: parsed.error.issues[0].message };
   }
-
-  const { brandId, ...settingFields } = parsed.data;
-  const brand = await prisma.brand.findUnique({
-    where: { id: brandId },
-    select: { id: true, name: true },
-  });
-  if (!brand) {
-    return { success: false, error: "Brand tidak ditemukan" };
-  }
-
-  const entries = Object.entries(settingFields);
-  await prisma.$transaction(async (tx) => {
-    const dbActor = await tx.user.findUnique({
-      where: { id: user.id },
-      select: { isActive: true, role: true },
-    });
-    if (!dbActor || !dbActor.isActive || dbActor.role !== "GM") {
-      throw new Error("Akses ditolak: akun GM tidak aktif");
-    }
-
-    for (const [key, val] of entries) {
-      await tx.setting.upsert({
-        where: { brandId_key: { brandId, key } },
-        update: { value: String(val) },
-        create: { brandId, key, value: String(val) },
-      });
-    }
-
-    await recordAuditLog(
-      {
-        brandId,
-        actorId: user.id,
-        action: "SETTING_UPDATE",
-        targetType: "Brand",
-        targetId: brandId,
-        reason: `Perbarui pengaturan aturan ${brand.name}`,
-      },
-      tx
-    );
-  });
-
-  revalidatePath("/admin/pengaturan");
-  revalidatePath("/admin");
-  revalidatePath("/kasir");
-  revalidatePath("/member");
-
-  return { success: true };
+  return { success: true as const, ...(await previewBrandSettings(brandId, parsed.data)) };
 }
 
-const UpdateOutletSmPhoneSchema = z.object({
-  branchId: z.string().trim().min(1, "Outlet wajib dipilih"),
-  smPhone: z.string().max(30, "Nomor WhatsApp terlalu panjang").default(""),
-});
-
-/**
- * Atur nomor WhatsApp Store Manager (SM) untuk satu Outlet (KHUSUS GM)
- */
-export async function updateOutletSmPhoneAction(raw: {
-  branchId: string;
-  smPhone: string;
-}) {
-  try {
-    const actor = await requireGM();
-    const parsed = UpdateOutletSmPhoneSchema.safeParse(raw);
-    if (!parsed.success) {
-      return {
-        success: false as const,
-        error: parsed.error.issues[0].message,
-      };
-    }
-
-    const updated = await updateOutletSmPhone({
-      branchId: parsed.data.branchId,
-      smPhone: parsed.data.smPhone,
-      actorId: actor.id,
-    });
-
-    revalidatePath("/admin/pengaturan");
-    revalidatePath("/admin/audit");
-    revalidatePath("/member/chat");
-    return { success: true as const, smPhone: updated.smPhone };
-  } catch (err) {
-    return {
-      success: false as const,
-      error:
-        err instanceof Error
-          ? err.message
-          : "Gagal memperbarui nomor WhatsApp SM outlet",
-    };
+/** Simpan aturan poin dan level satu Brand (KHUSUS GM). */
+export async function updateRulesAction(brandId: string, raw: RuleValues) {
+  const actor = await requireGM();
+  const parsed = RulesSchema.safeParse(raw);
+  if (!parsed.success) {
+    return { success: false as const, error: parsed.error.issues[0].message };
   }
+  await saveBrandSettings({
+    actorId: actor.id,
+    brandId,
+    title: "Ubah aturan poin",
+    values: parsed.data,
+  });
+  revalidatePath("/admin", "layout");
+  revalidatePath("/kasir", "layout");
+  revalidatePath("/member", "layout");
+  return { success: true as const };
 }
 
 /**
- * Ambil daftar kasir outlet (untuk halaman SM Kelola Kasir & GM)
+ * Akun staf: SM hanya melihat kasir outletnya sendiri, GM melihat semua peran.
  */
-export async function getOutletCashiers(requestedBranchId?: string) {
+export async function getStaffList(scope: { brandId?: string; branchId?: string }) {
   const actor = await requireManager();
+  const isGM = actor.role === "GM";
+  const branchId = resolveBranchScope(actor, scope.branchId);
 
-  const targetBranchId = resolveBranchScope(actor, requestedBranchId);
-
-  const users = await prisma.user.findMany({
+  const rows = await prisma.user.findMany({
     where: {
-      role: "CASHIER",
-      ...(targetBranchId ? { branchId: targetBranchId } : {}),
+      ...(branchId ? { branchId } : {}),
+      ...(isGM ? (scope.brandId ? { brandId: scope.brandId } : {}) : { role: "CASHIER" }),
     },
-    orderBy: [{ isActive: "desc" }, { createdAt: "asc" }],
+    orderBy: [{ isActive: "desc" }, { role: "asc" }, { createdAt: "asc" }],
     select: {
       id: true,
       name: true,
       username: true,
       role: true,
       isActive: true,
-      branchId: true,
-      brandId: true,
       createdAt: true,
-      branch: { select: { id: true, name: true } },
+      brand: { select: { name: true } },
+      branch: { select: { name: true } },
+      _count: { select: STAFF_ACTIVITY_COUNT_SELECT },
     },
   });
 
-  const branch = targetBranchId
-    ? await prisma.branch.findUnique({
-        where: { id: targetBranchId },
-        select: { id: true, name: true },
-      })
-    : null;
-
-  return {
-    role: actor.role,
-    branchName: branch?.name ?? actor.branchName ?? "Semua Outlet",
-    users,
-  };
+  return rows.map(({ _count, ...user }) => ({
+    ...user,
+    /** Hanya akun nonaktif yang belum pernah dipakai yang boleh dihapus permanen. */
+    canDelete: isGM && user.role !== "GM" && !user.isActive && !hasStaffActivity(_count),
+  }));
 }
 
 /**
@@ -409,82 +258,6 @@ export async function createCashier(formData: FormData) {
   return { success: true };
 }
 
-export async function toggleCashierStatus(userId: string) {
-  const actor = await requireManager();
-
-  if (userId === actor.id) {
-    return { success: false, error: "Tidak dapat menonaktifkan akun sendiri" };
-  }
-
-  const targetUser = await prisma.user.findUnique({
-    where: { id: userId },
-    select: { id: true, role: true, isActive: true, branchId: true, brandId: true, username: true },
-  });
-
-  if (!targetUser) {
-    return { success: false, error: "User tidak ditemukan" };
-  }
-
-  if (targetUser.role === "GM") {
-    return {
-      success: false,
-      error: "Status akun GM hanya dikelola melalui CLI",
-    };
-  }
-
-  if (actor.role === "SM") {
-    if (targetUser.role !== "CASHIER" || targetUser.branchId !== actor.branchId) {
-      return {
-        success: false,
-        error: "Akses ditolak: Anda hanya dapat mengelola kasir di outlet sendiri",
-      };
-    }
-  }
-
-  const updated = await prisma.$transaction(async (tx) => {
-    const dbActor = await tx.user.findUnique({
-      where: { id: actor.id },
-      select: { isActive: true, role: true, branchId: true },
-    });
-    if (!dbActor || !dbActor.isActive || (dbActor.role !== "GM" && dbActor.role !== "SM")) {
-      throw new Error("Akses ditolak: akun pengelola tidak aktif");
-    }
-    if (
-      dbActor.role === "SM" &&
-      (targetUser.role !== "CASHIER" || dbActor.branchId !== targetUser.branchId)
-    ) {
-      throw new Error("Akses ditolak: Anda hanya dapat mengelola kasir di outlet sendiri");
-    }
-
-    const row = await tx.user.update({
-      where: { id: userId },
-      data: {
-        isActive: !targetUser.isActive,
-        sessionVersion: { increment: 1 },
-      },
-    });
-
-    await recordAuditLog(
-      {
-        brandId: targetUser.brandId,
-        branchId: targetUser.branchId,
-        actorId: actor.id,
-        action: "STAFF_TOGGLE",
-        targetType: "User",
-        targetId: targetUser.id,
-        reason: `${row.isActive ? "Aktifkan" : "Nonaktifkan"} staf "${targetUser.username}"`,
-      },
-      tx
-    );
-
-    return row;
-  });
-
-  revalidatePath("/admin/pengaturan");
-  revalidatePath("/admin/staf");
-  return { success: true, isActive: updated.isActive };
-}
-
 export async function resetCashierPassword(formData: FormData) {
   const actor = await requireManager();
 
@@ -571,62 +344,56 @@ export async function resetCashierPassword(formData: FormData) {
 /**
  * Ambil Log Audit (KHUSUS GM)
  */
-export async function getAuditLogs(params?: {
+export async function getAuditLogs(params: {
   brandId?: string;
   branchId?: string;
-  action?: string;
+  search?: string;
+  /** Kosong berarti semua. */
+  actions?: string[];
+  startDate?: string;
+  endDate?: string;
   page?: number;
   limit?: number;
 }) {
   await requireGM();
 
-  const page = Math.max(1, params?.page ?? 1);
-  const limit = Math.min(50, Math.max(1, params?.limit ?? 20));
-  const skip = (page - 1) * limit;
+  const page = Math.max(1, params.page ?? 1);
+  const limit = Math.min(100, Math.max(1, params.limit ?? 15));
+  const search = params.search?.trim();
+  const contains = { contains: search, mode: "insensitive" as const };
 
-  const where = {
-    ...(params?.brandId && params.brandId !== "ALL"
-      ? { brandId: params.brandId }
+  const where: Prisma.AuditLogWhereInput = {
+    ...(params.brandId ? { brandId: params.brandId } : {}),
+    ...(params.branchId ? { branchId: params.branchId } : {}),
+    ...(params.actions?.length ? { action: { in: params.actions } } : {}),
+    ...(params.startDate || params.endDate
+      ? {
+          createdAt: {
+            ...(params.startDate ? { gte: getWibDayBounds(params.startDate).start } : {}),
+            ...(params.endDate ? { lte: getWibDayBounds(params.endDate).end } : {}),
+          },
+        }
       : {}),
-    ...(params?.branchId && params.branchId !== "ALL"
-      ? { branchId: params.branchId }
-      : {}),
-    ...(params?.action && params.action !== "ALL"
-      ? { action: params.action }
+    ...(search
+      ? { OR: [{ reason: contains }, { actor: { OR: [{ name: contains }, { username: contains }] } }] }
       : {}),
   };
 
-  const [totalCount, logs, brands, outlets] = await Promise.all([
+  const [totalCount, items] = await Promise.all([
     prisma.auditLog.count({ where }),
     prisma.auditLog.findMany({
       where,
       orderBy: { createdAt: "desc" },
-      skip,
+      skip: (page - 1) * limit,
       take: limit,
       include: {
-        actor: { select: { id: true, name: true, username: true, role: true } },
-        brand: { select: { id: true, name: true } },
-        branch: { select: { id: true, name: true } },
+        actor: { select: { name: true, username: true, role: true } },
+        brand: { select: { name: true } },
+        branch: { select: { name: true } },
       },
     }),
-    prisma.brand.findMany({
-      orderBy: { name: "asc" },
-      select: { id: true, name: true },
-    }),
-    prisma.branch.findMany({
-      orderBy: { name: "asc" },
-      select: { id: true, name: true, brandId: true },
-    }),
   ]);
-
-  return {
-    logs,
-    brands,
-    outlets,
-    totalCount,
-    totalPages: Math.max(1, Math.ceil(totalCount / limit)),
-    currentPage: page,
-  };
+  return { items, totalCount };
 }
 
 /**

@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 import { saveMerchStocksAction } from "@/app/actions/bulk";
 import { getOutletMerchStocks } from "@/app/actions/reward";
+import { ScopeChooser, useGmScope } from "@/components/admin/gm-scope";
 import {
   BulkBar,
   BulkFailures,
@@ -194,11 +195,20 @@ function StockRow({
 }
 
 export default function AdminStokMerchPage() {
+  const gm = useGmScope();
+  if (gm && !gm.branchId) {
+    return (
+      <div>
+        <PageHeader title="Stok merchandise" />
+        <ScopeChooser need="outlet" reason="Stok merchandise dicatat per outlet." />
+      </div>
+    );
+  }
+  return <StokMerch key={gm?.branchId} branchId={gm?.branchId} />;
+}
+
+function StokMerch({ branchId }: { branchId?: string }) {
   const [role, setRole] = useState<string>("SM");
-  const [branchId, setBranchId] = useState<string>("");
-  const [branches, setBranches] = useState<
-    Array<{ id: string; name: string; isActive: boolean }>
-  >([]);
   const [items, setItems] = useState<MerchStockItem[]>([]);
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState(NO_FILTER);
@@ -215,14 +225,12 @@ export default function AdminStokMerchPage() {
     Array<{ id: string; name: string; error: string }> | null
   >(null);
 
-  const loadData = useCallback((targetBranchId?: string) => {
+  const loadData = useCallback(() => {
     let mounted = true;
-    getOutletMerchStocks(targetBranchId)
+    getOutletMerchStocks(branchId)
       .then((res) => {
         if (!mounted) return;
         setRole(res.role);
-        setBranchId(res.branch.id);
-        setBranches(res.branches);
         const { groups, uncategorized } = groupMerchItemsByType<MerchStockItem>(res.items);
         setItems([...groups.flatMap((g) => g.items), ...uncategorized]);
 
@@ -241,7 +249,7 @@ export default function AdminStokMerchPage() {
     return () => {
       mounted = false;
     };
-  }, []);
+  }, [branchId]);
 
   useEffect(() => {
     return loadData();
@@ -324,34 +332,16 @@ export default function AdminStokMerchPage() {
         title="Stok merchandise"
         subtitle={
           role === "GM"
-            ? "Pantau stok Kaos, Topi, dan Tumbler per outlet (lihat saja)"
+            ? "Stok outlet ini, lihat saja"
             : "Kelola ketersediaan stok Kaos, Topi, dan Tumbler outlet"
         }
         actions={
           <>
-            {role === "GM" && branches.length > 0 && (
-              <select
-                aria-label="Pilih Outlet"
-                value={branchId}
-                onChange={(e) => {
-                  setLoading(true);
-                  loadData(e.target.value);
-                }}
-                className="w-full sm:w-auto max-w-full min-w-0 min-h-[44px] sm:min-h-0 border border-[var(--line)] bg-[var(--card)] text-[var(--ink)] rounded-[12px] px-3.5 py-2.5 text-[13.5px] font-semibold cursor-pointer"
-                style={{ boxShadow: "var(--sh)" }}
-              >
-                {branches.map((b) => (
-                  <option key={b.id} value={b.id}>
-                    {b.name} {b.isActive ? "" : "(Nonaktif)"}
-                  </option>
-                ))}
-              </select>
-            )}
             <button
               type="button"
               onClick={() => {
                 setLoading(true);
-                loadData(role === "GM" ? branchId : undefined);
+                loadData();
               }}
               disabled={loading}
               className="w-full sm:w-auto inline-flex items-center justify-center gap-2 border border-[var(--line)] bg-[var(--card)] text-[var(--ink)] rounded-[12px] px-3.5 py-2.5 min-h-[44px] sm:min-h-0 text-[14px] font-semibold cursor-pointer disabled:opacity-50"

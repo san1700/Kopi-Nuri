@@ -7,6 +7,12 @@ import { usePathname } from "next/navigation";
 import { signOut, useSession } from "next-auth/react";
 import { toast } from "sonner";
 import type { StaffRole } from "@/types/next-auth";
+import {
+  GmScopeBar,
+  GmScopeProvider,
+  useGmScope,
+  type GmScopeData,
+} from "@/components/admin/gm-scope";
 import { GuideDialog } from "@/components/kasir/guide-dialog";
 import { TargetAlert } from "@/components/target-alert";
 import { ConfirmDialog } from "@/components/ui/overlay";
@@ -29,6 +35,7 @@ import {
   PackageCheck,
   UserCog,
   ShieldCheck,
+  Store,
 } from "lucide-react";
 
 interface NavItem {
@@ -56,6 +63,7 @@ function getNavGroups(role: StaffRole): NavGroup[] {
       {
         group: "Kelola Brand & Outlet",
         items: [
+          { label: "Brand & outlet", href: "/admin/outlet", icon: <Store size={19} /> },
           { label: "Katalog reward", href: "/admin/reward", icon: <Award size={19} /> },
           { label: "Stok merch", href: "/admin/stok-merch", icon: <PackageCheck size={19} /> },
           { label: "Laporan", href: "/admin/laporan", icon: <BarChart3 size={19} /> },
@@ -108,15 +116,19 @@ function getNavGroups(role: StaffRole): NavGroup[] {
 
 export function AppShell({
   role,
+  gmScope = null,
   children,
 }: {
   role: StaffRole;
+  gmScope?: GmScopeData | null;
   children: React.ReactNode;
 }) {
   return (
-    <PageHeaderProvider>
-      <AppShellInner role={role}>{children}</AppShellInner>
-    </PageHeaderProvider>
+    <GmScopeProvider data={gmScope}>
+      <PageHeaderProvider>
+        <AppShellInner role={role}>{children}</AppShellInner>
+      </PageHeaderProvider>
+    </GmScopeProvider>
   );
 }
 
@@ -130,6 +142,7 @@ function AppShellInner({
   const pathname = usePathname();
   const { data: session } = useSession();
   const pageHeader = usePageHeader();
+  const scope = useGmScope();
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [logoutOpen, setLogoutOpen] = useState(false);
   const [guideOpen, setGuideOpen] = useState(false);
@@ -188,7 +201,22 @@ function AppShellInner({
       });
     };
 
-    const raf = requestAnimationFrame(syncIndicator);
+    /** Menu aktif selalu terlihat, dengan jarak supaya tidak kena tepi yang memudar. */
+    const revealActive = () => {
+      const navEl = navRef.current;
+      const activeEl = activeHref ? itemRefs.current[activeHref] : null;
+      if (!navEl || !activeEl) return;
+      const nav = navEl.getBoundingClientRect();
+      const item = activeEl.getBoundingClientRect();
+      const gap = 28;
+      if (item.top < nav.top + gap) navEl.scrollTop -= nav.top + gap - item.top;
+      else if (item.bottom > nav.bottom - gap) navEl.scrollTop += item.bottom - nav.bottom + gap;
+    };
+
+    const raf = requestAnimationFrame(() => {
+      syncIndicator();
+      revealActive();
+    });
     window.addEventListener("resize", syncIndicator);
     return () => {
       cancelAnimationFrame(raf);
@@ -205,7 +233,9 @@ function AppShellInner({
       ? "Bento Group Indonesia"
       : session?.user?.brandName || "Kopi Nuri Indonesia";
   const outletSubtitle =
-    role === "GM" ? "Semua Outlet" : session?.user?.branchName || null;
+    role === "GM"
+      ? (scope?.chosen.outlet?.name ?? scope?.chosen.brand?.name ?? "Semua Outlet")
+      : session?.user?.branchName || null;
   const logoUrl =
     role === "GM"
       ? "/logo-bgi.jpg"
@@ -253,12 +283,12 @@ function AppShellInner({
 
       <aside
         className={`fixed inset-y-0 left-0 w-[270px] lg:w-[262px] lg:sticky lg:top-0 lg:h-screen z-40
-          bg-[var(--side)] lg:bg-transparent text-[#CFE3D5] border-r border-white/[0.08] lg:border-r-0 px-3.5 lg:pl-3.5 lg:pr-0 py-5 flex flex-col gap-1 overflow-y-auto overflow-x-hidden
+          bg-[var(--side)] lg:bg-transparent text-[#CFE3D5] border-r border-white/[0.08] lg:border-r-0 px-3.5 lg:pl-3.5 lg:pr-0 py-5 flex flex-col gap-1
           transition-transform duration-200 lg:translate-x-0 ${
             sidebarOpen ? "translate-x-0" : "-translate-x-full"
           }`}
       >
-        <div className="flex items-center gap-3 px-2 pt-1 pb-4 lg:mr-3.5">
+        <div className="flex items-center shrink-0 gap-3 px-2 pt-1 pb-3 lg:mr-3.5">
           <div
             className={`w-14 h-14 rounded-[14px] shrink-0 flex items-center justify-center overflow-hidden shadow-xs ${
               role === "GM"
@@ -305,7 +335,11 @@ function AppShellInner({
           </button>
         </div>
 
-        <nav ref={navRef} className="relative flex-1 space-y-1 pb-5">
+        {/* Hanya menu yang bergulir; tepinya memudar sebagai tanda masih ada isi */}
+        <nav
+          ref={navRef}
+          className="relative min-h-0 flex-1 space-y-1 overflow-y-auto overflow-x-hidden overscroll-contain pb-6 [scrollbar-width:none] [mask-image:linear-gradient(to_bottom,transparent,#000_12px,#000_calc(100%-24px),transparent)]"
+        >
           {indicator && (
             <div
               aria-hidden="true"
@@ -347,11 +381,12 @@ function AppShellInner({
                 return (
                   <Link
                     key={item.href}
-                    href={item.href}
+                    href={scope?.href(item.href) ?? item.href}
                     ref={(el) => {
                       itemRefs.current[item.href] = el;
                     }}
-                    onClick={() => {
+                    onClick={(e) => {
+                      if (e.ctrlKey || e.metaKey || e.shiftKey) return;
                       setPendingHref(item.href);
                       setSidebarOpen(false);
                     }}
@@ -380,7 +415,7 @@ function AppShellInner({
           ))}
         </nav>
 
-        <div className="mt-auto pt-4 lg:mr-3.5">
+        <div className="shrink-0 pt-2 lg:mr-3.5">
           {role === "CASHIER" && (
             <button
               type="button"
@@ -463,6 +498,7 @@ function AppShellInner({
           </div>
 
           <div className="hidden lg:flex flex-wrap items-center gap-2.5 shrink-0">
+            <GmScopeBar pendingPath={pendingHref} />
             <div
               ref={pageHeader?.setDesktopActionsEl}
               className="flex flex-wrap items-center gap-2 empty:hidden"
@@ -483,6 +519,11 @@ function AppShellInner({
             <p className={`${role === "CASHIER" ? "hidden sm:block" : ""} lg:hidden text-[12px] sm:text-[13px] font-normal leading-[1.4] text-[var(--mut)] mb-2.5`}>
               {pageHeader.header.subtitle}
             </p>
+          )}
+          {scope && (
+            <div className="mb-3 lg:hidden">
+              <GmScopeBar pendingPath={pendingHref} />
+            </div>
           )}
           <div
             ref={pageHeader?.setMobileActionsEl}
@@ -515,7 +556,7 @@ function AppShellInner({
               return (
                 <Link
                   key={tab.href}
-                  href={tab.href}
+                  href={scope?.href(tab.href) ?? tab.href}
                   onClick={() => setPendingHref(tab.href)}
                   aria-current={active ? "page" : undefined}
                   className={`flex flex-col items-center justify-center gap-0.5 min-h-[46px] rounded-[12px] px-1 py-1 text-[10.5px] leading-tight transition-colors ${

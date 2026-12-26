@@ -1,5 +1,4 @@
 import React from "react";
-import { FlaskConical } from "lucide-react";
 import { PageHeaderBridge } from "@/components/page-header-context";
 import { getSegmentedGridColsClass } from "@/lib/rwd-helpers";
 
@@ -347,38 +346,3 @@ export function LevelMemberBadge({
     level === "Platinum" ? "success" : level === "Gold" ? "warn" : "neutral";
   return <StatusPill variant={variant}>{level}</StatusPill>;
 }
-
-export function PreviewSimToggle({
-  active,
-  onToggle,
-  ariaLabel,
-  title = "Tampilkan simulasi data contoh",
-  compact = false,
-}: {
-  active: boolean;
-  onToggle: () => void;
-  ariaLabel: string;
-  title?: string;
-  compact?: boolean;
-}) {
-  return (
-    <button
-      type="button"
-      aria-pressed={active}
-      aria-label={ariaLabel}
-      onClick={onToggle}
-      title={title}
-      className={`inline-flex items-center gap-1 rounded-full border font-semibold transition-colors cursor-pointer shrink-0 ${
-        compact ? "px-1.5 py-0.5 text-[10.5px]" : "px-2 py-0.5 text-[11px]"
-      } ${
-        active
-          ? "bg-[var(--warnbg)] text-[var(--warn)] border-[#8E8A22]/60"
-          : "bg-[var(--bg)] text-[var(--mut)] border-[var(--line)] hover:text-[var(--ink)] hover:border-[var(--brand)]/40"
-      }`}
-    >
-      <FlaskConical size={compact ? 10 : 11} aria-hidden="true" />
-      <span>{active ? "Simulasi" : "Pratinjau"}</span>
-    </button>
-  );
-}
-

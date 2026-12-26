@@ -1,514 +1,846 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useState, type ReactNode } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { sendTestWhatsapp, updateBrandWaConfig } from "@/app/actions/whatsapp";
-import { formatPhoneDisplay } from "@/lib/phone";
+import type { WaStatus } from "@prisma/client";
+import {
+  ExternalLink,
+  Loader2,
+  MessageCircle,
+  RefreshCw,
+  Send,
+} from "lucide-react";
 import { toast } from "sonner";
 import {
-  MessageCircle,
-  Send,
-  AlertTriangle,
-  CheckCircle2,
-  Loader2,
-  Save,
-} from "lucide-react";
+  getWaLogs,
+  sendTestWhatsapp,
+  updateBrandWaConfig,
+  updateComebackAction,
+  type WhatsappData,
+} from "@/app/actions/whatsapp";
 import {
-  PageHeader,
-  StatCard,
+  CheckGroup,
+  ClearFilters,
+  DEFAULT_PAGE_SIZE,
+  DetailRow,
+  FilterButton,
+  FilterChip,
+  FilterOverlay,
+  Pager,
+  SearchBox,
+  cardClass,
+  inputClass,
+} from "@/components/ui/data-tools";
+import { InfoTip } from "@/components/ui/info-tip";
+import {
   DataTable,
-  StatusPill,
   EmptyState,
   FormField,
-  FilterChips,
+  PageHeader,
+  SegmentedControl,
+  StatusPill,
+  SwitchToggle,
 } from "@/components/ui/kopi-ui";
+import { ConfirmDialog, Overlay, btnPrimary, btnSecondary } from "@/components/ui/overlay";
+import { ListSkeleton, TableSkeleton } from "@/components/ui/skeleton";
+import { useGmScope } from "@/components/admin/gm-scope";
+import { useUrlTab } from "@/components/ui/use-url-tab";
+import { useDebounced, useServerData } from "@/components/ui/use-server-data";
+import { formatTanggalWaktu } from "@/lib/format";
+import { formatPhoneDisplay } from "@/lib/phone";
 
-interface WaLogItem {
-  id: string;
-  templateName: string;
-  status: "QUEUED" | "SENT" | "FAILED" | "SKIPPED";
-  waMessageId: string | null;
-  error: string | null;
-  createdAt: string | Date;
-  member: {
-    code: string;
-    name: string;
-    phone: string;
-    waOptIn: boolean;
-  };
-}
+const STATUS: Record<
+  WaStatus,
+  { label: string; variant: "success" | "warn" | "danger" | "neutral" }
+> = {
+  SENT: { label: "Terkirim", variant: "success" },
+  SKIPPED: { label: "Simulasi", variant: "warn" },
+  FAILED: { label: "Gagal", variant: "danger" },
+  QUEUED: { label: "Menunggu", variant: "neutral" },
+};
+const STATUS_OPTIONS = (Object.keys(STATUS) as WaStatus[]).map((value) => ({
+  value,
+  label: STATUS[value].label,
+}));
 
-interface BrandWaItem {
-  id: string;
-  slug: string;
-  name: string;
-  isActive: boolean;
-  waProvider: string;
-  waBaseUrl: string | null;
-  waDeviceId: string | null;
-  waTemplateComeback: string | null;
-  waDryRun: boolean;
-}
+const PROVIDER = { gateway: "WAGateway", meta: "Meta Cloud API" } as const;
 
-interface DashboardProps {
-  data: {
-    brands: BrandWaItem[];
-    selectedBrand: BrandWaItem;
-    config: {
-      provider: "gateway" | "meta";
-      dryRun: boolean;
-      envDryRun: boolean;
-      brandDryRun: boolean;
-      templateName: string;
-      baseUrl: string;
-      deviceId: string;
-      apiVersion: string;
-      hasCredentials: boolean;
-      hasGatewayKey: boolean;
-      hasMetaCredentials: boolean;
-      inactiveDays: number;
-      cooldownDays: number;
-      templatePreview: string;
-    };
-    stats: {
-      sentCount: number;
-      skippedCount: number;
-      failedCount: number;
-      queuedCount: number;
-      optInCount: number;
-    };
-    logs: WaLogItem[];
-    pagination: {
-      page: number;
-      pageSize: number;
-      totalCount: number;
-      totalPages: number;
-    };
-  };
-  currentStatus: string;
-}
+const TABS = [
+  { value: "pesan", label: "Pesan" },
+  { value: "sambungan", label: "Sambungan" },
+  { value: "log", label: "Log pengiriman" },
+] as const;
 
-function StatusBadge({ status }: { status: WaLogItem["status"] }) {
-  if (status === "SENT") return <StatusPill variant="success">Sent</StatusPill>;
-  if (status === "SKIPPED") return <StatusPill variant="warn">Skipped</StatusPill>;
-  if (status === "FAILED") return <StatusPill variant="danger">Failed</StatusPill>;
-  return <StatusPill variant="neutral">Queued</StatusPill>;
-}
+const linkClass =
+  "inline-flex min-h-[36px] items-center gap-1.5 text-[13px] font-semibold text-[var(--brand)] cursor-pointer hover:underline";
 
-export function WhatsappClient({ data, currentStatus }: DashboardProps) {
+const num = (n: number) => n.toLocaleString("id-ID");
+
+type Dialog = "connection" | "schedule" | "comeback" | "mode" | "test";
+
+export function WhatsappClient({
+  data,
+  managerUrl,
+}: {
+  data: WhatsappData;
+  managerUrl: string | null;
+}) {
+  const { brand, outlets, connection, comeback, stats } = data;
   const router = useRouter();
-  const [isPending, startTransition] = useTransition();
+  const gm = useGmScope();
+  const [tab, setTab] = useUrlTab(TABS);
+  const [dialog, setDialog] = useState<Dialog | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [provider, setProvider] = useState(connection.provider);
+  const [showManager, setShowManager] = useState(false);
+  const [logVersion, setLogVersion] = useState(0);
+  const dryRun = connection.envDryRun || connection.brandDryRun;
 
-  const [phone, setPhone] = useState("");
-  const [testName, setTestName] = useState("Sahabat Nuri");
-  const [testPoints, setTestPoints] = useState("120");
-  const [waProvider, setWaProvider] = useState<"gateway" | "meta">(
-    data.config.provider
-  );
-  const [waBaseUrl, setWaBaseUrl] = useState(data.config.baseUrl);
-  const [waDeviceId, setWaDeviceId] = useState(data.config.deviceId);
-  const [waTemplateComeback, setWaTemplateComeback] = useState(
-    data.config.templateName
-  );
-  const [waDryRun, setWaDryRun] = useState(data.config.brandDryRun);
-  const [lastPreview, setLastPreview] = useState<{
-    to: string;
-    status: string;
-    previewMessage: string;
-    loggedToMember: boolean;
-  } | null>(null);
-
-  function buildUrl(next: { brandId?: string; status?: string; page?: number }) {
-    const params = new URLSearchParams();
-    params.set("brandId", next.brandId ?? data.selectedBrand.id);
-    const st = next.status ?? currentStatus;
-    if (st !== "ALL") params.set("status", st);
-    if (next.page && next.page > 1) params.set("page", String(next.page));
-    return `/admin/whatsapp?${params.toString()}`;
-  }
-
-  function handleStatusFilter(status: string) {
-    router.push(buildUrl({ status, page: 1 }));
-  }
-
-  function handlePageChange(newPage: number) {
-    router.push(buildUrl({ page: newPage }));
-  }
-
-  function handleSaveConfig(e: React.FormEvent) {
-    e.preventDefault();
-    startTransition(async () => {
-      try {
-        const res = await updateBrandWaConfig({
-          brandId: data.selectedBrand.id,
-          waProvider,
-          waBaseUrl: waBaseUrl.trim() || undefined,
-          waDeviceId: waDeviceId.trim() || undefined,
-          waTemplateComeback: waTemplateComeback.trim() || "comeback_template",
-          waDryRun,
-        });
-        if (!res.success) {
-          toast.error(res.error || "Gagal menyimpan konfigurasi WhatsApp");
-          return;
-        }
-        toast.success(`Konfigurasi WhatsApp ${data.selectedBrand.name} disimpan`);
-        router.refresh();
-      } catch (err: unknown) {
-        toast.error(err instanceof Error ? err.message : "Terjadi kesalahan");
+  /** Jalankan aksi, tutup dialog kalau berhasil, lalu muat ulang data halaman. */
+  async function run(
+    action: () => Promise<{ success: boolean; error?: string }>,
+    success: string
+  ) {
+    setBusy(true);
+    try {
+      const res = await action();
+      if (!res.success) {
+        toast.error(res.error || "Gagal menyimpan");
+        return;
       }
-    });
-  }
-
-  function handleSendTest(e: React.FormEvent) {
-    e.preventDefault();
-    if (!phone.trim()) {
-      toast.error("Nomor HP tujuan wajib diisi");
-      return;
+      toast.success(success);
+      setDialog(null);
+      router.refresh();
+    } catch (err: unknown) {
+      toast.error(err instanceof Error ? err.message : "Terjadi kesalahan");
+    } finally {
+      setBusy(false);
     }
-
-    startTransition(async () => {
-      try {
-        const fd = new FormData();
-        fd.set("brandId", data.selectedBrand.id);
-        fd.set("phone", phone.trim());
-        fd.set("name", testName.trim() || "Sahabat Nuri");
-        fd.set("points", testPoints.trim() || "120");
-
-        const res = await sendTestWhatsapp(fd);
-        if (!res.success) {
-          toast.error(res.error || "Gagal mengirim uji WhatsApp");
-          return;
-        }
-
-        setLastPreview({
-          to: res.to!,
-          status: res.status!,
-          previewMessage: res.previewMessage!,
-          loggedToMember: Boolean(res.loggedToMember),
-        });
-
-        if (res.dryRun) {
-          toast.success(`Simulasi DRY RUN (${res.provider}) berhasil ke ${res.to}`);
-        } else {
-          toast.success(`Pesan uji terkirim via ${res.provider} ke ${res.to}`);
-        }
-        router.refresh();
-      } catch (err: unknown) {
-        toast.error(err instanceof Error ? err.message : "Gagal mengirim uji");
-      }
-    });
   }
+
+  const savedConfig = {
+    brandId: brand.id,
+    waProvider: connection.provider,
+    waBaseUrl: connection.waBaseUrl || undefined,
+    waDeviceId: connection.waDeviceId || undefined,
+    waTemplateComeback: connection.templateName,
+    waDryRun: connection.brandDryRun,
+  };
+
+  function saveConnection(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const form = new FormData(e.currentTarget);
+    const text = (name: string) => String(form.get(name) ?? "").trim();
+    run(
+      () =>
+        updateBrandWaConfig({
+          ...savedConfig,
+          waProvider: provider,
+          // Kolom gateway tidak tampil saat memakai Meta, jadi nilainya dipertahankan
+          ...(provider === "gateway"
+            ? {
+                waBaseUrl: text("waBaseUrl") || undefined,
+                waDeviceId: text("waDeviceId") || undefined,
+              }
+            : {}),
+          waTemplateComeback: text("waTemplateComeback"),
+        }),
+      `Sambungan WhatsApp ${brand.name} disimpan.`
+    );
+  }
+
+  function saveSchedule(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const form = new FormData(e.currentTarget);
+    run(
+      () =>
+        updateComebackAction(brand.id, {
+          enabled: comeback.enabled,
+          inactiveDays: String(form.get("inactiveDays")),
+          cooldownDays: String(form.get("cooldownDays")),
+        }),
+      "Jadwal ajakan kembali disimpan."
+    );
+  }
+
+  function sendTest(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const form = new FormData(e.currentTarget);
+    form.set("brandId", brand.id);
+    run(async () => {
+      const res = await sendTestWhatsapp(form);
+      if (res.success) setLogVersion((v) => v + 1);
+      return res;
+    }, dryRun ? "Uji kirim disimulasikan. Pesan tidak sampai ke HP." : "Pesan uji dikirim.");
+  }
+
+  const activeOutlets = outlets.filter((o) => o.isActive);
 
   return (
     <div>
       <PageHeader
-        title="WhatsApp comeback"
-        subtitle={`Konfigurasi & log pesan (${data.selectedBrand.name})`}
+        title="WhatsApp"
+        subtitle="Satu nomor pengirim untuk semua outlet Brand ini"
         actions={
-          <div className="flex flex-wrap items-center gap-2 w-full lg:w-auto">
-            <select
-              aria-label="Pilih Brand WhatsApp"
-              value={data.selectedBrand.id}
-              onChange={(e) =>
-                router.push(buildUrl({ brandId: e.target.value, page: 1 }))
-              }
-              className="w-full sm:w-auto max-w-full min-h-[40px] border border-[var(--line)] bg-[var(--card)] text-[var(--ink)] rounded-[12px] px-3 py-2 text-[13.5px] font-semibold"
-            >
-              {data.brands.map((b) => (
-                <option key={b.id} value={b.id}>
-                  {b.name} {b.isActive ? "" : "(Belum Rilis)"}
-                </option>
-              ))}
-            </select>
-            {data.config.dryRun ? (
-              <span className="inline-flex items-center gap-2 min-h-[38px] font-semibold text-[13px] px-3.5 py-2 rounded-[12px] bg-[var(--warnbg)] text-[var(--warn)]">
-                <AlertTriangle size={16} />
-                Dry run aktif ({data.config.provider})
-              </span>
-            ) : (
-              <span className="inline-flex items-center gap-2 min-h-[38px] font-semibold text-[13px] px-3.5 py-2 rounded-[12px] bg-[var(--mint)] text-[var(--brand)]">
-                <CheckCircle2 size={16} />
-                Live ({data.config.provider})
-              </span>
-            )}
-          </div>
+          <button
+            type="button"
+            className={`${btnPrimary} max-sm:w-full`}
+            onClick={() => setDialog("test")}
+          >
+            <Send size={16} />
+            Uji kirim
+          </button>
         }
       />
 
-      <section className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3 sm:gap-4">
-        <StatCard label="Member opt-in WA" value={data.stats.optInCount} />
-        <StatCard
-          label="Terkirim (sent)"
-          value={data.stats.sentCount}
-          valueClassName="text-[var(--brand)]"
-        />
-        <StatCard
-          label="Dry run (skipped)"
-          value={data.stats.skippedCount}
-          valueClassName="text-[var(--warn)]"
-        />
-        <StatCard
-          label="Gagal (failed)"
-          value={data.stats.failedCount}
-          valueClassName="text-[var(--bad)]"
-        />
-      </section>
-
-      <section className="grid grid-cols-1 lg:grid-cols-2 gap-4 mt-4 min-w-0">
-        {/* Konfigurasi Driver & Template */}
-        <form
-          onSubmit={handleSaveConfig}
-          className="bg-[var(--card)] border border-[var(--line)] rounded-[20px] p-4 sm:px-5 sm:py-[18px] space-y-3.5 min-w-0"
-          style={{ boxShadow: "var(--sh)" }}
-        >
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <h2 className="text-[16.5px] font-bold tracking-[-0.02em] text-[var(--ink)]">
-              Konfigurasi provider ({data.selectedBrand.name})
-            </h2>
-            <StatusPill variant={data.config.hasCredentials ? "success" : "warn"}>
-              {data.config.hasCredentials ? "Key Env Terisi" : "Key Env Kosong"}
-            </StatusPill>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 min-w-0">
-            <FormField label="Penyedia utama">
-              <select
-                value={waProvider}
-                onChange={(e) => setWaProvider(e.target.value as "gateway" | "meta")}
-                className="w-full min-w-0 min-h-[42px] border border-[var(--line)] bg-[var(--in)] text-[var(--ink)] rounded-[12px] px-3.5 py-2.5 text-[14px]"
-              >
-                <option value="gateway">WAGateway (Utama / Non-resmi)</option>
-                <option value="meta">Meta Cloud API (Cadangan)</option>
-              </select>
-            </FormField>
-
-            <FormField label="Nama template / referensi">
-              <input
-                type="text"
-                value={waTemplateComeback}
-                onChange={(e) => setWaTemplateComeback(e.target.value)}
-                className="w-full min-w-0 min-h-[42px] border border-[var(--line)] bg-[var(--in)] text-[var(--ink)] rounded-[12px] px-3.5 py-2.5 text-[14px]"
-              />
-            </FormField>
-          </div>
-
-          {waProvider === "gateway" && (
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 min-w-0">
-              <FormField label="Base URL WAGateway" hint="Endpoint tanpa /messages/send">
-                <input
-                  type="url"
-                  value={waBaseUrl}
-                  onChange={(e) => setWaBaseUrl(e.target.value)}
-                  placeholder="https://eatoreh-api.alifauzan.my.id/api/v1"
-                  className="w-full min-w-0 min-h-[42px] border border-[var(--line)] bg-[var(--in)] text-[var(--ink)] rounded-[12px] px-3.5 py-2.5 text-[14px]"
-                />
-              </FormField>
-              <FormField label="Device ID (opsional)" hint="Kosongkan jika hanya 1 device">
-                <input
-                  type="text"
-                  value={waDeviceId}
-                  onChange={(e) => setWaDeviceId(e.target.value)}
-                  placeholder="opsional"
-                  className="w-full min-w-0 min-h-[42px] border border-[var(--line)] bg-[var(--in)] text-[var(--ink)] rounded-[12px] px-3.5 py-2.5 text-[14px]"
-                />
-              </FormField>
-            </div>
-          )}
-
-          <label className="flex items-start gap-2.5 text-[13.5px] font-medium text-[var(--ink)] cursor-pointer pt-1 min-h-[40px]">
-            <input
-              type="checkbox"
-              checked={waDryRun}
-              onChange={(e) => setWaDryRun(e.target.checked)}
-              className="mt-0.5 h-4 w-4 shrink-0 rounded-sm accent-[var(--btn)]"
-            />
-            <span>Mode dry run khusus brand ini (simulasi tanpa kirim WA sungguhan)</span>
-          </label>
-
-          <div className="bg-[var(--bg)] rounded-[14px] px-3.5 py-2.5 text-[12.5px] text-[var(--mut)]">
-            Aturan brand: tidak berkunjung &gt; <b>{data.config.inactiveDays} hari</b> · cooldown{" "}
-            <b>{data.config.cooldownDays} hari</b> · jam kirim 09.00–20.00 WIB.
-          </div>
-
-          <button
-            type="submit"
-            disabled={isPending}
-            className="w-full min-h-[44px] inline-flex items-center justify-center gap-2 border border-[var(--line)] bg-[var(--in)] hover:bg-[var(--mint)] text-[var(--ink)] rounded-[12px] py-2.5 px-4 text-[14px] font-semibold cursor-pointer disabled:opacity-50"
-          >
-            {isPending ? <Loader2 size={16} className="animate-spin" /> : <Save size={16} />}
-            Simpan pengaturan WhatsApp brand
-          </button>
-        </form>
-
-        {/* Form Kirim Uji */}
-        <div
-          className="bg-[var(--card)] border border-[var(--line)] rounded-[20px] p-4 sm:px-5 sm:py-[18px] min-w-0"
-          style={{ boxShadow: "var(--sh)" }}
-        >
-          <h2 className="text-[16.5px] font-bold tracking-[-0.02em] text-[var(--ink)] mb-3.5">
-            Kirim uji ke satu nomor
-          </h2>
-
-          <form onSubmit={handleSendTest} className="space-y-3.5">
-            <FormField label="Nomor HP tujuan">
-              <input
-                type="tel"
-                value={phone}
-                onChange={(e) => setPhone(e.target.value)}
-                placeholder="08123456789 atau 628123456789"
-                className="w-full min-w-0 min-h-[42px] border border-[var(--line)] bg-[var(--in)] text-[var(--ink)] rounded-[12px] px-3.5 py-2.5 text-[14px]"
-              />
-            </FormField>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 min-w-0">
-              <FormField label="Param {{1}} (nama)">
-                <input
-                  type="text"
-                  value={testName}
-                  onChange={(e) => setTestName(e.target.value)}
-                  className="w-full min-w-0 min-h-[42px] border border-[var(--line)] bg-[var(--in)] text-[var(--ink)] rounded-[12px] px-3.5 py-2.5 text-[14px]"
-                />
-              </FormField>
-              <FormField label="Param {{2}} (poin)">
-                <input
-                  type="number"
-                  min={0}
-                  value={testPoints}
-                  onChange={(e) => setTestPoints(e.target.value)}
-                  className="w-full min-w-0 min-h-[42px] border border-[var(--line)] bg-[var(--in)] text-[var(--ink)] rounded-[12px] px-3.5 py-2.5 text-[14px]"
-                />
-              </FormField>
-            </div>
-
-            <button
-              type="submit"
-              disabled={isPending}
-              className="w-full min-h-[44px] inline-flex items-center justify-center gap-2 bg-[var(--btn)] text-white rounded-[12px] py-3 px-4 text-[14px] font-semibold cursor-pointer disabled:opacity-50"
-            >
-              {isPending ? <Loader2 size={17} className="animate-spin" /> : <Send size={17} />}
-              {data.config.dryRun
-                ? "Simulasikan kirim uji (dry run)"
-                : `Kirim uji sekarang (${data.config.provider})`}
+      <div className="mb-3.5 flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
+        <SegmentedControl options={[...TABS]} value={tab} onChange={setTab} />
+        <div className="flex items-center gap-2 text-[13px]">
+          <StatusPill variant={dryRun ? "warn" : "success"}>
+            {dryRun ? "Mode simulasi" : "Kirim sungguhan"}
+          </StatusPill>
+          <InfoTip label="Mode pengiriman">
+            {!dryRun
+              ? "Pesan sampai ke HP member."
+              : connection.envDryRun
+                ? "Pesan hanya dicatat di log, tidak sampai ke HP member. Mode ini dikunci di server, minta tim teknis membukanya."
+                : "Pesan hanya dicatat di log, tidak sampai ke HP member."}
+          </InfoTip>
+          {!connection.envDryRun && (
+            <button type="button" className={linkClass} onClick={() => setDialog("mode")}>
+              Ubah
             </button>
-          </form>
+          )}
+        </div>
+      </div>
 
-          <div className="bg-[var(--mint)] rounded-[16px] p-3.5 mt-3.5">
-            <b className="text-[var(--brand)] block text-[13px]">Pratinjau isi pesan</b>
-            <p className="text-[12.5px] text-[var(--ink)] mt-1 whitespace-pre-line leading-relaxed break-words">
-              {data.config.templatePreview}
+      {tab === "pesan" && (
+        <section className={cardClass}>
+          <SectionTitle
+            title="Ajakan kembali"
+            info="Dikirim otomatis setiap hari pukul 10.00 WIB ke member yang lama tidak datang dan bersedia dihubungi."
+            aside={
+              <SwitchToggle
+                label={comeback.enabled ? "Menyala" : "Mati"}
+                checked={comeback.enabled}
+                onToggle={() => setDialog("comeback")}
+              />
+            }
+          />
+          <div className="mt-2 grid gap-x-10 gap-y-5 lg:grid-cols-2">
+            <div>
+              <dl className="divide-y divide-[var(--line)] text-[13.5px]">
+                <DetailRow label="Dikirim setelah">
+                  {comeback.inactiveDays} hari tidak datang
+                </DetailRow>
+                <DetailRow label="Jeda antar pesan">{comeback.cooldownDays} hari</DetailRow>
+                <DetailRow label="Bisa dihubungi">
+                  {num(stats.optInCount)} dari {num(stats.memberCount)} member
+                </DetailRow>
+              </dl>
+              <button
+                type="button"
+                className={`${btnSecondary} mt-3 max-sm:w-full`}
+                onClick={() => setDialog("schedule")}
+              >
+                Ubah jadwal
+              </button>
+            </div>
+            <p className="self-start whitespace-pre-line break-words rounded-[14px] rounded-tl-[4px] bg-[var(--mint)] px-3.5 py-3 text-[13px] leading-relaxed">
+              {comeback.preview.replace(/^\[[^\]]*\]\n/, "")}
             </p>
           </div>
+          <p className="mt-5 border-t border-[var(--line)] pt-3.5 text-[13px] text-[var(--mut)]">
+            Belum tersedia: pesan selamat datang, poin masuk, dan voucher dibuat.
+          </p>
+        </section>
+      )}
 
-          {lastPreview && (
-            <div className="mt-3 bg-[var(--bg)] border border-[var(--line)] rounded-[14px] p-3.5 text-[12.5px] space-y-1 break-words">
-              <b className="text-[var(--ink)]">
-                Hasil uji: {lastPreview.status} → {lastPreview.to}
-                {lastPreview.loggedToMember ? " (Tercatat di WaMessageLog)" : ""}
-              </b>
-              <p className="text-[var(--mut)]">{lastPreview.previewMessage}</p>
+      {tab === "sambungan" && (
+        <section className={cardClass}>
+          <div className="grid gap-x-10 gap-y-6 lg:grid-cols-2">
+            <div className="min-w-0">
+              <SectionTitle
+                title="Nomor pengirim"
+                aside={
+                  <StatusPill variant={connection.hasCredentials ? "success" : "warn"}>
+                    {connection.hasCredentials ? "Kunci terisi" : "Kunci kosong"}
+                  </StatusPill>
+                }
+              />
+              <dl className="divide-y divide-[var(--line)] text-[13.5px]">
+                <DetailRow label="Penyedia">{PROVIDER[connection.provider]}</DetailRow>
+                {connection.provider === "gateway" && (
+                  <DetailRow label="Alamat gateway">
+                    {connection.waBaseUrl || "Bawaan server"}
+                  </DetailRow>
+                )}
+                <DetailRow label="Template">{connection.templateName}</DetailRow>
+              </dl>
+              {(!connection.hasCredentials || !managerUrl) && (
+                <p className="mt-2 text-[13px] text-[var(--mut)]">
+                  Perlu diisi tim teknis di server:{" "}
+                  {[
+                    !connection.hasCredentials && "kunci API",
+                    !managerUrl && "alamat halaman scan QR",
+                  ]
+                    .filter(Boolean)
+                    .join(" dan ")}
+                  .
+                </p>
+              )}
+              <div className="mt-3 flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  className={`${btnSecondary} max-sm:flex-1`}
+                  onClick={() => {
+                    setProvider(connection.provider);
+                    setDialog("connection");
+                  }}
+                >
+                  Ubah sambungan
+                </button>
+                {managerUrl && (
+                  <button
+                    type="button"
+                    aria-expanded={showManager}
+                    className={`${btnSecondary} max-sm:flex-1`}
+                    onClick={() => setShowManager((v) => !v)}
+                  >
+                    {showManager ? "Tutup perangkat" : "Perangkat dan QR"}
+                  </button>
+                )}
+              </div>
+            </div>
+
+            <div className="min-w-0 max-lg:border-t max-lg:border-[var(--line)] max-lg:pt-5">
+              <SectionTitle
+                title="Penerima keluhan"
+                info="Keluhan dari chat member diteruskan ke WhatsApp Store Manager outlet member itu."
+                aside={
+                  <Link
+                    href={gm?.href("/admin/outlet", { tab: "outlet" }) ?? "/admin/outlet"}
+                    className={linkClass}
+                  >
+                    Atur nomor
+                  </Link>
+                }
+              />
+              <dl className="divide-y divide-[var(--line)] text-[13.5px]">
+                {activeOutlets.map((o) => (
+                  <DetailRow key={o.id} label={o.name}>
+                    {o.smPhone ? (
+                      <span className="tabular-nums">{formatPhoneDisplay(o.smPhone)}</span>
+                    ) : (
+                      <span className="text-[var(--warn)]">Belum diisi</span>
+                    )}
+                  </DetailRow>
+                ))}
+              </dl>
+              {activeOutlets.length === 0 && (
+                <p className="py-2.5 text-[13px] text-[var(--mut)]">Belum ada outlet aktif.</p>
+              )}
+            </div>
+          </div>
+
+          {managerUrl && showManager && (
+            <div className="mt-5 border-t border-[var(--line)] pt-4">
+              <SectionTitle
+                title="Perangkat dan QR"
+                aside={
+                  <a
+                    href={managerUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className={linkClass}
+                  >
+                    Buka di tab baru
+                    <ExternalLink size={14} aria-hidden="true" />
+                  </a>
+                }
+              />
+              <iframe
+                src={managerUrl}
+                allow="clipboard-read; clipboard-write"
+                title="WhatsApp Manager"
+                className="block h-[420px] w-full rounded-[14px] border border-[var(--line)] bg-white sm:h-[600px]"
+              />
             </div>
           )}
-        </div>
-      </section>
+        </section>
+      )}
 
-      {/* Log Pengiriman */}
-      <div
-        className="bg-[var(--card)] border border-[var(--line)] rounded-[20px] p-4 sm:px-5 sm:py-[18px] mt-4 min-w-0"
-        style={{ boxShadow: "var(--sh)" }}
+      {tab === "log" && (
+        <WaLog key={logVersion} brandId={brand.id} counts={stats.counts} />
+      )}
+
+      <ConfirmDialog
+        open={dialog === "mode"}
+        onClose={() => setDialog(null)}
+        onConfirm={() =>
+          run(
+            () => updateBrandWaConfig({ ...savedConfig, waDryRun: !connection.brandDryRun }),
+            connection.brandDryRun ? "Pesan sekarang dikirim sungguhan." : "Mode simulasi menyala."
+          )
+        }
+        busy={busy}
+        danger={connection.brandDryRun}
+        title={connection.brandDryRun ? "Kirim pesan sungguhan?" : "Kembali ke mode simulasi?"}
+        description={
+          connection.brandDryRun
+            ? `Ajakan kembali ${brand.name} akan sampai ke HP member mulai pukul 10.00 WIB berikutnya.${
+                connection.hasCredentials ? "" : " Kunci API masih kosong, jadi pesannya akan gagal."
+              }`
+            : "Pesan hanya dicatat di log dan tidak sampai ke HP member."
+        }
+        confirmLabel={connection.brandDryRun ? "Ya, kirim sungguhan" : "Ya, simulasi saja"}
+      />
+
+      <ConfirmDialog
+        open={dialog === "comeback"}
+        onClose={() => setDialog(null)}
+        onConfirm={() =>
+          run(
+            () =>
+              updateComebackAction(brand.id, {
+                enabled: !comeback.enabled,
+                inactiveDays: comeback.inactiveDays,
+                cooldownDays: comeback.cooldownDays,
+              }),
+            `Ajakan kembali ${comeback.enabled ? "dimatikan" : "dinyalakan"}.`
+          )
+        }
+        busy={busy}
+        title={comeback.enabled ? "Matikan ajakan kembali?" : "Nyalakan ajakan kembali?"}
+        description={
+          comeback.enabled
+            ? "Member yang lama tidak datang tidak lagi dikirimi pesan."
+            : `Member yang ${comeback.inactiveDays} hari tidak datang dikirimi pesan setiap pukul 10.00 WIB.`
+        }
+        confirmLabel={comeback.enabled ? "Ya, matikan" : "Ya, nyalakan"}
+      />
+
+      <Overlay
+        open={dialog === "schedule"}
+        onClose={() => setDialog(null)}
+        busy={busy}
+        title="Jadwal ajakan kembali"
+        footer={
+          <FormFooter form="form-jadwal" busy={busy} label="Simpan" onCancel={() => setDialog(null)} />
+        }
       >
-        <div className="flex flex-wrap items-center justify-between gap-2.5 mb-3.5">
-          <h2 className="text-[16.5px] font-bold tracking-[-0.02em] text-[var(--ink)]">
-            Log pengiriman ({data.pagination.totalCount})
-          </h2>
-
-          <FilterChips
-            value={currentStatus}
-            onChange={handleStatusFilter}
-            options={[
-              { label: "Semua", value: "ALL" },
-              { label: "Sent", value: "SENT" },
-              { label: "Skipped", value: "SKIPPED" },
-              { label: "Failed", value: "FAILED" },
-              { label: "Queued", value: "QUEUED" },
-            ]}
-          />
-        </div>
-
-        <DataTable
-          columns={["Waktu", "Member", "Nomor HP", "Template", "Status", "Catatan"]}
-          isEmpty={data.logs.length === 0}
-          empty={
-            <EmptyState
-              icon={<MessageCircle size={24} />}
-              title="Belum ada log pengiriman WhatsApp"
-              description="Jalankan cron atau kirim uji ke satu nomor untuk melihat log."
+        <form id="form-jadwal" onSubmit={saveSchedule} className="space-y-3.5">
+          <FormField label="Kirim setelah tidak datang (hari)">
+            <input
+              name="inactiveDays"
+              type="number"
+              min={1}
+              required
+              defaultValue={comeback.inactiveDays}
+              className={inputClass}
             />
-          }
-        >
-          {data.logs.map((log) => (
-            <tr key={log.id}>
-              <td className="px-3.5 py-3 text-[13px] text-[var(--mut)] whitespace-nowrap">
-                {new Date(log.createdAt).toLocaleString("id-ID", {
-                  day: "2-digit",
-                  month: "short",
-                  year: "numeric",
-                  hour: "2-digit",
-                  minute: "2-digit",
-                })}
-              </td>
-              <td className="px-3.5 py-3">
-                <b className="text-[var(--ink)]">{log.member.name}</b>
-                <div className="text-[12px] font-mono text-[var(--mut)]">
-                  {log.member.code}
-                </div>
-              </td>
-              <td className="px-3.5 py-3 text-[13px] font-mono text-[var(--mut)] whitespace-nowrap">
-                {formatPhoneDisplay(log.member.phone)}
-              </td>
-              <td className="px-3.5 py-3 text-[13px] font-mono text-[var(--ink)]">
-                {log.templateName}
-              </td>
-              <td className="px-3.5 py-3">
-                <StatusBadge status={log.status} />
-              </td>
-              <td className="px-3.5 py-3 text-[12.5px] text-[var(--mut)] max-w-[240px] sm:max-w-md break-words">
-                {log.waMessageId && (
-                  <span className="block font-mono text-[11.5px] text-[var(--brand)] break-all">
-                    ID: {log.waMessageId}
-                  </span>
-                )}
-                {log.error || "—"}
-              </td>
-            </tr>
-          ))}
-        </DataTable>
+          </FormField>
+          <FormField
+            label="Jeda antar pesan (hari)"
+            hint="Supaya member yang sama tidak terlalu sering dikirimi."
+          >
+            <input
+              name="cooldownDays"
+              type="number"
+              min={1}
+              required
+              defaultValue={comeback.cooldownDays}
+              className={inputClass}
+            />
+          </FormField>
+        </form>
+      </Overlay>
 
-        {data.pagination.totalPages > 1 && (
-          <div className="pt-4 mt-2 border-t border-[var(--line)] flex flex-wrap items-center justify-between gap-2 text-[12.5px] text-[var(--mut)]">
-            <span>
-              Halaman {data.pagination.page} dari {data.pagination.totalPages}
-            </span>
-            <div className="flex flex-wrap gap-2">
-              <button
-                type="button"
-                disabled={data.pagination.page <= 1}
-                onClick={() => handlePageChange(data.pagination.page - 1)}
-                className="min-h-[40px] px-3.5 py-2 border border-[var(--line)] rounded-[10px] font-medium text-[var(--ink)] disabled:opacity-40 cursor-pointer"
+      <Overlay
+        open={dialog === "connection"}
+        onClose={() => setDialog(null)}
+        busy={busy}
+        title={`Sambungan ${brand.name}`}
+        description="Kunci API disimpan di server dan tidak bisa dilihat dari sini."
+        footer={
+          <FormFooter
+            form="form-sambungan"
+            busy={busy}
+            label="Simpan"
+            onCancel={() => setDialog(null)}
+          />
+        }
+      >
+        <form id="form-sambungan" onSubmit={saveConnection} className="space-y-3.5">
+          <FormField label="Penyedia">
+            <select
+              value={provider}
+              onChange={(e) => setProvider(e.target.value as typeof provider)}
+              className={inputClass}
+            >
+              <option value="gateway">WAGateway (utama)</option>
+              <option value="meta">Meta Cloud API (cadangan)</option>
+            </select>
+          </FormField>
+          {provider === "gateway" && (
+            <>
+              <FormField label="Alamat gateway" hint="Kosongkan untuk memakai bawaan server.">
+                <input
+                  name="waBaseUrl"
+                  type="url"
+                  defaultValue={connection.waBaseUrl}
+                  placeholder="https://gateway.contoh.id/api/v1"
+                  className={inputClass}
+                />
+              </FormField>
+              <FormField label="ID perangkat" hint="Kosongkan jika hanya ada satu perangkat.">
+                <input
+                  name="waDeviceId"
+                  defaultValue={connection.waDeviceId}
+                  className={inputClass}
+                />
+              </FormField>
+            </>
+          )}
+          <FormField label="Nama template ajakan kembali">
+            <input
+              name="waTemplateComeback"
+              required
+              defaultValue={connection.templateName}
+              className={inputClass}
+            />
+          </FormField>
+        </form>
+      </Overlay>
+
+      <Overlay
+        open={dialog === "test"}
+        onClose={() => setDialog(null)}
+        busy={busy}
+        title="Uji kirim pesan"
+        description={
+          dryRun
+            ? "Mode simulasi menyala, jadi pesan tidak sampai ke HP."
+            : "Pesan ajakan kembali langsung dikirim ke nomor ini."
+        }
+        footer={
+          <FormFooter
+            form="form-uji"
+            busy={busy}
+            label={dryRun ? "Simulasikan" : "Kirim sekarang"}
+            onCancel={() => setDialog(null)}
+          />
+        }
+      >
+        <form id="form-uji" onSubmit={sendTest} className="space-y-3.5">
+          <FormField label="Nomor tujuan" hint="Tercatat di log hanya kalau nomornya milik member.">
+            <input
+              name="phone"
+              type="tel"
+              required
+              minLength={8}
+              placeholder="081234567890"
+              className={inputClass}
+            />
+          </FormField>
+          <FormField label="Nama di pesan">
+            <input name="name" defaultValue="Bestie Nuri" className={inputClass} />
+          </FormField>
+        </form>
+      </Overlay>
+    </div>
+  );
+}
+
+function SectionTitle({
+  title,
+  info,
+  aside,
+}: {
+  title: string;
+  info?: string;
+  aside?: ReactNode;
+}) {
+  return (
+    <div className="flex min-h-[36px] items-center justify-between gap-3">
+      <h2 className="flex items-center gap-1.5 text-[16px] font-bold tracking-[-0.02em]">
+        {title}
+        {info && <InfoTip label={title}>{info}</InfoTip>}
+      </h2>
+      {aside}
+    </div>
+  );
+}
+
+function FormFooter({
+  form,
+  busy,
+  label,
+  onCancel,
+}: {
+  form: string;
+  busy: boolean;
+  label: string;
+  onCancel: () => void;
+}) {
+  return (
+    <>
+      <button type="button" className={btnSecondary} disabled={busy} onClick={onCancel}>
+        Batal
+      </button>
+      <button type="submit" form={form} className={btnPrimary} disabled={busy}>
+        {busy && <Loader2 size={16} className="animate-spin" />}
+        {label}
+      </button>
+    </>
+  );
+}
+
+type LogItem = Awaited<ReturnType<typeof getWaLogs>>["items"][number];
+
+function WaLog({
+  brandId,
+  counts,
+}: {
+  brandId: string;
+  counts: WhatsappData["stats"]["counts"];
+}) {
+  const [search, setSearch] = useState("");
+  const debouncedSearch = useDebounced(search);
+  const [statuses, setStatuses] = useState<WaStatus[]>([]);
+  const [draft, setDraft] = useState<WaStatus[]>([]);
+  const [filterOpen, setFilterOpen] = useState(false);
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(DEFAULT_PAGE_SIZE);
+  const [detail, setDetail] = useState<LogItem | null>(null);
+  const [detailOpen, setDetailOpen] = useState(false);
+  const list = useServerData(
+    getWaLogs,
+    { brandId, search: debouncedSearch, statuses, page, limit: pageSize },
+    "Gagal memuat log pengiriman"
+  );
+  const items = list.data?.items ?? [];
+
+  function applyFilter(next: WaStatus[]) {
+    setStatuses(next);
+    setPage(1);
+  }
+  function openDetail(item: LogItem) {
+    setDetail(item);
+    setDetailOpen(true);
+  }
+
+  const pill = (status: WaStatus) => (
+    <StatusPill variant={STATUS[status].variant}>{STATUS[status].label}</StatusPill>
+  );
+  const empty = (
+    <EmptyState
+      icon={<MessageCircle size={24} />}
+      title={
+        debouncedSearch.trim() || statuses.length > 0
+          ? "Tidak ada pesan yang cocok"
+          : "Belum ada pesan terkirim"
+      }
+    />
+  );
+
+  return (
+    <section className={cardClass}>
+      <p className="mb-3 flex flex-wrap gap-x-4 gap-y-1 text-[13px] text-[var(--mut)]">
+        30 hari terakhir:
+        {(["SENT", "SKIPPED", "FAILED"] as const).map((key) => (
+          <span key={key}>
+            {STATUS[key].label}{" "}
+            <b className="text-[var(--ink)] tabular-nums">{num(counts[key])}</b>
+          </span>
+        ))}
+      </p>
+      <div className="flex items-center gap-2">
+        <SearchBox
+          value={search}
+          onChange={(next) => {
+            setSearch(next);
+            setPage(1);
+          }}
+          label="Cari penerima"
+          placeholder="Cari member / kode / HP"
+        />
+        <FilterButton
+          count={statuses.length}
+          onClick={() => {
+            setDraft(statuses);
+            setFilterOpen(true);
+          }}
+        />
+        <button
+          type="button"
+          onClick={list.reload}
+          disabled={list.loading}
+          aria-label="Segarkan"
+          title="Segarkan"
+          className={`${btnSecondary} px-3! max-sm:hidden sm:ml-auto`}
+        >
+          <RefreshCw size={16} />
+        </button>
+      </div>
+      {statuses.length > 0 && (
+        <div className="mt-3 flex flex-wrap items-center gap-2">
+          {statuses.map((s) => (
+            <FilterChip
+              key={s}
+              label={STATUS[s].label}
+              onRemove={() => applyFilter(statuses.filter((x) => x !== s))}
+            />
+          ))}
+          <ClearFilters onClick={() => applyFilter([])} />
+        </div>
+      )}
+
+      <div className="mt-2 sm:mt-4">
+        {list.loading ? (
+          <>
+            <div className="sm:hidden">
+              <ListSkeleton rows={5} />
+            </div>
+            <div className="hidden sm:block">
+              <TableSkeleton columns={4} rows={items.length || 5} />
+            </div>
+          </>
+        ) : (
+          <div className="animate-in fade-in duration-200 motion-reduce:animate-none">
+            <div className="sm:hidden">
+              {items.length === 0 ? (
+                empty
+              ) : (
+                <ul className="divide-y divide-[var(--line)]">
+                  {items.map((it) => (
+                    <li
+                      key={it.id}
+                      className="relative flex items-center gap-3 py-3 active:bg-[var(--in)]"
+                    >
+                      <div className="min-w-0 flex-1">
+                        <button
+                          type="button"
+                          onClick={() => openDetail(it)}
+                          className="block w-full truncate text-left text-[14px] font-bold leading-snug cursor-pointer after:absolute after:inset-0 after:content-['']"
+                        >
+                          {it.member.name}
+                        </button>
+                        <span className="block text-[12.5px] text-[var(--mut)]">
+                          {formatTanggalWaktu(it.createdAt)}
+                        </span>
+                      </div>
+                      {pill(it.status)}
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+            <div className="hidden sm:block">
+              <DataTable
+                isEmpty={items.length === 0}
+                empty={empty}
+                columns={["Waktu", "Penerima", "Nomor", "Status"]}
               >
-                Sebelumnya
-              </button>
-              <button
-                type="button"
-                disabled={data.pagination.page >= data.pagination.totalPages}
-                onClick={() => handlePageChange(data.pagination.page + 1)}
-                className="min-h-[40px] px-3.5 py-2 border border-[var(--line)] rounded-[10px] font-medium text-[var(--ink)] disabled:opacity-40 cursor-pointer"
-              >
-                Berikutnya
-              </button>
+                {items.map((it) => (
+                  <tr
+                    key={it.id}
+                    onClick={() => openDetail(it)}
+                    className="cursor-pointer transition-colors hover:bg-[var(--bg)]/60"
+                  >
+                    <td className="whitespace-nowrap px-3.5 py-3 text-[13px] text-[var(--mut)]">
+                      {formatTanggalWaktu(it.createdAt)}
+                    </td>
+                    <td className="px-3.5 py-3">
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          openDetail(it);
+                        }}
+                        aria-label={`Lihat pesan untuk ${it.member.name}`}
+                        className="rounded text-left font-bold cursor-pointer hover:underline"
+                      >
+                        {it.member.name}
+                      </button>
+                    </td>
+                    <td className="whitespace-nowrap px-3.5 py-3 text-[13px] tabular-nums">
+                      {formatPhoneDisplay(it.member.phone)}
+                    </td>
+                    <td className="px-3.5 py-3">{pill(it.status)}</td>
+                  </tr>
+                ))}
+              </DataTable>
             </div>
           </div>
         )}
+        <Pager
+          page={page}
+          pageSize={pageSize}
+          totalCount={list.data?.totalCount ?? 0}
+          loading={list.loading}
+          onPage={setPage}
+          onPageSize={(size) => {
+            setPageSize(size);
+            setPage(1);
+          }}
+        />
       </div>
-    </div>
+
+      <FilterOverlay
+        open={filterOpen}
+        onClose={() => setFilterOpen(false)}
+        onReset={() => setDraft([])}
+        onApply={() => {
+          applyFilter(draft);
+          setFilterOpen(false);
+        }}
+        total={null}
+      >
+        <div className="-mt-6">
+          <CheckGroup legend="Status" options={STATUS_OPTIONS} value={draft} onChange={setDraft} />
+        </div>
+      </FilterOverlay>
+
+      <Overlay
+        side
+        open={detailOpen}
+        onClose={() => setDetailOpen(false)}
+        title="Detail pesan"
+        footer={
+          <button
+            type="button"
+            className={`${btnPrimary} w-full`}
+            onClick={() => setDetailOpen(false)}
+          >
+            Tutup
+          </button>
+        }
+      >
+        {detail && (
+          <dl className="divide-y divide-[var(--line)]">
+            <DetailRow label="Status">{STATUS[detail.status].label}</DetailRow>
+            <DetailRow label="Waktu">{formatTanggalWaktu(detail.createdAt)}</DetailRow>
+            <DetailRow label="Penerima">
+              {detail.member.name} ({detail.member.code})
+            </DetailRow>
+            <DetailRow label="Nomor">{formatPhoneDisplay(detail.member.phone)}</DetailRow>
+            <DetailRow label="Template">{detail.templateName}</DetailRow>
+            {detail.waMessageId && (
+              <DetailRow label="ID pesan">
+                <span className="break-all font-mono text-[12.5px]">{detail.waMessageId}</span>
+              </DetailRow>
+            )}
+            {detail.error && (
+              <div className="py-2.5">
+                <dt className="text-[var(--mut)]">Catatan</dt>
+                <dd className="mt-1 whitespace-pre-line break-words">{detail.error}</dd>
+              </div>
+            )}
+          </dl>
+        )}
+      </Overlay>
+    </section>
   );
 }

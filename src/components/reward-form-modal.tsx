@@ -16,7 +16,6 @@ import {
 
 interface BrandOption {
   id: string;
-  slug: string;
   name: string;
   isActive: boolean;
 }

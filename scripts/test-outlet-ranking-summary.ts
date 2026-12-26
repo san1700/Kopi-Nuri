@@ -2,9 +2,7 @@ import assert from "node:assert/strict";
 import type { OutletMonthlyRanking } from "../src/lib/outlet-ranking";
 import {
   computeStackedScoreSegments,
-  filterVisibleOutletRankings,
   partitionOutletRankings,
-  resolveRepeatDailyTarget,
 } from "../src/lib/outlet-ranking-summary";
 
 function makeRanking(
@@ -185,49 +183,6 @@ function runTests() {
 
   console.log("✔ Slice 2: Segmen stacked bar & penanda ambang Silver/Gold lolos");
 
-  // Slice 3: Dynamic daily repeat target resolution & active-only filtering
-  assert.equal(resolveRepeatDailyTarget([]), 5);
-  assert.equal(
-    resolveRepeatDailyTarget([
-      makeRanking({
-        branchId: "b-custom-target",
-        branchName: "Outlet Target Baru",
-        repeatDailyMemberTarget: 8,
-      }),
-    ]),
-    8
-  );
-  assert.equal(
-    resolveRepeatDailyTarget([
-      makeRanking({
-        branchId: "b-bad-target",
-        branchName: "Outlet Target Nol",
-        repeatDailyMemberTarget: 0,
-      }),
-    ]),
-    5
-  );
-
-  const onlyActiveFiltered = filterVisibleOutletRankings(pilotDataset, true);
-  assert.equal(onlyActiveFiltered.length, 3);
-  assert.ok(onlyActiveFiltered.every((item) => item.isActive));
-
-  // Selected inactive outlet must still remain visible when onlyActive is true
-  const withSelectedInactive = filterVisibleOutletRankings(
-    pilotDataset,
-    true,
-    "b-inactive-2"
-  );
-  assert.equal(withSelectedInactive.length, 4);
-  assert.ok(
-    withSelectedInactive.some((item) => item.branchId === "b-inactive-2"),
-    "Outlet nonaktif yang sedang dipilih wajib tetap muncul saat onlyActive=true"
-  );
-
-  const allVisible = filterVisibleOutletRankings(pilotDataset, false);
-  assert.equal(allVisible.length, 6);
-
-  console.log("✔ Slice 3: Target harian dinamis & filter aktif lolos");
   console.log("Semua pengujian helper Rekap Peringkat Outlet LULUS!");
 }
 

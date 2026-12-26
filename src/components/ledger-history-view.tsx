@@ -46,7 +46,8 @@ import {
 import { ListSkeleton, TableSkeleton } from "@/components/ui/skeleton";
 import { toast } from "sonner";
 import { AdjustPointsModal } from "@/components/adjust-points-modal";
-import { GmDrilldownView } from "@/components/admin/gm-drilldown-view";
+import { useGmScope } from "@/components/admin/gm-scope";
+import { TopMembersButton } from "@/components/admin/top-members-panel";
 import type { StaffRole } from "@/types/next-auth";
 import {
   PageHeader,
@@ -62,8 +63,6 @@ interface LedgerHistoryViewProps {
   allowCancel?: boolean;
   initialRole?: StaffRole;
   initialSearch?: string;
-  initialBrandId?: string;
-  initialBranchId?: string;
 }
 
 interface LedgerFilter extends Period {
@@ -238,6 +237,7 @@ function LedgerTableSection({
   branchId,
   canCancel,
   showPhone,
+  showOutlet = false,
   onTotalCountChange,
   externalReloadSignal,
   initialSearch,
@@ -246,6 +246,7 @@ function LedgerTableSection({
   branchId?: string;
   canCancel: boolean;
   showPhone: boolean;
+  showOutlet?: boolean;
   onTotalCountChange?: (count: number) => void;
   externalReloadSignal?: number;
   initialSearch?: string;
@@ -498,7 +499,7 @@ function LedgerTableSection({
               <ListSkeleton rows={8} />
             </div>
             <div className="hidden sm:block">
-              <TableSkeleton columns={6} rows={items.length || pageSize} />
+              <TableSkeleton columns={showOutlet ? 7 : 6} rows={items.length || pageSize} />
             </div>
           </>
         ) : (
@@ -544,6 +545,7 @@ function LedgerTableSection({
                             {rd
                               ? ` · ${rd.reward.name}`
                               : item.transaction && ` · ${formatRupiah(item.transaction.amount)}`}
+                            {showOutlet && ` · ${item.branch.name}`}
                           </span>
                         </div>
                         <div className="shrink-0 text-right">
@@ -571,6 +573,7 @@ function LedgerTableSection({
                 columns={[
                   "Waktu",
                   "Member",
+                  ...(showOutlet ? ["Outlet"] : []),
                   "Tipe",
                   "Perubahan poin",
                   "Keterangan",
@@ -612,6 +615,9 @@ function LedgerTableSection({
                           {item.member.code}
                         </div>
                       </td>
+                      {showOutlet && (
+                        <td className="px-3.5 py-3 text-[13px]">{item.branch.name}</td>
+                      )}
                       <td className="px-3.5 py-3">
                         <StatusPill variant={badge.variant}>
                           {badge.label}
@@ -787,9 +793,9 @@ export function LedgerHistoryView({
   allowCancel = false,
   initialRole,
   initialSearch,
-  initialBrandId,
-  initialBranchId,
 }: LedgerHistoryViewProps) {
+  const gm = useGmScope();
+  const [picked, setPicked] = useState<{ branchId: string; code: string } | null>(null);
   const { data: session, status } = useSession();
   const role = initialRole ?? session?.user?.role;
   const canAdjust = allowAdjust && role === "SM";
@@ -810,29 +816,34 @@ export function LedgerHistoryView({
     );
   }
 
-  // GM: 3-level drill-down Kartu Brand -> Kartu Outlet -> Total Member + Top 10 + Tabel Riwayat (read-only)
-  if (role === "GM") {
+  // GM: semua outlet sekaligus, lihat saja
+  if (gm) {
+    const branchId = gm.branchId;
+    const search = picked && picked.branchId === branchId ? picked.code : initialSearch;
     return (
-      <GmDrilldownView
-        key={`${initialBrandId ?? ""}-${initialBranchId ?? ""}-${initialSearch ?? ""}`}
-        mode="ledger"
-        pageTitle={title}
-        initialBrandId={initialBrandId}
-        initialBranchId={initialBranchId}
-        renderOutletContent={({ brandId, branchId, isInitialDrilldown }) => {
-          const effectiveSearch = isInitialDrilldown ? initialSearch : "";
-          return (
-            <LedgerTableSection
-              key={`${brandId}-${branchId}-${effectiveSearch ?? ""}`}
-              brandId={brandId}
-              branchId={branchId}
-              canCancel={false}
-              showPhone
-              initialSearch={effectiveSearch}
-            />
-          );
-        }}
-      />
+      <div>
+        <PageHeader
+          title={title}
+          subtitle="Lihat saja"
+          actions={
+            branchId && (
+              <TopMembersButton
+                branchId={branchId}
+                onPick={(code) => setPicked({ branchId, code })}
+              />
+            )
+          }
+        />
+        <LedgerTableSection
+          key={`${gm.brandId}-${branchId}-${search ?? ""}`}
+          brandId={gm.brandId}
+          branchId={branchId}
+          canCancel={false}
+          showPhone
+          showOutlet={!branchId}
+          initialSearch={search}
+        />
+      </div>
     );
   }
 

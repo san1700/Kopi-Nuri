@@ -21,6 +21,7 @@ import type {
 } from "@/lib/laporan";
 import { formatPhoneDisplay } from "@/lib/phone";
 import { BUNDLE_SLOT_LABELS } from "@/lib/reward-tiers";
+import { useGmScope } from "@/components/admin/gm-scope";
 import { RepeatVisitAlertBanner } from "@/components/admin/repeat-visit-banner";
 import {
   BulkBar,
@@ -132,16 +133,12 @@ function RowStatus({ row }: { row: Row }) {
 }
 
 export function LaporanClient({
-  isGM,
-  brands,
-  outlets,
   initial,
 }: {
-  isGM: boolean;
-  brands: Array<{ id: string; name: string }>;
-  outlets: Array<{ id: string; name: string; brandId: string }>;
-  initial: Period & { shifts: Shift[]; brandId: string; branchId: string };
+  initial: Period & { shifts: Shift[] };
 }) {
+  const gm = useGmScope();
+  const isGM = gm !== null;
   const [kind, setKind] = useState<Kind>("transactions");
   const [filter, setFilter] = useState<Filter>({
     startDate: initial.startDate,
@@ -151,9 +148,9 @@ export function LaporanClient({
     cashierIds: [],
     voucherStatus: [],
   });
-  const [brandId, setBrandId] = useState(initial.brandId);
-  const [branchId, setBranchId] = useState(initial.branchId);
-  const scope = { brandId: brandId || undefined, branchId: branchId || undefined };
+  const brandId = gm?.brandId;
+  const branchId = gm?.branchId;
+  const scope = { brandId, branchId };
 
   const [search, setSearch] = useState("");
   const debouncedSearch = useDebounced(search);
@@ -215,6 +212,14 @@ export function LaporanClient({
   function resetView() {
     setPage(1);
     setSelected(new Set());
+  }
+  // Kasir yang dipilih milik outlet lama, jadi dilepas saat GM pindah Brand atau Outlet
+  const scopeKey = `${brandId}:${branchId}`;
+  const [seenScope, setSeenScope] = useState(scopeKey);
+  if (seenScope !== scopeKey) {
+    setSeenScope(scopeKey);
+    setFilter({ ...filter, cashierIds: [] });
+    resetView();
   }
   function applyFilter(next: Filter) {
     setFilter(next);
@@ -321,50 +326,6 @@ export function LaporanClient({
         title="Laporan"
         subtitle={isGM ? "Transaksi & penukaran lintas outlet" : "Transaksi & penukaran outlet ini"}
       />
-
-      {isGM && (
-        <div className={`${cardClass} mb-4 grid gap-3 sm:grid-cols-2`}>
-          <label className="grid gap-1.5 text-[13px] font-medium">
-            Brand
-            <select
-              value={brandId}
-              onChange={(e) => {
-                setBrandId(e.target.value);
-                setBranchId("");
-                applyFilter({ ...filter, cashierIds: [] });
-              }}
-              className={inputClass}
-            >
-              <option value="">Semua brand</option>
-              {brands.map((b) => (
-                <option key={b.id} value={b.id}>
-                  {b.name}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label className="grid gap-1.5 text-[13px] font-medium">
-            Outlet
-            <select
-              value={branchId}
-              onChange={(e) => {
-                setBranchId(e.target.value);
-                applyFilter({ ...filter, cashierIds: [] });
-              }}
-              className={inputClass}
-            >
-              <option value="">Semua outlet</option>
-              {outlets
-                .filter((o) => !brandId || o.brandId === brandId)
-                .map((o) => (
-                  <option key={o.id} value={o.id}>
-                    {o.name}
-                  </option>
-                ))}
-            </select>
-          </label>
-        </div>
-      )}
 
       <div className="mb-3.5">
         <SegmentedControl

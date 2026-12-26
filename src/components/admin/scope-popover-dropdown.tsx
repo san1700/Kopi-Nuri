@@ -13,7 +13,7 @@ export interface ScopeDropdownOption {
 
 /**
  * Popover dropdown 2-kolom pada desktop dan Bottom Sheet native pada layar HP
- * untuk filter Brand & Outlet pada Dashboard GM.
+ * untuk pemilih Brand & Outlet GM.
  */
 export function ScopePopoverDropdown({
   ariaLabel,
@@ -74,7 +74,7 @@ export function ScopePopoverDropdown({
         }`}
         style={!open ? { boxShadow: "var(--sh)" } : undefined}
       >
-        <span className="max-w-[140px] sm:max-w-[170px] truncate">
+        <span className="max-w-[125px] sm:max-w-[170px] lg:max-w-[112px] xl:max-w-[170px] truncate">
           {selectedOption?.title}
         </span>
         <ChevronDown

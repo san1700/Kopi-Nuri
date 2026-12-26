@@ -1,1179 +1,342 @@
 "use client";
 
-import { useRef, useState, useTransition } from "react";
+import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { signOut } from "next-auth/react";
-import {
-  updateSettings,
-  updateOutletSmPhoneAction,
-  createCashier,
-  toggleCashierStatus,
-  resetCashierPassword,
-  updateMyGmCredentials,
-  deleteUnusedStaffAction,
-} from "@/app/actions/pengaturan";
+import { Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import {
-  Save,
-  UserPlus,
-  KeyRound,
-  Info,
-  Loader2,
-  MessageCircle,
-  Phone,
-  ShieldCheck,
-  Trash2,
-} from "lucide-react";
+  previewRulesAction,
+  updateMyGmCredentials,
+  updateRulesAction,
+} from "@/app/actions/pengaturan";
+import { ScopeChooser, useGmScope } from "@/components/admin/gm-scope";
+import { SettingMove } from "@/components/admin/setting-move";
+import { StaffManager } from "@/components/admin/staff-manager";
+import { DetailRow, cardClass, inputClass } from "@/components/ui/data-tools";
+import { FormField, PageHeader, SegmentedControl } from "@/components/ui/kopi-ui";
+import { LeaveGuard } from "@/components/ui/leave-guard";
+import { ConfirmDialog, btnPrimary, btnSecondary } from "@/components/ui/overlay";
+import { useUrlTab } from "@/components/ui/use-url-tab";
 import {
-  PageHeader,
-  DataTable,
-  StatusPill,
-  FormField,
-} from "@/components/ui/kopi-ui";
-import { inputClass } from "@/components/ui/data-tools";
-import {
-  ConfirmDialog,
-  Overlay,
-  btnPrimary,
-  btnSecondary,
-  useLast,
-} from "@/components/ui/overlay";
+  RULE_FIELDS,
+  settingLabel,
+  type RuleValues,
+  type SettingChange,
+} from "@/lib/brand-settings-fields";
 
-interface UserRow {
-  id: string;
-  name: string;
-  username: string;
-  role: "GM" | "SM" | "CASHIER";
-  isActive: boolean;
-  branchId: string | null;
-  brandId: string | null;
-  createdAt: string | Date;
-  branch: { id: string; name: string; isActive: boolean } | null;
-  brand: { id: string; name: string } | null;
-  hasActivity: boolean;
-}
-
-interface BrandOption {
-  id: string;
-  slug: string;
-  name: string;
-  isActive: boolean;
-}
-
-interface OutletOption {
-  id: string;
-  name: string;
-  brandId: string;
-  isActive: boolean;
-  smPhone: string | null;
-}
-
-interface SettingsState {
-  earn_rupiah_unit: string;
-  earn_points_per_unit: string;
-  signup_bonus: string;
-  redeem_min_points: string;
-  redeem_daily_limit: string;
-  level_silver_min: string;
-  level_gold_min: string;
-  level_platinum_min: string;
-  wa_inactive_days: string;
-  wa_cooldown_days: string;
-  wa_enable_comeback: string;
-  wa_enable_welcome: string;
-  wa_enable_transaction: string;
-  wa_enable_redemption: string;
-}
+const TABS = [
+  { value: "aturan", label: "Aturan poin" },
+  { value: "staf", label: "Akun staf" },
+  { value: "akun", label: "Akun saya" },
+] as const;
 
 export function PengaturanClient({
-  brands,
-  outlets,
-  selectedBrandId,
-  initialSettings,
-  initialUsers,
-  currentUsername,
-  waManagerEmbedUrl,
+  rules,
+  username,
 }: {
-  brands: BrandOption[];
-  outlets: OutletOption[];
-  selectedBrandId: string;
-  initialSettings: SettingsState;
-  initialUsers: UserRow[];
-  currentUsername: string;
-  waManagerEmbedUrl: string | null;
+  rules: RuleValues | null;
+  username: string;
 }) {
-  const router = useRouter();
-  const [isPending, startTransition] = useTransition();
-  const [settings, setSettings] = useState<SettingsState>(initialSettings);
-
-  const [newName, setNewName] = useState("");
-  const [newUsername, setNewUsername] = useState("");
-  const [newPassword, setNewPassword] = useState("");
-  const [newRole, setNewRole] = useState<"CASHIER" | "SM">("CASHIER");
-  const [newBranchId, setNewBranchId] = useState(
-    outlets.find((o) => o.brandId === selectedBrandId && o.isActive)?.id ||
-      outlets.find((o) => o.brandId === selectedBrandId)?.id ||
-      outlets[0]?.id ||
-      ""
-  );
-
-  const [resetTarget, setResetTarget] = useState<UserRow | null>(null);
-  const [resetPass, setResetPass] = useState("");
-  const [deleteTarget, setDeleteTarget] = useState<UserRow | null>(null);
-  const lastReset = useLast(resetTarget);
-  const lastDelete = useLast(deleteTarget);
-  const isDeletingStaffRef = useRef(false);
-
-  const [gmCurrentPassword, setGmCurrentPassword] = useState("");
-  const [gmNewUsername, setGmNewUsername] = useState("");
-  const [gmNewPassword, setGmNewPassword] = useState("");
-  const [gmConfirmPassword, setGmConfirmPassword] = useState("");
-
-  const [smPhoneDrafts, setSmPhoneDrafts] = useState<Record<string, string>>(() =>
-    Object.fromEntries(outlets.map((o) => [o.id, o.smPhone ?? ""]))
-  );
-  const [savingBranchId, setSavingBranchId] = useState<string | null>(null);
-  const [showAllBrandOutlets, setShowAllBrandOutlets] = useState(false);
-
-  const visibleSmPhoneOutlets = showAllBrandOutlets
-    ? outlets
-    : outlets.filter((o) => o.brandId === selectedBrandId);
-  const brandNameById = Object.fromEntries(brands.map((b) => [b.id, b.name]));
-
-  function renderStaffActions(u: UserRow) {
-    if (u.role === "GM") {
-      return <span className="text-[12.5px] text-[var(--mut)]">Dikelola via CLI</span>;
-    }
-    return (
-      <div className="flex flex-wrap items-center gap-2">
-        <button
-          type="button"
-          onClick={() => {
-            setResetTarget(u);
-            setResetPass("");
-          }}
-          className="inline-flex items-center justify-center gap-1.5 min-h-[40px] border border-[var(--line)] bg-[var(--card)] text-[var(--ink)] rounded-[10px] px-3 py-1.5 text-[12.5px] font-semibold cursor-pointer"
-        >
-          <KeyRound size={13} /> Reset sandi
-        </button>
-        <button
-          type="button"
-          onClick={() => handleToggleStatus(u)}
-          disabled={isPending}
-          className={`inline-flex items-center justify-center gap-1 min-h-[40px] border border-[var(--line)] bg-[var(--card)] rounded-[10px] px-3 py-1.5 text-[12.5px] font-semibold cursor-pointer ${
-            u.isActive ? "text-[var(--bad)]" : "text-[var(--brand)]"
-          }`}
-        >
-          {u.isActive ? "Nonaktifkan" : "Aktifkan"}
-        </button>
-        {!u.isActive && !u.hasActivity && (
-          <button
-            type="button"
-            onClick={() => setDeleteTarget(u)}
-            disabled={isPending}
-            className="inline-flex items-center justify-center gap-1 min-h-[40px] border border-[var(--bad)]/30 bg-[var(--badbg)] text-[var(--bad)] rounded-[10px] px-3 py-1.5 text-[12.5px] font-semibold cursor-pointer disabled:opacity-50"
-          >
-            <Trash2 size={13} /> Hapus
-          </button>
-        )}
-        {!u.isActive && u.hasActivity && (
-          <span
-            title="Akun nonaktif ini memiliki riwayat transaksi atau audit sehingga dipertahankan demi keutuhan data"
-            className="text-[11.5px] text-[var(--mut)]"
-          >
-            Ada riwayat, tidak dapat dihapus
-          </span>
-        )}
-      </div>
-    );
-  }
-
-  function updateField(key: keyof SettingsState, value: string) {
-    setSettings((prev) => ({ ...prev, [key]: value }));
-  }
-
-  function handleSaveSmPhone(outlet: OutletOption) {
-    const rawValue = smPhoneDrafts[outlet.id] ?? "";
-    setSavingBranchId(outlet.id);
-    startTransition(async () => {
-      try {
-        const res = await updateOutletSmPhoneAction({
-          branchId: outlet.id,
-          smPhone: rawValue,
-        });
-        if (!res.success) {
-          toast.error(res.error || "Gagal menyimpan nomor WhatsApp SM");
-          return;
-        }
-        setSmPhoneDrafts((prev) => ({
-          ...prev,
-          [outlet.id]: res.smPhone ?? "",
-        }));
-        toast.success(
-          res.smPhone
-            ? `Nomor WhatsApp SM untuk ${outlet.name} disimpan (${res.smPhone})`
-            : `Nomor WhatsApp SM untuk ${outlet.name} dikosongkan`
-        );
-        router.refresh();
-      } catch (err: unknown) {
-        toast.error(err instanceof Error ? err.message : "Terjadi kesalahan server");
-      } finally {
-        setSavingBranchId(null);
-      }
-    });
-  }
-
-  function handleSaveSettings(e: React.FormEvent) {
-    e.preventDefault();
-    startTransition(async () => {
-      try {
-        const res = await updateSettings({
-          brandId: selectedBrandId,
-          ...settings,
-        });
-        if (!res.success) {
-          toast.error(res.error || "Gagal menyimpan pengaturan");
-          return;
-        }
-        toast.success("Pengaturan brand berhasil disimpan");
-        router.refresh();
-      } catch (err: unknown) {
-        toast.error(err instanceof Error ? err.message : "Terjadi kesalahan server");
-      }
-    });
-  }
-
-  function handleCreateCashier(e: React.FormEvent) {
-    e.preventDefault();
-    startTransition(async () => {
-      try {
-        const fd = new FormData();
-        fd.set("name", newName);
-        fd.set("username", newUsername);
-        fd.set("password", newPassword);
-        fd.set("role", newRole);
-        fd.set("branchId", newBranchId);
-        const res = await createCashier(fd);
-        if (!res.success) {
-          toast.error(res.error || "Gagal menambah staf");
-          return;
-        }
-        toast.success(`${newRole} "${newName}" berhasil ditambahkan`);
-        setNewName("");
-        setNewUsername("");
-        setNewPassword("");
-        router.refresh();
-      } catch (err: unknown) {
-        toast.error(err instanceof Error ? err.message : "Terjadi kesalahan server");
-      }
-    });
-  }
-
-  function handleToggleStatus(user: UserRow) {
-    startTransition(async () => {
-      try {
-        const res = await toggleCashierStatus(user.id);
-        if (!res.success) {
-          toast.error(res.error || "Gagal mengubah status staf");
-          return;
-        }
-        toast.success(
-          res.isActive
-            ? `${user.name} diaktifkan`
-            : `${user.name} dinonaktifkan`
-        );
-        router.refresh();
-      } catch (err: unknown) {
-        toast.error(err instanceof Error ? err.message : "Terjadi kesalahan server");
-      }
-    });
-  }
-
-  function handleResetPassword(e: React.FormEvent) {
-    e.preventDefault();
-    if (!resetTarget) return;
-    startTransition(async () => {
-      try {
-        const fd = new FormData();
-        fd.set("userId", resetTarget.id);
-        fd.set("newPassword", resetPass);
-        const res = await resetCashierPassword(fd);
-        if (!res.success) {
-          toast.error(res.error || "Gagal mereset password");
-          return;
-        }
-        toast.success(`Password ${resetTarget.name} berhasil direset`);
-        setResetTarget(null);
-        setResetPass("");
-      } catch (err: unknown) {
-        toast.error(err instanceof Error ? err.message : "Terjadi kesalahan server");
-      }
-    });
-  }
-
-  function handleDeleteStaff() {
-    if (!deleteTarget || isDeletingStaffRef.current) return;
-    isDeletingStaffRef.current = true;
-    const target = deleteTarget;
-    startTransition(async () => {
-      try {
-        const res = await deleteUnusedStaffAction(target.id);
-        if (!res.success) {
-          toast.error(res.error || "Gagal menghapus akun staf");
-          return;
-        }
-        toast.success(`Akun ${target.name} (${target.username}) berhasil dihapus permanen`);
-        setDeleteTarget(null);
-        router.refresh();
-      } catch (err: unknown) {
-        toast.error(err instanceof Error ? err.message : "Terjadi kesalahan server");
-      } finally {
-        isDeletingStaffRef.current = false;
-      }
-    });
-  }
-
-  function handleUpdateGmCredentials(e: React.FormEvent) {
-    e.preventDefault();
-    startTransition(async () => {
-      try {
-        const fd = new FormData();
-        fd.set("currentPassword", gmCurrentPassword);
-        if (gmNewUsername.trim()) {
-          fd.set("newUsername", gmNewUsername.trim());
-        }
-        if (gmNewPassword) {
-          fd.set("newPassword", gmNewPassword);
-          fd.set("confirmPassword", gmConfirmPassword);
-        }
-
-        const res = await updateMyGmCredentials(fd);
-        if (!res.success) {
-          toast.error(res.error || "Gagal memperbarui kredensial GM");
-          return;
-        }
-
-        toast.success("Kredensial GM berhasil diperbarui. Silakan login kembali.");
-        await signOut({ callbackUrl: "/login" });
-      } catch (err: unknown) {
-        toast.error(err instanceof Error ? err.message : "Terjadi kesalahan server");
-      }
-    });
-  }
+  const gm = useGmScope();
+  const [tab, selectTab] = useUrlTab(TABS);
 
   return (
     <div>
-      <PageHeader
-        title="Pengaturan brand & staf"
-        subtitle="Aturan poin, level, parameter WA & akun staf"
-        actions={
-          <div className="flex flex-wrap items-center gap-2 w-full lg:w-auto">
-            <select
-              aria-label="Pilih Brand"
-              value={selectedBrandId}
-              onChange={(e) => router.push(`/admin/pengaturan?brandId=${e.target.value}`)}
-              className="w-full sm:w-auto max-w-full min-h-[40px] border border-[var(--line)] bg-[var(--card)] text-[var(--ink)] rounded-[12px] px-3.5 py-2 text-[13.5px] font-semibold"
-            >
-              {brands.map((b) => (
-                <option key={b.id} value={b.id}>
-                  {b.name} {b.isActive ? "" : "(Belum Rilis)"}
-                </option>
-              ))}
-            </select>
-            <span className="inline-flex items-center gap-2 min-h-[38px] font-semibold text-[13px] px-3.5 py-2 rounded-[12px] bg-[var(--warnbg)] text-[var(--warn)]">
-              <Info size={16} />
-              Berlaku per brand
-            </span>
-          </div>
-        }
-      />
-
-      {/* Form 3 Kolom Pengaturan */}
-      <form
-        onSubmit={handleSaveSettings}
-        className="bg-[var(--card)] border border-[var(--line)] rounded-[20px] p-4 sm:px-5 sm:py-[18px] min-w-0"
-        style={{ boxShadow: "var(--sh)" }}
-      >
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-          {/* Kolom 1: Aturan Poin */}
-          <div className="space-y-3.5 min-w-0">
-            <h2 className="text-[16.5px] font-bold tracking-[-0.02em] text-[var(--ink)] pb-2 border-b border-[var(--line)]">
-              Aturan poin &amp; penukaran
-            </h2>
-            <FormField label="Unit belanja (Rp)" hint="earn_rupiah_unit">
-              <input
-                type="number"
-                min={1000}
-                value={settings.earn_rupiah_unit}
-                onChange={(e) => updateField("earn_rupiah_unit", e.target.value)}
-                className="w-full min-w-0 min-h-[42px] border border-[var(--line)] bg-[var(--in)] text-[var(--ink)] rounded-[12px] px-3.5 py-2.5 text-[14px]"
-              />
-            </FormField>
-            <FormField label="Poin per unit" hint="earn_points_per_unit">
-              <input
-                type="number"
-                min={1}
-                value={settings.earn_points_per_unit}
-                onChange={(e) => updateField("earn_points_per_unit", e.target.value)}
-                className="w-full min-w-0 min-h-[42px] border border-[var(--line)] bg-[var(--in)] text-[var(--ink)] rounded-[12px] px-3.5 py-2.5 text-[14px]"
-              />
-            </FormField>
-            <FormField label="Bonus daftar" hint="signup_bonus">
-              <input
-                type="number"
-                min={0}
-                value={settings.signup_bonus}
-                onChange={(e) => updateField("signup_bonus", e.target.value)}
-                className="w-full min-w-0 min-h-[42px] border border-[var(--line)] bg-[var(--in)] text-[var(--ink)] rounded-[12px] px-3.5 py-2.5 text-[14px]"
-              />
-            </FormField>
-            <FormField label="Minimal tukar poin" hint="redeem_min_points">
-              <input
-                type="number"
-                min={1}
-                value={settings.redeem_min_points}
-                onChange={(e) => updateField("redeem_min_points", e.target.value)}
-                className="w-full min-w-0 min-h-[42px] border border-[var(--line)] bg-[var(--in)] text-[var(--ink)] rounded-[12px] px-3.5 py-2.5 text-[14px]"
-              />
-            </FormField>
-            <FormField label="Batas tukar harian" hint="redeem_daily_limit (0 = tanpa batas)">
-              <input
-                type="number"
-                min={0}
-                step={1}
-                value={settings.redeem_daily_limit}
-                onChange={(e) => updateField("redeem_daily_limit", e.target.value)}
-                className="w-full min-w-0 min-h-[42px] border border-[var(--line)] bg-[var(--in)] text-[var(--ink)] rounded-[12px] px-3.5 py-2.5 text-[14px]"
-              />
-            </FormField>
-          </div>
-
-          {/* Kolom 2: Level Member */}
-          <div className="space-y-3.5 min-w-0">
-            <h2 className="text-[16.5px] font-bold tracking-[-0.02em] text-[var(--ink)] pb-2 border-b border-[var(--line)]">
-              Ambang level member
-            </h2>
-            <FormField label="Minimum silver" hint="level_silver_min">
-              <input
-                type="number"
-                min={0}
-                value={settings.level_silver_min}
-                onChange={(e) => updateField("level_silver_min", e.target.value)}
-                className="w-full min-w-0 min-h-[42px] border border-[var(--line)] bg-[var(--in)] text-[var(--ink)] rounded-[12px] px-3.5 py-2.5 text-[14px]"
-              />
-            </FormField>
-            <FormField label="Minimum gold" hint="level_gold_min">
-              <input
-                type="number"
-                min={1}
-                value={settings.level_gold_min}
-                onChange={(e) => updateField("level_gold_min", e.target.value)}
-                className="w-full min-w-0 min-h-[42px] border border-[var(--line)] bg-[var(--in)] text-[var(--ink)] rounded-[12px] px-3.5 py-2.5 text-[14px]"
-              />
-            </FormField>
-            <FormField label="Minimum platinum" hint="level_platinum_min">
-              <input
-                type="number"
-                min={2}
-                value={settings.level_platinum_min}
-                onChange={(e) => updateField("level_platinum_min", e.target.value)}
-                className="w-full min-w-0 min-h-[42px] border border-[var(--line)] bg-[var(--in)] text-[var(--ink)] rounded-[12px] px-3.5 py-2.5 text-[14px]"
-              />
-            </FormField>
-          </div>
-
-          {/* Kolom 3: Parameter Hari WhatsApp Comeback */}
-          <div className="space-y-3.5 min-w-0">
-            <h2 className="text-[16.5px] font-bold tracking-[-0.02em] text-[var(--ink)] pb-2 border-b border-[var(--line)]">
-              Parameter WhatsApp ajakan kembali
-            </h2>
-            <FormField label="Batas hari tidak aktif" hint="wa_inactive_days (minimal 1 hari, default 3)">
-              <input
-                type="number"
-                min={1}
-                step={1}
-                required
-                value={settings.wa_inactive_days}
-                onChange={(e) => updateField("wa_inactive_days", e.target.value)}
-                className="w-full min-w-0 min-h-[42px] border border-[var(--line)] bg-[var(--in)] text-[var(--ink)] rounded-[12px] px-3.5 py-2.5 text-[14px]"
-              />
-            </FormField>
-            <FormField label="Cooldown kirim WA (hari)" hint="wa_cooldown_days (minimal 1 hari, default 7)">
-              <input
-                type="number"
-                min={1}
-                step={1}
-                required
-                value={settings.wa_cooldown_days}
-                onChange={(e) => updateField("wa_cooldown_days", e.target.value)}
-                className="w-full min-w-0 min-h-[42px] border border-[var(--line)] bg-[var(--in)] text-[var(--ink)] rounded-[12px] px-3.5 py-2.5 text-[14px]"
-              />
-            </FormField>
-          </div>
-        </div>
-
-        {/* Seksi Saklar Pesan WhatsApp */}
-        <div className="mt-6 pt-5 border-t border-[var(--line)] space-y-4">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div>
-              <h2 className="text-[16.5px] font-bold tracking-[-0.02em] text-[var(--ink)] flex items-center gap-2">
-                <MessageCircle size={18} className="text-[var(--brand)] shrink-0" />
-                Saklar pengiriman pesan WhatsApp otomatis
-              </h2>
-              <p className="text-[13px] text-[var(--mut)]">
-                Kendalikan jenis pesan WhatsApp apa saja yang diizinkan dikirim otomatis oleh sistem.
-              </p>
-            </div>
-          </div>
-
-          {/* Grid 4 Saklar */}
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
-            {(
-              [
-                {
-                  key: "wa_enable_comeback",
-                  title: "Ajakan kembali (comeback)",
-                  badge: "Default Aktif",
-                  badgeActive: true,
-                  ariaLabel: "Aktifkan pesan ajakan kembali",
-                  description: `Kirim otomatis ke member yang ${settings.wa_inactive_days || 3} hari tidak berkunjung (jadwal Vercel Cron pukul 10.00 WIB).`,
-                },
-                {
-                  key: "wa_enable_welcome",
-                  title: "Selamat datang (welcome)",
-                  badge: "Default Mati",
-                  badgeActive: false,
-                  ariaLabel: "Aktifkan pesan selamat datang",
-                  description:
-                    "Kirim WhatsApp ucapan selamat datang dan info bonus daftar saat pendaftaran member baru.",
-                },
-                {
-                  key: "wa_enable_transaction",
-                  title: "Poin transaksi kasir",
-                  badge: "Default Mati",
-                  badgeActive: false,
-                  ariaLabel: "Aktifkan pesan poin transaksi kasir",
-                  description:
-                    "Kirim notifikasi setiap kali kasir memasukkan transaksi belanja dan menerbitkan poin member.",
-                },
-                {
-                  key: "wa_enable_redemption",
-                  title: "Klaim voucher reward",
-                  badge: "Default Mati",
-                  badgeActive: false,
-                  ariaLabel: "Aktifkan pesan klaim voucher reward",
-                  description:
-                    "Kirim rincian kode voucher digital saat member berhasil menukarkan poin reward.",
-                },
-              ] as const
-            ).map((item) => {
-              const checked = settings[item.key] === "true";
-              return (
-                <div
-                  key={item.key}
-                  className="flex items-start justify-between gap-3 p-3.5 rounded-[16px] border border-[var(--line)] bg-[var(--in)] min-w-0"
-                >
-                  <div className="space-y-1 min-w-0 flex-1">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="text-[14px] font-bold text-[var(--ink)]">
-                        {item.title}
-                      </span>
-                      <span
-                        className={`text-[11px] font-bold px-2 py-0.5 rounded-full whitespace-nowrap ${
-                          item.badgeActive
-                            ? "bg-[var(--mint)] text-[var(--brand)]"
-                            : "bg-[var(--bg)] text-[var(--mut)] border border-[var(--line)]"
-                        }`}
-                      >
-                        {item.badge}
-                      </span>
-                    </div>
-                    <p className="text-[12px] text-[var(--mut)] leading-relaxed">
-                      {item.description}
-                    </p>
-                  </div>
-                  <button
-                    type="button"
-                    role="switch"
-                    aria-label={item.ariaLabel}
-                    aria-checked={checked}
-                    onClick={() => updateField(item.key, checked ? "false" : "true")}
-                    className="min-w-[44px] min-h-[44px] inline-flex items-center justify-center shrink-0 cursor-pointer"
-                  >
-                    <span
-                      aria-hidden="true"
-                      className={`relative inline-flex h-6 w-11 items-center rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out ${
-                        checked ? "bg-[var(--brand)]" : "bg-[#B8C4BC]"
-                      }`}
-                    >
-                      <span
-                        className={`pointer-events-none inline-block h-5 w-5 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out ${
-                          checked ? "translate-x-5" : "translate-x-0"
-                        }`}
-                      />
-                    </span>
-                  </button>
-                </div>
-              );
-            })}
-          </div>
-        </div>
-
-        <div className="flex justify-end pt-4 mt-4 border-t border-[var(--line)]">
-          <button
-            type="submit"
-            disabled={isPending}
-            className="w-full sm:w-auto min-h-[44px] inline-flex items-center justify-center gap-2 bg-[var(--btn)] text-white rounded-[12px] px-5 py-2.5 text-[14px] font-semibold cursor-pointer disabled:opacity-50"
-          >
-            {isPending ? <Loader2 size={16} className="animate-spin" /> : <Save size={16} />}
-            Simpan pengaturan
-          </button>
-        </div>
-      </form>
-
-      {/* Nomor WhatsApp SM per Outlet (Eskalasi Chat Member) */}
-      <section
-        className="bg-[var(--card)] border border-[var(--line)] rounded-[20px] p-4 sm:px-5 sm:py-[18px] mt-4 space-y-4 min-w-0"
-        style={{ boxShadow: "var(--sh)" }}
-      >
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div className="flex items-start gap-2.5 min-w-0">
-            <Phone size={18} className="text-[var(--brand)] mt-0.5 flex-shrink-0" />
-            <div className="min-w-0">
-              <h2 className="text-[16.5px] font-bold tracking-[-0.02em] text-[var(--ink)]">
-                Nomor WhatsApp Store Manager (SM) per Outlet
-              </h2>
-              <p className="text-[13px] text-[var(--mut)]">
-                Tujuan notifikasi WhatsApp otomatis ketika chat saran/masukan Member dieskalasi ke SM outlet.
-              </p>
-            </div>
-          </div>
-          <button
-            type="button"
-            onClick={() => setShowAllBrandOutlets((prev) => !prev)}
-            className="self-start sm:self-auto min-h-[40px] border border-[var(--line)] bg-[var(--in)] text-[var(--ink)] rounded-[10px] px-3.5 py-2 text-[12.5px] font-semibold cursor-pointer shrink-0"
-          >
-            {showAllBrandOutlets ? "Hanya brand terpilih" : "Tampilkan semua brand"}
-          </button>
-        </div>
-
-        {/* Kartu Mobile SM Phone (< 640px) */}
-        <div className="sm:hidden space-y-2.5">
-          {visibleSmPhoneOutlets.length === 0 ? (
-            <p className="text-center text-[var(--mut)] py-6 text-[13px]">
-              Tidak ada outlet pada brand ini.
-            </p>
-          ) : (
-            visibleSmPhoneOutlets.map((outlet) => {
-              const isSavingThis = savingBranchId === outlet.id && isPending;
-              const draft = smPhoneDrafts[outlet.id] ?? "";
-              return (
-                <div
-                  key={outlet.id}
-                  className="rounded-[16px] border border-[var(--line)] bg-[var(--in)] p-3.5 space-y-2.5"
-                >
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="min-w-0">
-                      <div className="font-semibold text-[14px] text-[var(--ink)] truncate">
-                        {outlet.name}
-                      </div>
-                      {showAllBrandOutlets && (
-                        <div className="text-[11.5px] text-[var(--mut)] truncate">
-                          {brandNameById[outlet.brandId] ?? "-"}
-                        </div>
-                      )}
-                    </div>
-                    <StatusPill variant={outlet.isActive ? "success" : "neutral"}>
-                      {outlet.isActive ? "Aktif" : "Nonaktif"}
-                    </StatusPill>
-                  </div>
-                  <SmWhatsappPhoneControl
-                    outlet={outlet}
-                    value={draft}
-                    isSaving={isSavingThis}
-                    disabled={isPending}
-                    variant="mobile"
-                    onChange={(nextValue) =>
-                      setSmPhoneDrafts((prev) => ({
-                        ...prev,
-                        [outlet.id]: nextValue,
-                      }))
-                    }
-                    onSave={() => handleSaveSmPhone(outlet)}
-                  />
-                </div>
-              );
-            })
-          )}
-        </div>
-
-        <div className="hidden sm:block min-w-0">
-          <DataTable
-            columns={["Outlet", "Status", "Nomor WhatsApp SM", "Aksi"]}
-            isEmpty={visibleSmPhoneOutlets.length === 0}
-            empty={<p className="text-center text-[var(--mut)] py-6">Tidak ada outlet pada brand ini.</p>}
-          >
-            {visibleSmPhoneOutlets.map((outlet) => {
-              const isSavingThis = savingBranchId === outlet.id && isPending;
-              const draft = smPhoneDrafts[outlet.id] ?? "";
-              return (
-                <tr key={outlet.id}>
-                  <td className="px-3.5 py-3">
-                    <div className="font-semibold text-[var(--ink)]">{outlet.name}</div>
-                    {showAllBrandOutlets && (
-                      <div className="text-[11.5px] text-[var(--mut)]">
-                        {brandNameById[outlet.brandId] ?? "-"}
-                      </div>
-                    )}
-                  </td>
-                  <td className="px-3.5 py-3">
-                    <StatusPill variant={outlet.isActive ? "success" : "neutral"}>
-                      {outlet.isActive ? "Aktif" : "Nonaktif"}
-                    </StatusPill>
-                  </td>
-                  <SmWhatsappPhoneControl
-                    outlet={outlet}
-                    value={draft}
-                    isSaving={isSavingThis}
-                    disabled={isPending}
-                    variant="desktop"
-                    onChange={(nextValue) =>
-                      setSmPhoneDrafts((prev) => ({
-                        ...prev,
-                        [outlet.id]: nextValue,
-                      }))
-                    }
-                    onSave={() => handleSaveSmPhone(outlet)}
-                  />
-                </tr>
-              );
-            })}
-          </DataTable>
-        </div>
-      </section>
-
-      {/* WhatsApp Manager (Embed WAGateway khusus GM) */}
-      <section
-        className="bg-[var(--card)] border border-[var(--line)] rounded-[20px] p-4 sm:px-5 sm:py-[18px] mt-4 space-y-3.5 min-w-0"
-        style={{ boxShadow: "var(--sh)" }}
-      >
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-          <div className="flex items-start gap-2.5 min-w-0">
-            <MessageCircle size={18} className="text-[var(--brand)] mt-0.5 flex-shrink-0" />
-            <div className="min-w-0">
-              <h2 className="text-[16.5px] font-bold tracking-[-0.02em] text-[var(--ink)]">
-                WhatsApp Manager (WAGateway)
-              </h2>
-              <p className="text-[13px] text-[var(--mut)]">
-                Kelola koneksi perangkat &amp; scan QR WhatsApp langsung dari halaman pengaturan GM.
-              </p>
-            </div>
-          </div>
-          {waManagerEmbedUrl && (
-            <a
-              href={waManagerEmbedUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="self-start sm:self-auto inline-flex items-center min-h-[40px] border border-[var(--line)] bg-[var(--in)] text-[var(--ink)] rounded-[10px] px-3.5 py-2 text-[12.5px] font-semibold hover:opacity-85 shrink-0"
-            >
-              Buka di tab baru
-            </a>
-          )}
-        </div>
-
-        {waManagerEmbedUrl ? (
-          <div className="rounded-[14px] overflow-hidden border border-[var(--line)] bg-white">
-            <iframe
-              src={waManagerEmbedUrl}
-              allow="clipboard-read; clipboard-write"
-              title="WhatsApp Manager"
-              className="w-full h-[400px] sm:h-[600px] border-0 block"
-            />
-          </div>
+      {tab !== "staf" && <PageHeader title="Pengaturan" />}
+      <div data-leave className="mb-3.5">
+        <SegmentedControl options={[...TABS]} value={tab} onChange={selectTab} />
+      </div>
+      {tab === "aturan" &&
+        (gm?.brand && rules ? (
+          <RulesForm
+            key={gm.brand.id}
+            brandId={gm.brand.id}
+            brandName={gm.brand.name}
+            initial={rules}
+          />
         ) : (
-          <div className="rounded-[14px] border border-dashed border-[var(--line)] bg-[var(--in)] px-4 py-5 text-[13px] text-[var(--mut)] leading-relaxed break-words">
-            Embed WhatsApp Manager belum aktif. Tambahkan environment variable{" "}
-            <code className="font-mono text-[var(--ink)]">WA_MANAGER_EMBED_URL</code>{" "}
-            berisi URL embed lengkap (termasuk token JWT utuh tanpa{" "}
-            <code className="font-mono text-[var(--ink)]">...</code>) di{" "}
-            <code className="font-mono text-[var(--ink)]">.env</code> / Vercel Environment Variables, lalu redeploy.
-          </div>
-        )}
-      </section>
-
-      {/* Kelola User Kasir */}
-      <section className="grid grid-cols-1 lg:grid-cols-[1fr_1.6fr] gap-4 mt-4 min-w-0">
-        <form
-          onSubmit={handleCreateCashier}
-          className="bg-[var(--card)] border border-[var(--line)] rounded-[20px] p-4 sm:px-5 sm:py-[18px] space-y-3.5 min-w-0"
-          style={{ boxShadow: "var(--sh)" }}
-        >
-          <h2 className="text-[16.5px] font-bold tracking-[-0.02em] text-[var(--ink)]">
-            Tambah akun staf (SM / Kasir)
-          </h2>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 min-w-0">
-            <FormField label="Role">
-              <select
-                value={newRole}
-                onChange={(e) => setNewRole(e.target.value as "CASHIER" | "SM")}
-                className="w-full min-w-0 min-h-[42px] border border-[var(--line)] bg-[var(--in)] text-[var(--ink)] rounded-[12px] px-3.5 py-2.5 text-[14px]"
-              >
-                <option value="CASHIER">Kasir</option>
-                <option value="SM">Store Manager (SM)</option>
-              </select>
-            </FormField>
-
-            <FormField label="Outlet">
-              <select
-                value={newBranchId}
-                onChange={(e) => setNewBranchId(e.target.value)}
-                className="w-full min-w-0 min-h-[42px] border border-[var(--line)] bg-[var(--in)] text-[var(--ink)] rounded-[12px] px-3.5 py-2.5 text-[14px]"
-              >
-                {outlets.map((o) => (
-                  <option key={o.id} value={o.id}>
-                    {o.name} {o.isActive ? "" : "(Nonaktif)"}
-                  </option>
-                ))}
-              </select>
-            </FormField>
-          </div>
-
-          <FormField label="Nama lengkap">
-            <input
-              type="text"
-              required
-              value={newName}
-              onChange={(e) => setNewName(e.target.value)}
-              placeholder="Kasir Shift Siang"
-              className="w-full min-w-0 min-h-[42px] border border-[var(--line)] bg-[var(--in)] text-[var(--ink)] rounded-[12px] px-3.5 py-2.5 text-[14px]"
-            />
-          </FormField>
-
-          <FormField label="Username">
-            <input
-              type="text"
-              required
-              value={newUsername}
-              onChange={(e) => setNewUsername(e.target.value)}
-              placeholder="kasir2"
-              className="w-full min-w-0 min-h-[42px] border border-[var(--line)] bg-[var(--in)] text-[var(--ink)] rounded-[12px] px-3.5 py-2.5 text-[14px]"
-            />
-          </FormField>
-
-          <FormField label="Password awal" hint="Minimal 6 karakter">
-            <input
-              type="password"
-              required
-              minLength={6}
-              value={newPassword}
-              onChange={(e) => setNewPassword(e.target.value)}
-              placeholder="••••••"
-              className="w-full min-w-0 min-h-[42px] border border-[var(--line)] bg-[var(--in)] text-[var(--ink)] rounded-[12px] px-3.5 py-2.5 text-[14px]"
-            />
-          </FormField>
-
-          <button
-            type="submit"
-            disabled={isPending}
-            className="w-full min-h-[44px] inline-flex items-center justify-center gap-2 bg-[var(--btn)] text-white rounded-[12px] py-3 px-4 text-[14px] font-semibold cursor-pointer disabled:opacity-50"
-          >
-            {isPending ? <Loader2 size={16} className="animate-spin" /> : <UserPlus size={16} />}
-            Buat akun staf
-          </button>
-        </form>
-
-        <div
-          className="bg-[var(--card)] border border-[var(--line)] rounded-[20px] p-4 sm:px-5 sm:py-[18px] min-w-0"
-          style={{ boxShadow: "var(--sh)" }}
-        >
-          <h2 className="text-[16.5px] font-bold tracking-[-0.02em] text-[var(--ink)] mb-3.5">
-            Daftar akun staf ({initialUsers.length})
-          </h2>
-
-          {/* Kartu Mobile Staf (< 640px) */}
-          <div className="sm:hidden space-y-2.5">
-            {initialUsers.length === 0 ? (
-              <p className="text-center text-[var(--mut)] py-6 text-[13px]">Belum ada akun staf.</p>
-            ) : (
-              initialUsers.map((u) => (
-                <div
-                  key={u.id}
-                  className="rounded-[16px] border border-[var(--line)] bg-[var(--in)] p-3.5 space-y-2.5"
-                >
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="min-w-0">
-                      <div className="font-semibold text-[14px] text-[var(--ink)] truncate">
-                        {u.name}
-                      </div>
-                      <div className="text-[12px] font-mono text-[var(--mut)] truncate">
-                        @{u.username} · {u.branch?.name ?? "Semua Outlet"}
-                      </div>
-                    </div>
-                    <div className="flex flex-wrap items-center justify-end gap-1.5 shrink-0">
-                      <StatusPill variant={u.role === "GM" ? "success" : u.role === "SM" ? "warn" : "neutral"}>
-                        {u.role === "GM" ? "GM" : u.role === "SM" ? "SM" : "Kasir"}
-                      </StatusPill>
-                      <StatusPill variant={u.isActive ? "success" : "danger"}>
-                        {u.isActive ? "Aktif" : "Nonaktif"}
-                      </StatusPill>
-                    </div>
-                  </div>
-
-                  <div className={u.role !== "GM" ? "pt-2 border-t border-[var(--line)]" : "pt-1 border-t border-[var(--line)]"}>
-                    {renderStaffActions(u)}
-                  </div>
-                </div>
-              ))
-            )}
-          </div>
-
-          <div className="hidden sm:block min-w-0">
-            <DataTable
-              columns={["Nama", "Username", "Role", "Outlet", "Status", "Aksi"]}
-              isEmpty={initialUsers.length === 0}
-              empty={<p className="text-center text-[var(--mut)] py-6">Belum ada akun staf.</p>}
-            >
-              {initialUsers.map((u) => (
-                <tr key={u.id}>
-                  <td className="px-3.5 py-3 font-medium text-[var(--ink)]">{u.name}</td>
-                  <td className="px-3.5 py-3 font-mono text-[13px] text-[var(--mut)]">
-                    {u.username}
-                  </td>
-                  <td className="px-3.5 py-3">
-                    <StatusPill variant={u.role === "GM" ? "success" : u.role === "SM" ? "warn" : "neutral"}>
-                      {u.role === "GM" ? "GM" : u.role === "SM" ? "SM" : "Kasir"}
-                    </StatusPill>
-                  </td>
-                  <td className="px-3.5 py-3 text-[12.5px] text-[var(--mut)]">
-                    {u.branch?.name ?? "Semua Outlet"}
-                  </td>
-                  <td className="px-3.5 py-3">
-                    <StatusPill variant={u.isActive ? "success" : "danger"}>
-                      {u.isActive ? "Aktif" : "Nonaktif"}
-                    </StatusPill>
-                  </td>
-                  <td className="px-3.5 py-3 whitespace-nowrap">
-                    {renderStaffActions(u)}
-                  </td>
-                </tr>
-              ))}
-            </DataTable>
-          </div>
-        </div>
-      </section>
-
-      {/* Keamanan Akun GM */}
-      <section className="mt-4">
-        <form
-          onSubmit={handleUpdateGmCredentials}
-          className="bg-[var(--card)] border border-[var(--line)] rounded-[20px] p-4 sm:px-5 sm:py-[18px] space-y-4 min-w-0"
-          style={{ boxShadow: "var(--sh)" }}
-        >
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
-            <div className="flex items-start gap-2 min-w-0">
-              <ShieldCheck size={18} className="text-[var(--brand)] shrink-0 mt-0.5" />
-              <div className="min-w-0">
-                <h2 className="text-[16.5px] font-bold tracking-[-0.02em] text-[var(--ink)]">
-                  Keamanan Akun GM
-                </h2>
-                <p className="text-[12.5px] text-[var(--mut)]">
-                  Ubah username atau sandi akun GM Anda sendiri. Setelah berhasil, sesi akan logout otomatis.
-                </p>
-              </div>
-            </div>
-            <span className="inline-flex items-center gap-1.5 font-mono text-[12.5px] font-semibold px-3 py-1.5 rounded-[10px] bg-[var(--in)] border border-[var(--line)] text-[var(--ink)] max-w-full break-all self-start sm:self-auto">
-              Username saat ini: {currentUsername}
-            </span>
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 min-w-0">
-            <FormField label="Sandi Saat Ini" hint="Wajib diisi untuk verifikasi keamanan">
-              <input
-                type="password"
-                required
-                value={gmCurrentPassword}
-                onChange={(e) => setGmCurrentPassword(e.target.value)}
-                placeholder="Masukkan sandi saat ini"
-                autoComplete="current-password"
-                className="w-full min-w-0 min-h-[42px] border border-[var(--line)] bg-[var(--in)] text-[var(--ink)] rounded-[12px] px-3.5 py-2.5 text-[14px]"
-              />
-            </FormField>
-
-            <FormField
-              label="Username Baru (Opsional)"
-              hint="Kosongkan jika tidak ingin mengubah username. Min. 3 karakter (a-z, 0-9, ., _, -)"
-            >
-              <input
-                type="text"
-                value={gmNewUsername}
-                onChange={(e) => setGmNewUsername(e.target.value)}
-                placeholder={currentUsername}
-                autoComplete="username"
-                className="w-full min-w-0 min-h-[42px] border border-[var(--line)] bg-[var(--in)] text-[var(--ink)] rounded-[12px] px-3.5 py-2.5 text-[14px]"
-              />
-            </FormField>
-
-            <FormField
-              label="Sandi Baru (Opsional, min. 8 karakter)"
-              hint="Kosongkan jika tidak ingin mengubah sandi. Tidak boleh memakai sandi default"
-            >
-              <input
-                type="password"
-                value={gmNewPassword}
-                onChange={(e) => setGmNewPassword(e.target.value)}
-                placeholder="Minimal 8 karakter"
-                autoComplete="new-password"
-                className="w-full min-w-0 min-h-[42px] border border-[var(--line)] bg-[var(--in)] text-[var(--ink)] rounded-[12px] px-3.5 py-2.5 text-[14px]"
-              />
-            </FormField>
-
-            <FormField label="Konfirmasi Sandi Baru" hint="Harus sama dengan sandi baru">
-              <input
-                type="password"
-                value={gmConfirmPassword}
-                onChange={(e) => setGmConfirmPassword(e.target.value)}
-                placeholder="Ulangi sandi baru"
-                autoComplete="new-password"
-                className="w-full min-w-0 min-h-[42px] border border-[var(--line)] bg-[var(--in)] text-[var(--ink)] rounded-[12px] px-3.5 py-2.5 text-[14px]"
-              />
-            </FormField>
-          </div>
-
-          <div className="flex justify-end pt-3 border-t border-[var(--line)]">
-            <button
-              type="submit"
-              disabled={isPending}
-              className="w-full sm:w-auto min-h-[44px] inline-flex items-center justify-center gap-2 bg-[var(--btn)] text-white rounded-[12px] px-5 py-2.5 text-[14px] font-semibold cursor-pointer disabled:opacity-50"
-            >
-              {isPending ? <Loader2 size={16} className="animate-spin" /> : <ShieldCheck size={16} />}
-              Simpan Kredensial GM
-            </button>
-          </div>
-        </form>
-      </section>
-
-      <Overlay
-        open={resetTarget !== null}
-        onClose={() => setResetTarget(null)}
-        busy={isPending}
-        title={`Ganti password ${lastReset?.name}`}
-        description={`Akun ${lastReset?.username} perlu masuk lagi memakai password baru.`}
-        footer={
-          <>
-            <button
-              type="button"
-              className={btnSecondary}
-              disabled={isPending}
-              onClick={() => setResetTarget(null)}
-            >
-              Batal
-            </button>
-            <button type="submit" form="form-reset-password" className={btnPrimary} disabled={isPending}>
-              {isPending && <Loader2 size={16} className="animate-spin" />}
-              Simpan password
-            </button>
-          </>
-        }
-      >
-        <form id="form-reset-password" onSubmit={handleResetPassword}>
-          <FormField label="Password baru" hint="Minimal 6 karakter">
-            <input
-              type="password"
-              required
-              minLength={6}
-              autoComplete="new-password"
-              value={resetPass}
-              onChange={(e) => setResetPass(e.target.value)}
-              className={inputClass}
-            />
-          </FormField>
-        </form>
-      </Overlay>
-
-      <ConfirmDialog
-        open={deleteTarget !== null}
-        onClose={() => setDeleteTarget(null)}
-        onConfirm={handleDeleteStaff}
-        busy={isPending}
-        danger
-        title={`Hapus akun ${lastDelete?.name}?`}
-        description={`Akun ${lastDelete?.role === "SM" ? "Store Manager" : "kasir"} ${lastDelete?.username} dihapus permanen dan tidak bisa dikembalikan.`}
-        confirmLabel="Ya, hapus permanen"
-      />
+          <ScopeChooser need="brand" reason="Aturan poin dan level berbeda untuk tiap Brand." />
+        ))}
+      {tab === "staf" && <StaffManager />}
+      {tab === "akun" && <AccountForm username={username} />}
     </div>
   );
 }
 
-function SmWhatsappPhoneControl({
-  outlet,
-  value,
-  isSaving,
-  disabled,
-  variant,
-  onChange,
-  onSave,
+function RulesForm({
+  brandId,
+  brandName,
+  initial,
 }: {
-  outlet: OutletOption;
-  value: string;
-  isSaving: boolean;
-  disabled: boolean;
-  variant: "mobile" | "desktop";
-  onChange: (nextValue: string) => void;
-  onSave: () => void;
+  brandId: string;
+  brandName: string;
+  initial: RuleValues;
 }) {
-  const isMobile = variant === "mobile";
+  const router = useRouter();
+  const [values, setValues] = useState(initial);
+  const [preview, setPreview] = useState<{
+    changes: SettingChange[];
+    up: number;
+    down: number;
+  } | null>(null);
+  const [confirmOpen, setConfirmOpen] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const dirty = RULE_FIELDS.some((f) => values[f.key] !== initial[f.key]);
 
-  const inputEl = (
-    <input
-      type="tel"
-      aria-label={
-        isMobile
-          ? `Nomor WhatsApp SM ${outlet.name} (mobile)`
-          : `Nomor WhatsApp SM ${outlet.name}`
+  async function askSave(e: React.FormEvent) {
+    e.preventDefault();
+    setBusy(true);
+    try {
+      const res = await previewRulesAction(brandId, values);
+      if (!res.success) {
+        toast.error(res.error);
+        return;
       }
-      value={value}
-      onChange={(e) => onChange(e.target.value)}
-      placeholder="Contoh: 081234567890"
-      className={`w-full min-w-0 border border-[var(--line)] text-[var(--ink)] rounded-[10px] px-3 py-2 text-[13.5px] font-mono ${
-        isMobile
-          ? "min-h-[42px] bg-[var(--card)]"
-          : "min-h-[40px] bg-[var(--in)]"
-      }`}
-    />
-  );
+      if (res.changes.length === 0) {
+        toast.info("Tidak ada aturan yang berubah.");
+        return;
+      }
+      setPreview(res);
+      setConfirmOpen(true);
+    } catch {
+      toast.error("Gagal memeriksa perubahan aturan");
+    } finally {
+      setBusy(false);
+    }
+  }
 
-  const saveButtonEl = (
-    <button
-      type="button"
-      onClick={onSave}
-      disabled={disabled}
-      className={`inline-flex items-center justify-center gap-1.5 min-h-[40px] bg-[var(--btn)] text-white rounded-[10px] px-3.5 py-2 font-semibold cursor-pointer disabled:opacity-50 ${
-        isMobile ? "w-full text-[13px]" : "text-[12.5px]"
-      }`}
-    >
-      {isSaving ? (
-        <Loader2 size={14} className="animate-spin" />
-      ) : (
-        <Save size={14} />
-      )}
-      Simpan
-    </button>
-  );
+  async function handleSave() {
+    setBusy(true);
+    try {
+      const res = await updateRulesAction(brandId, values);
+      if (!res.success) {
+        toast.error(res.error);
+        return;
+      }
+      toast.success(`Aturan poin ${brandName} disimpan.`);
+      setConfirmOpen(false);
+      router.refresh();
+    } catch {
+      toast.error("Gagal menyimpan aturan poin");
+    } finally {
+      setBusy(false);
+    }
+  }
 
-  if (isMobile) {
-    return (
-      <>
-        {inputEl}
-        {saveButtonEl}
-      </>
-    );
+  const moved = preview ? preview.up + preview.down : 0;
+  return (
+    <form onSubmit={askSave} className={cardClass}>
+      <LeaveGuard dirty={dirty} />
+      <div className="grid gap-x-8 gap-y-6 lg:grid-cols-3">
+        {(["Poin", "Penukaran", "Level Member"] as const).map((group) => (
+          <fieldset key={group} className="min-w-0 space-y-3.5">
+            <legend className="mb-3 text-[16px] font-bold tracking-[-0.02em]">{group}</legend>
+            {RULE_FIELDS.filter((f) => f.group === group).map((f) => (
+              <FormField key={f.key} label={f.label} hint={f.hint}>
+                <input
+                  type="number"
+                  inputMode="numeric"
+                  required
+                  min={f.min}
+                  step={1}
+                  value={values[f.key]}
+                  onChange={(e) => setValues({ ...values, [f.key]: e.target.value })}
+                  className={`${inputClass} tabular-nums ${
+                    values[f.key] !== initial[f.key] ? "border-[var(--brand)]!" : ""
+                  }`}
+                />
+              </FormField>
+            ))}
+          </fieldset>
+        ))}
+      </div>
+      <div className="mt-5 flex flex-wrap items-center justify-end gap-2 border-t border-[var(--line)] pt-4">
+        {dirty && (
+          <button
+            type="button"
+            className={btnSecondary}
+            disabled={busy}
+            onClick={() => setValues(initial)}
+          >
+            Kembalikan
+          </button>
+        )}
+        <button
+          type="submit"
+          className={`${btnPrimary} max-sm:flex-1`}
+          disabled={busy || !dirty}
+        >
+          {busy && <Loader2 size={16} className="animate-spin" />}
+          Simpan aturan
+        </button>
+      </div>
+
+      <ConfirmDialog
+        open={confirmOpen}
+        onClose={() => setConfirmOpen(false)}
+        onConfirm={handleSave}
+        busy={busy}
+        title={`Ubah aturan ${brandName}?`}
+        description="Berlaku mulai transaksi berikutnya. Saldo poin member tidak berubah."
+        confirmLabel="Ya, simpan"
+      >
+        {preview && (
+          <>
+            <dl className="divide-y divide-[var(--line)] rounded-[14px] bg-[var(--bg)] px-4">
+              {preview.changes.map((c) => (
+                <DetailRow key={c.key} label={settingLabel(c.key)}>
+                  <SettingMove change={c} />
+                </DetailRow>
+              ))}
+            </dl>
+            {preview.changes.some((c) => c.key === "level_gold_min" || c.key === "level_platinum_min") && (
+              <p
+                className={`mt-3 rounded-[14px] px-4 py-3 text-[13px] ${
+                  moved > 0 ? "bg-[var(--warnbg)] text-[var(--warn)]" : "bg-[var(--bg)]"
+                }`}
+              >
+                {moved > 0 ? (
+                  <>
+                    <b>{moved.toLocaleString("id-ID")} member</b> langsung berganti level:{" "}
+                    {preview.up.toLocaleString("id-ID")} naik,{" "}
+                    {preview.down.toLocaleString("id-ID")} turun.
+                  </>
+                ) : (
+                  "Tidak ada member yang berganti level."
+                )}
+              </p>
+            )}
+          </>
+        )}
+      </ConfirmDialog>
+    </form>
+  );
+}
+
+function AccountForm({ username }: { username: string }) {
+  const [data, setData] = useState<FormData | null>(null);
+  const [dirty, setDirty] = useState(false);
+  const [confirmOpen, setConfirmOpen] = useState(false);
+  const [busy, setBusy] = useState(false);
+
+  function askSave(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const next = new FormData(e.currentTarget);
+    const newUsername = String(next.get("newUsername")).trim().toLowerCase();
+    // Kosong berarti tidak diganti
+    if (newUsername === username) next.set("newUsername", "");
+    if (newUsername === username && !next.get("newPassword")) {
+      toast.info("Belum ada yang diubah.");
+      return;
+    }
+    if (next.get("newPassword") !== next.get("confirmPassword")) {
+      toast.error("Ulangi password baru dengan isi yang sama.");
+      return;
+    }
+    setData(next);
+    setConfirmOpen(true);
+  }
+
+  async function handleSave() {
+    if (!data) return;
+    setBusy(true);
+    try {
+      const res = await updateMyGmCredentials(data);
+      if (!res.success) {
+        toast.error(res.error || "Gagal menyimpan akun");
+        setConfirmOpen(false);
+        setBusy(false);
+        return;
+      }
+      setDirty(false);
+      await signOut({ callbackUrl: "/login?keluar=1" });
+    } catch {
+      toast.error("Gagal menyimpan akun");
+      setBusy(false);
+    }
   }
 
   return (
-    <>
-      <td className="px-3.5 py-3 min-w-[220px]">{inputEl}</td>
-      <td className="px-3.5 py-3 whitespace-nowrap">{saveButtonEl}</td>
-    </>
+    <form
+      onSubmit={askSave}
+      onReset={() => setDirty(false)}
+      onInput={(e) => {
+        const next = new FormData(e.currentTarget);
+        setDirty(
+          next.get("newUsername") !== username ||
+            ["currentPassword", "newPassword", "confirmPassword"].some((name) => next.get(name))
+        );
+      }}
+      className={`${cardClass} mx-auto max-w-[640px]`}
+    >
+      <LeaveGuard dirty={dirty} />
+      <div className="grid gap-4 sm:grid-cols-2">
+        <FormField label="Username" className="sm:col-span-2">
+          <input
+            name="newUsername"
+            required
+            defaultValue={username}
+            autoComplete="username"
+            autoCapitalize="none"
+            className={inputClass}
+          />
+        </FormField>
+        <FormField label="Password baru" hint="Kosongkan jika tidak diganti.">
+          <input
+            name="newPassword"
+            type="password"
+            minLength={8}
+            placeholder="Minimal 8 karakter"
+            autoComplete="new-password"
+            className={inputClass}
+          />
+        </FormField>
+        <FormField label="Ulangi password baru" hint="Harus sama persis.">
+          <input
+            name="confirmPassword"
+            type="password"
+            autoComplete="new-password"
+            className={inputClass}
+          />
+        </FormField>
+        <FormField
+          label="Password sekarang"
+          hint="Wajib diisi untuk menyimpan perubahan."
+          className="sm:col-span-2"
+        >
+          <input
+            name="currentPassword"
+            type="password"
+            required
+            autoComplete="current-password"
+            className={inputClass}
+          />
+        </FormField>
+      </div>
+      <div className="mt-5 flex justify-end gap-2 border-t border-[var(--line)] pt-4">
+        {dirty && (
+          <button type="reset" className={btnSecondary} disabled={busy}>
+            Kembalikan
+          </button>
+        )}
+        <button
+          type="submit"
+          className={`${btnPrimary} max-sm:flex-1`}
+          disabled={busy || !dirty}
+        >
+          Simpan akun
+        </button>
+      </div>
+      <ConfirmDialog
+        open={confirmOpen}
+        onClose={() => setConfirmOpen(false)}
+        onConfirm={handleSave}
+        busy={busy}
+        title="Simpan perubahan akun?"
+        description="Kamu akan keluar dari semua perangkat dan perlu masuk lagi dengan data baru."
+        confirmLabel="Ya, simpan"
+      />
+    </form>
   );
 }

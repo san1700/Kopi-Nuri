@@ -8,6 +8,7 @@ import {
 const GM_ONLY_ADMIN_PREFIXES = [
   "/admin/reward",
   "/admin/pengaturan",
+  "/admin/outlet",
   "/admin/whatsapp",
   "/admin/audit",
 ];
