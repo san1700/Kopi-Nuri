@@ -238,7 +238,7 @@ export function AuthSplitShell({
       </div>
 
       <div
-        className={`relative w-full ${
+        className={`page-enter relative w-full ${
           showMobileHero ? "md:max-w-[940px]" : "max-w-[940px]"
         }`}
       >

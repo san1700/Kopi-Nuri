@@ -10,7 +10,6 @@ import {
   Power,
   Trash2,
   RefreshCw,
-  Loader2,
   ShieldAlert,
   Store,
 } from "lucide-react";
@@ -28,6 +27,7 @@ import {
   formatMerchTypeLabel,
 } from "@/lib/reward-tiers";
 import { RewardFormModal } from "@/components/reward-form-modal";
+import { CardGridSkeleton } from "@/components/ui/skeleton";
 import { toast } from "sonner";
 import {
   PageHeader,
@@ -250,13 +250,7 @@ export default function AdminRewardPage() {
       </div>
 
       {loading ? (
-        <div
-          className="bg-[var(--card)] border border-[var(--line)] rounded-[20px] p-14 text-center text-[var(--mut)]"
-          style={{ boxShadow: "var(--sh)" }}
-        >
-          <Loader2 size={26} className="animate-spin mx-auto mb-2 text-[var(--brand)]" />
-          Memuat katalog reward...
-        </div>
+        <CardGridSkeleton />
       ) : filteredRewards.length === 0 ? (
         <div
           className="bg-[var(--card)] border border-[var(--line)] rounded-[20px] p-6"

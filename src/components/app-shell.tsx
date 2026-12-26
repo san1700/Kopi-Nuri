@@ -5,7 +5,10 @@ import Link from "next/link";
 import Image from "next/image";
 import { usePathname } from "next/navigation";
 import { signOut, useSession } from "next-auth/react";
+import { toast } from "sonner";
 import type { StaffRole } from "@/types/next-auth";
+import { GuideDialog } from "@/components/kasir/guide-dialog";
+import { ConfirmDialog } from "@/components/ui/overlay";
 import { PageHeaderProvider, usePageHeader } from "@/components/page-header-context";
 import {
   LayoutDashboard,
@@ -21,6 +24,7 @@ import {
   Menu,
   X,
   LogOut,
+  CircleHelp,
   PackageCheck,
   UserCog,
   ShieldCheck,
@@ -93,17 +97,17 @@ function getNavGroups(role: StaffRole): NavGroup[] {
 
   return [
     {
-      group: "Utama",
-      items: [
-        { label: "Riwayat poin", href: "/kasir/riwayat", icon: <History size={19} /> },
-      ],
-    },
-    {
       group: "Transaksi",
       items: [
         { label: "Kasir transaksi", href: "/kasir", icon: <ScanQrCode size={19} /> },
         { label: "Scan Voucher", href: "/kasir/voucher", icon: <TicketCheck size={19} /> },
         { label: "Tukar reward", href: "/kasir/tukar", icon: <Gift size={19} /> },
+      ],
+    },
+    {
+      group: "Data",
+      items: [
+        { label: "Riwayat poin", href: "/kasir/riwayat", icon: <History size={19} /> },
       ],
     },
   ];
@@ -134,6 +138,20 @@ function AppShellInner({
   const { data: session } = useSession();
   const pageHeader = usePageHeader();
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [logoutOpen, setLogoutOpen] = useState(false);
+  const [guideOpen, setGuideOpen] = useState(false);
+  const [loggingOut, setLoggingOut] = useState(false);
+
+  async function handleLogout() {
+    setLoggingOut(true);
+    try {
+      // Muat ulang penuh ke halaman login; toast sukses ditampilkan di sana
+      await signOut({ callbackUrl: "/login?keluar=1" });
+    } catch {
+      toast.error("Gagal keluar. Periksa koneksi, lalu coba lagi.");
+      setLoggingOut(false);
+    }
+  }
 
   const navGroups = getNavGroups(role);
   const navRef = useRef<HTMLElement | null>(null);
@@ -231,7 +249,7 @@ function AppShellInner({
     !mobileTabs.some((t) => t.href === activeHref);
 
   return (
-    <div className="min-h-screen grid grid-cols-1 lg:grid-cols-[260px_1fr] bg-[var(--bg)] lg:bg-[var(--side)] text-[var(--ink)]">
+    <div data-app-shell className="min-h-screen grid grid-cols-1 lg:grid-cols-[260px_1fr] bg-[var(--bg)] lg:bg-[var(--side)] text-[var(--ink)]">
       {sidebarOpen && (
         <div
           className="fixed inset-0 bg-black/50 z-30 lg:hidden"
@@ -241,8 +259,8 @@ function AppShellInner({
       )}
 
       <aside
-        className={`fixed inset-y-0 left-0 w-[270px] lg:w-[260px] lg:sticky lg:top-0 lg:h-screen z-40
-          bg-[var(--side)] text-[#CFE3D5] border-r border-white/[0.08] lg:border-r-0 px-3.5 lg:pl-3.5 lg:pr-0 py-5 flex flex-col gap-1 overflow-y-auto overflow-x-hidden
+        className={`fixed inset-y-0 left-0 w-[270px] lg:w-[262px] lg:sticky lg:top-0 lg:h-screen z-40
+          bg-[var(--side)] lg:bg-transparent text-[#CFE3D5] border-r border-white/[0.08] lg:border-r-0 px-3.5 lg:pl-3.5 lg:pr-0 py-5 flex flex-col gap-1 overflow-y-auto overflow-x-hidden
           transition-transform duration-200 lg:translate-x-0 ${
             sidebarOpen ? "translate-x-0" : "-translate-x-full"
           }`}
@@ -309,18 +327,18 @@ function AppShellInner({
               <svg
                 aria-hidden="true"
                 viewBox="0 0 24 24"
-                className="pointer-events-none hidden lg:block absolute right-0 -top-6 w-6 h-6 text-[var(--bg)]"
+                className="pointer-events-none hidden lg:block overflow-visible absolute right-0 -top-6 w-6 h-6 text-[var(--bg)]"
                 fill="currentColor"
               >
-                <path d="M 24 0 L 24 24 L 0 24 A 24 24 0 0 0 24 0 Z" />
+                <path d="M 24 0 L 27 0 L 27 27 L 0 27 L 0 24 A 24 24 0 0 0 24 0 Z" />
               </svg>
               <svg
                 aria-hidden="true"
                 viewBox="0 0 24 24"
-                className="pointer-events-none hidden lg:block absolute right-0 -bottom-6 w-6 h-6 text-[var(--bg)]"
+                className="pointer-events-none hidden lg:block overflow-visible absolute right-0 -bottom-6 w-6 h-6 text-[var(--bg)]"
                 fill="currentColor"
               >
-                <path d="M 0 0 L 24 0 L 24 24 A 24 24 0 0 0 0 0 Z" />
+                <path d="M 0 0 L 0 -3 L 27 -3 L 27 24 L 24 24 A 24 24 0 0 0 0 0 Z" />
               </svg>
             </div>
           )}
@@ -370,6 +388,20 @@ function AppShellInner({
         </nav>
 
         <div className="mt-auto pt-4 lg:mr-3.5">
+          {role !== "GM" && (
+            <button
+              type="button"
+              aria-haspopup="dialog"
+              onClick={() => {
+                setSidebarOpen(false);
+                setGuideOpen(true);
+              }}
+              className="mb-2 flex w-full min-h-[44px] items-center gap-3 rounded-full px-3.5 text-[13.5px] font-medium text-[#CFE3D5] transition-colors hover:bg-white/[0.08] hover:text-white cursor-pointer"
+            >
+              <CircleHelp size={18} strokeWidth={1.75} aria-hidden="true" />
+              Panduan kasir
+            </button>
+          )}
           <div className="flex items-center gap-2.5 p-2 rounded-[14px] bg-white/[0.06]">
             <div className="w-[34px] h-[34px] rounded-[10px] bg-[var(--olive)] text-[#10331F] grid place-items-center font-bold text-[14px] shrink-0">
               {initial}
@@ -384,7 +416,10 @@ function AppShellInner({
             </div>
             <button
               type="button"
-              onClick={() => signOut({ callbackUrl: "/login" })}
+              onClick={() => {
+                setSidebarOpen(false);
+                setLogoutOpen(true);
+              }}
               className="w-11 h-11 min-w-[44px] min-h-[44px] grid place-items-center rounded-[10px] text-[#CFE3D5] hover:bg-white/10 hover:text-white transition-colors shrink-0 cursor-pointer"
               title="Keluar"
               aria-label="Keluar"
@@ -395,8 +430,14 @@ function AppShellInner({
         </div>
       </aside>
 
-      <div className="min-w-0 flex flex-col bg-[var(--bg)] lg:my-3 lg:mr-3 lg:rounded-[26px] lg:border-y lg:border-r lg:border-white/10 lg:shadow-[0_18px_48px_rgba(0,0,0,0.28)] lg:overflow-clip">
-        <header className="sticky top-0 z-20 flex items-center justify-between gap-3 px-3.5 sm:px-5 lg:px-7 py-[5px] lg:py-3 bg-[var(--bg)]/90 backdrop-blur-md border-b border-[var(--line)] min-h-[54px] lg:min-h-[64px] lg:rounded-t-[26px]">
+      <div className="min-w-0 flex flex-col bg-[var(--bg)] lg:my-3 lg:mr-3 lg:rounded-[26px] lg:overflow-clip">
+        {/* Bingkai hijau tetap di tempat saat konten digulir. Bayangan tebal menutup sisi
+            luar sudut membulat; clip-path menjaga tab aktif di kiri tetap menyatu. */}
+        <div
+          aria-hidden="true"
+          className="hidden lg:block pointer-events-none fixed z-[21] top-3 right-3 bottom-3 left-[260px] rounded-[26px] shadow-[0_0_0_24px_var(--side)] [clip-path:inset(-14px_-14px_-14px_-1px)]"
+        />
+        <header className="sticky top-0 lg:top-3 z-20 flex items-center justify-between gap-3 px-3.5 sm:px-5 lg:px-7 py-[5px] lg:py-3 bg-[var(--bg)]/90 backdrop-blur-md border-b border-[var(--line)] min-h-[54px] lg:min-h-[64px] lg:rounded-t-[26px]">
           <div className="flex items-center gap-2.5 lg:gap-3 min-w-0 flex-1">
             <button
               type="button"
@@ -407,7 +448,10 @@ function AppShellInner({
               <Menu size={18} />
             </button>
             {pageHeader?.header && (
-              <div className="min-w-0 flex-1">
+              <div
+                key={pageHeader.header.title}
+                className="min-w-0 flex-1 title-enter"
+              >
                 <h1
                   className={
                     pageHeader.header.titleClassName ??
@@ -435,7 +479,7 @@ function AppShellInner({
 
         <main className="flex-1 px-3.5 sm:px-5 lg:px-7 pb-24 lg:pb-10 pt-3.5 lg:pt-5 max-w-[1280px] w-full">
           {pageHeader?.header?.subtitle && (
-            <p className="lg:hidden text-[12px] sm:text-[13px] font-normal leading-[1.4] text-[var(--mut)] mb-2.5">
+            <p className={`${role === "CASHIER" ? "hidden sm:block" : ""} lg:hidden text-[12px] sm:text-[13px] font-normal leading-[1.4] text-[var(--mut)] mb-2.5`}>
               {pageHeader.header.subtitle}
             </p>
           )}
@@ -443,7 +487,13 @@ function AppShellInner({
             ref={pageHeader?.setMobileActionsEl}
             className="flex lg:hidden flex-wrap items-center gap-2 mb-3.5 empty:hidden"
           />
-          {children}
+          {/* key = path: setiap pindah halaman, isi masuk dengan animasi */}
+          <div
+            key={pathname}
+            className="page-enter"
+          >
+            {children}
+          </div>
         </main>
 
         {/* Bottom Navigation Bar Mobile ala Aplikasi Native */}
@@ -497,6 +547,19 @@ function AppShellInner({
           </div>
         </nav>
       </div>
+
+      <GuideDialog open={guideOpen} onClose={() => setGuideOpen(false)} />
+
+      <ConfirmDialog
+        open={logoutOpen}
+        onClose={() => setLogoutOpen(false)}
+        onConfirm={handleLogout}
+        busy={loggingOut}
+        title="Keluar dari akun?"
+        description="Kamu perlu masuk lagi untuk memakai aplikasi."
+        confirmLabel="Ya, keluar"
+        danger
+      />
     </div>
   );
 }

@@ -11,7 +11,6 @@ import {
   Power,
   ChevronLeft,
   ChevronRight,
-  Loader2,
   RefreshCw,
 } from "lucide-react";
 import { getMembersList, toggleMemberActive } from "@/app/actions/member";
@@ -21,6 +20,7 @@ import { GmDrilldownView } from "@/components/admin/gm-drilldown-view";
 import { formatTanggal } from "@/lib/format";
 import { formatPhoneDisplay } from "@/lib/phone";
 import { MemberLevel } from "@/lib/points";
+import { TableSkeleton } from "@/components/ui/skeleton";
 import { toast } from "sonner";
 import {
   PageHeader,
@@ -205,13 +205,7 @@ function MemberTableSection({
         style={{ boxShadow: "var(--sh)" }}
       >
         {loading ? (
-          <div className="py-12 text-center text-[var(--mut)]">
-            <Loader2
-              size={24}
-              className="animate-spin mx-auto mb-2 text-[var(--brand)]"
-            />
-            Memuat data member...
-          </div>
+          <TableSkeleton columns={6} />
         ) : (
           <>
             {/* Tampilan Kartu Mobile (< 640px) */}
@@ -518,16 +512,9 @@ function AdminMemberContent() {
     return (
       <div>
         <PageHeader title="Data member" subtitle="Memuat sesi..." />
-        <div
-          className="bg-[var(--card)] border border-[var(--line)] rounded-[20px] py-14 text-center text-[var(--mut)]"
-          style={{ boxShadow: "var(--sh)" }}
-        >
-          <Loader2
-            size={24}
-            className="animate-spin mx-auto mb-2 text-[var(--brand)]"
-          />
-          Memuat data member...
-        </div>
+        <div className="bg-[var(--card)] border border-[var(--line)] rounded-[20px] p-4 sm:p-5 shadow-[var(--sh)]">
+<TableSkeleton columns={6} />
+</div>
       </div>
     );
   }
@@ -613,16 +600,9 @@ export default function AdminMemberPage() {
       fallback={
         <div>
           <PageHeader title="Data member" subtitle="Memuat data member..." />
-          <div
-            className="bg-[var(--card)] border border-[var(--line)] rounded-[20px] py-14 text-center text-[var(--mut)]"
-            style={{ boxShadow: "var(--sh)" }}
-          >
-            <Loader2
-              size={24}
-              className="animate-spin mx-auto mb-2 text-[var(--brand)]"
-            />
-            Memuat data member...
-          </div>
+          <div className="bg-[var(--card)] border border-[var(--line)] rounded-[20px] p-4 sm:p-5 shadow-[var(--sh)]">
+<TableSkeleton columns={6} />
+</div>
         </div>
       }
     >

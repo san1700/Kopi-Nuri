@@ -30,6 +30,8 @@ export interface CashierMemberProfile {
     dailyLimit: number;
     limitReached: boolean;
   };
+  /** Voucher yang belum dipakai, terbaru dulu (maksimal 3) */
+  readyVouchers: Array<{ voucherCode: string; rewardName: string }>;
 }
 
 /**
@@ -95,10 +97,16 @@ export async function findMemberForCashier(
     };
   }
 
-  const [balance, levelInfo, todayRedemption] = await Promise.all([
+  const [balance, levelInfo, todayRedemption, vouchers] = await Promise.all([
     getMemberBalance(member.id),
     getMemberLevelInfo(member.id, member.brandId),
     getMemberTodayRedemptionStatus(member.id, member.brandId),
+    prisma.redemption.findMany({
+      where: { memberId: member.id, status: "UNUSED" },
+      orderBy: { createdAt: "desc" },
+      take: 3,
+      select: { voucherCode: true, reward: { select: { name: true } } },
+    }),
   ]);
 
   return {
@@ -114,6 +122,10 @@ export async function findMemberForCashier(
       balance,
       levelInfo,
       todayRedemption,
+      readyVouchers: vouchers.map((v) => ({
+        voucherCode: v.voucherCode,
+        rewardName: v.reward.name,
+      })),
     },
   };
 }

@@ -13,7 +13,7 @@ import {
 } from "@/lib/points";
 import { getWibDayBounds, toWibDateString } from "@/lib/format";
 import { getSettingNumber, SETTING_KEYS } from "@/lib/settings";
-import type { LedgerType } from "@prisma/client";
+import type { LedgerType, Prisma } from "@prisma/client";
 
 export interface GmBrandCard {
   id: string;
@@ -97,7 +97,8 @@ export interface GetMembersParams {
 
 export interface GetLedgerParams {
   search?: string;
-  type?: LedgerType | "ALL";
+  /** Kosong = semua jenis mutasi. */
+  types?: LedgerType[];
   startDate?: string;
   endDate?: string;
   brandId?: string;
@@ -536,19 +537,16 @@ export async function queryMembersList(
 }
 
 /**
- * Query daftar mutasi poin (PointLedger) dengan scoping Brand/Outlet untuk Staff.
+ * Filter mutasi poin sesuai hak akses staf. Dipakai bersama oleh tabel dan ekspor
+ * supaya isi file selalu sama dengan yang difilter di layar.
  */
-export async function queryLedgerList(
+export function buildLedgerWhere(
   user: AuthenticatedStaff,
   params: GetLedgerParams
-) {
+): Prisma.PointLedgerWhereInput {
   const search = params.search?.trim();
-  const type = params.type && params.type !== "ALL" ? params.type : undefined;
-  const page = Math.max(1, params.page || 1);
-  const limit = Math.min(50, Math.max(1, params.limit || 15));
-  const skip = (page - 1) * limit;
 
-  const where: Record<string, unknown> = {};
+  const where: Prisma.PointLedgerWhereInput = {};
 
   if (user.role === "GM") {
     if (params.brandId && params.brandId !== "ALL") {
@@ -562,8 +560,8 @@ export async function queryLedgerList(
     where.branchId = resolveBranchScope(user, params.branchId);
   }
 
-  if (type) {
-    where.type = type;
+  if (params.types?.length) {
+    where.type = { in: params.types };
   }
 
   if (search) {
@@ -577,7 +575,7 @@ export async function queryLedgerList(
   }
 
   if (params.startDate || params.endDate) {
-    const createdAtFilter: Record<string, Date> = {};
+    const createdAtFilter: { gte?: Date; lte?: Date } = {};
     if (params.startDate) {
       const ymd = /^\d{4}-\d{2}-\d{2}$/.test(params.startDate)
         ? params.startDate
@@ -593,11 +591,26 @@ export async function queryLedgerList(
     where.createdAt = createdAtFilter;
   }
 
+  return where;
+}
+
+/**
+ * Query daftar mutasi poin (PointLedger) dengan scoping Brand/Outlet untuk Staff.
+ */
+export async function queryLedgerList(
+  user: AuthenticatedStaff,
+  params: GetLedgerParams
+) {
+  const page = Math.max(1, params.page || 1);
+  const limit = Math.min(100, Math.max(1, params.limit || 15));
+  const skip = (page - 1) * limit;
+  const where = buildLedgerWhere(user, params);
+
   const [totalCount, items] = await Promise.all([
     prisma.pointLedger.count({ where }),
     prisma.pointLedger.findMany({
       where,
-      orderBy: { createdAt: "desc" },
+      orderBy: [{ createdAt: "desc" }, { id: "desc" }],
       skip,
       take: limit,
       include: {
@@ -622,6 +635,8 @@ export async function queryLedgerList(
             id: true,
             amount: true,
             shift: true,
+            isVoided: true,
+            voidReason: true,
           },
         },
         redemption: {
@@ -629,6 +644,8 @@ export async function queryLedgerList(
             id: true,
             voucherCode: true,
             status: true,
+            shift: true,
+            usedAt: true,
             cancelledAt: true,
             cancelReason: true,
             reward: {

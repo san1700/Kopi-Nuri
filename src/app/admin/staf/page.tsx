@@ -8,6 +8,7 @@ import {
   toggleCashierStatus,
   resetCashierPassword,
 } from "@/app/actions/pengaturan";
+import { TableSkeleton } from "@/components/ui/skeleton";
 import { toast } from "sonner";
 import {
   PageHeader,
@@ -208,10 +209,7 @@ export default function AdminStafPage() {
           </h2>
 
           {loading ? (
-            <div className="py-10 text-center text-[var(--mut)]">
-              <Loader2 size={24} className="animate-spin mx-auto mb-2 text-[var(--brand)]" />
-              Memuat daftar kasir...
-            </div>
+            <TableSkeleton columns={5} />
           ) : (
             <>
               {/* Tampilan Kartu Mobile (< 640px) */}

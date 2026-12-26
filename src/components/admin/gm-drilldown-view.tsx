@@ -7,11 +7,11 @@ import {
   Building2,
   ChevronRight,
   History,
-  Loader2,
   Store,
   Trophy,
   Users,
 } from "lucide-react";
+import { CardGridSkeleton, TableSkeleton } from "@/components/ui/skeleton";
 import { toast } from "sonner";
 import {
   getGmBrandCards,
@@ -264,16 +264,7 @@ export function GmDrilldownView({
         />
 
         {loadingBrands ? (
-          <div
-            className="bg-[var(--card)] border border-[var(--line)] rounded-[20px] py-14 text-center text-[var(--mut)]"
-            style={{ boxShadow: "var(--sh)" }}
-          >
-            <Loader2
-              size={24}
-              className="animate-spin mx-auto mb-2 text-[var(--brand)]"
-            />
-            Memuat kartu Brand...
-          </div>
+          <CardGridSkeleton />
         ) : brandCards.length === 0 ? (
           <div
             className="bg-[var(--card)] border border-[var(--line)] rounded-[20px] p-6"
@@ -394,16 +385,7 @@ export function GmDrilldownView({
         </nav>
 
         {loadingOutlets ? (
-          <div
-            className="bg-[var(--card)] border border-[var(--line)] rounded-[20px] py-14 text-center text-[var(--mut)]"
-            style={{ boxShadow: "var(--sh)" }}
-          >
-            <Loader2
-              size={24}
-              className="animate-spin mx-auto mb-2 text-[var(--brand)]"
-            />
-            Memuat kartu Outlet...
-          </div>
+          <CardGridSkeleton />
         ) : !outletData || outletData.outlets.length === 0 ? (
           <div
             className="bg-[var(--card)] border border-[var(--line)] rounded-[20px] p-6"
@@ -555,16 +537,9 @@ export function GmDrilldownView({
 
       {/* Ringkasan Total Member + Top 10 Member */}
       {loadingSummary ? (
-        <div
-          className="bg-[var(--card)] border border-[var(--line)] rounded-[20px] py-10 text-center text-[var(--mut)] mb-4"
-          style={{ boxShadow: "var(--sh)" }}
-        >
-          <Loader2
-            size={22}
-            className="animate-spin mx-auto mb-2 text-[var(--brand)]"
-          />
-          Memuat ringkasan & Top 10 Member...
-        </div>
+        <div className="bg-[var(--card)] border border-[var(--line)] rounded-[20px] p-4 sm:p-5 shadow-[var(--sh)]">
+<TableSkeleton columns={4} />
+</div>
       ) : outletSummary ? (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 mb-4">
           <div className="lg:col-span-4 min-w-0 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-1 gap-4">

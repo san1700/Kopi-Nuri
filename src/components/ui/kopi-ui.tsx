@@ -138,7 +138,7 @@ export function EmptyState({
   action?: React.ReactNode;
 }) {
   return (
-    <div className="text-center text-[var(--mut)] py-8 px-3">
+    <div className="text-center text-[var(--mut)] py-5 sm:py-8 px-3">
       <div className="w-[52px] h-[52px] rounded-[16px] bg-[var(--mint)] text-[var(--brand)] grid place-items-center mx-auto mb-3">
         {icon}
       </div>
@@ -261,7 +261,7 @@ export function FilterChips<T extends string>({
   onChange: (value: T) => void;
 }) {
   return (
-    <div className="flex flex-wrap gap-1.5">
+    <div className="flex gap-1.5 max-sm:-mx-1 max-sm:overflow-x-auto max-sm:px-1 [scrollbar-width:none] sm:flex-wrap">
       {options.map((opt) => {
         const active = opt.value === value;
         return (
@@ -270,7 +270,7 @@ export function FilterChips<T extends string>({
             type="button"
             aria-pressed={active}
             onClick={() => onChange(opt.value)}
-            className={`inline-flex items-center justify-center min-h-[36px] sm:min-h-0 text-[12px] leading-4 font-medium px-3.5 py-1.5 sm:px-3 sm:py-1 rounded-full whitespace-nowrap transition-colors cursor-pointer ${
+            className={`inline-flex shrink-0 items-center justify-center min-h-[36px] sm:min-h-0 text-[12px] leading-4 font-medium px-3.5 py-1.5 sm:px-3 sm:py-1 rounded-full whitespace-nowrap transition-colors cursor-pointer ${
               active
                 ? "bg-[var(--btn)] text-white"
                 : "bg-[var(--bg)] text-[var(--mut)] hover:text-[var(--ink)]"

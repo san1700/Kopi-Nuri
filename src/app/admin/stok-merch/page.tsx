@@ -5,7 +5,6 @@ import { MerchType } from "@prisma/client";
 import {
   PackageCheck,
   Save,
-  Loader2,
   RefreshCw,
   Shirt,
   Tag,
@@ -17,6 +16,7 @@ import {
   groupMerchItemsByType,
   type MerchTypeGroup,
 } from "@/lib/reward-tiers";
+import { ListSkeleton } from "@/components/ui/skeleton";
 import { toast } from "sonner";
 import {
   PageHeader,
@@ -261,13 +261,9 @@ export default function AdminStokMerchPage() {
       />
 
       {loading ? (
-        <div
-          className="bg-[var(--card)] border border-[var(--line)] rounded-[20px] p-12 text-center text-[var(--mut)]"
-          style={{ boxShadow: "var(--sh)" }}
-        >
-          <Loader2 size={24} className="animate-spin mx-auto mb-2 text-[var(--brand)]" />
-          Memuat daftar merchandise...
-        </div>
+        <div className="bg-[var(--card)] border border-[var(--line)] rounded-[20px] p-4 sm:p-5 shadow-[var(--sh)]">
+<ListSkeleton />
+</div>
       ) : (
         <div className="space-y-8">
           {displayGroups.map((group) => (
