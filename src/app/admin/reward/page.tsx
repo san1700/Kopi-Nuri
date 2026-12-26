@@ -27,6 +27,7 @@ import {
   formatMerchTypeLabel,
 } from "@/lib/reward-tiers";
 import { RewardFormModal } from "@/components/reward-form-modal";
+import { ConfirmDialog, useLast } from "@/components/ui/overlay";
 import { CardGridSkeleton } from "@/components/ui/skeleton";
 import { toast } from "sonner";
 import {
@@ -138,6 +139,9 @@ export default function AdminRewardPage() {
     return loadData();
   }, [loadData]);
 
+  const [deleteTarget, setDeleteTarget] = useState<RewardItem | null>(null);
+  const lastDelete = useLast(deleteTarget);
+
   async function handleToggle(reward: RewardItem) {
     setActionId(reward.id);
     try {
@@ -154,11 +158,11 @@ export default function AdminRewardPage() {
   }
 
   async function handleDelete(reward: RewardItem) {
-    if (!confirm(`Hapus permanen reward "${reward.name}"?`)) return;
     setActionId(reward.id);
     try {
       await deleteReward(reward.id);
       toast.success(`Reward "${reward.name}" berhasil dihapus`);
+      setDeleteTarget(null);
       loadData();
     } catch (err: unknown) {
       toast.error(err instanceof Error ? err.message : "Gagal menghapus reward");
@@ -365,7 +369,7 @@ export default function AdminRewardPage() {
                   </button>
                   <button
                     type="button"
-                    onClick={() => handleDelete(r)}
+                    onClick={() => setDeleteTarget(r)}
                     disabled={actionId === r.id}
                     className="min-w-[40px] min-h-[40px] sm:min-w-0 sm:min-h-0 p-2.5 sm:p-2 inline-flex items-center justify-center rounded-[10px] text-[var(--mut)] hover:text-[var(--bad)] hover:bg-[var(--badbg)] cursor-pointer"
                     title="Hapus Reward"
@@ -379,6 +383,17 @@ export default function AdminRewardPage() {
           ))}
         </div>
       )}
+
+      <ConfirmDialog
+        open={deleteTarget !== null}
+        onClose={() => setDeleteTarget(null)}
+        onConfirm={() => deleteTarget && handleDelete(deleteTarget)}
+        busy={deleteTarget !== null && actionId === deleteTarget.id}
+        danger
+        title={`Hapus ${lastDelete?.name}?`}
+        description="Reward hilang dari katalog dan tidak bisa dikembalikan."
+        confirmLabel="Ya, hapus"
+      />
 
       {formModalOpen && (
         <RewardFormModal

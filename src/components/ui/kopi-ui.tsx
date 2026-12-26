@@ -155,7 +155,7 @@ export function DataTable({
   empty,
   isEmpty,
 }: {
-  columns: string[];
+  columns: React.ReactNode[];
   children: React.ReactNode;
   empty?: React.ReactNode;
   isEmpty?: boolean;

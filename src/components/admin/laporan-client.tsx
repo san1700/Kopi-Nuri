@@ -1,833 +1,1055 @@
 "use client";
 
-import { useState, useTransition } from "react";
-import { useRouter } from "next/navigation";
-import { formatRupiah } from "@/lib/format";
-import { voidTransaction } from "@/app/actions/transaction";
+import { useEffect, useState, type ReactNode } from "react";
+import type { Shift, VoucherStatus } from "@prisma/client";
+import { Ban, Download, FileSpreadsheet, Gift, RefreshCw, WalletCards } from "lucide-react";
 import { toast } from "sonner";
-import type { LaporanRepeatVisitData } from "@/app/actions/laporan";
-import type { RepeatVisitAlertStatus } from "@/lib/outlet-metrics";
 import {
-  FileSpreadsheet,
-  Download,
-  Search,
-  Ban,
-  Loader2,
-  X,
-  AlertTriangle,
-  AlertCircle,
-  CheckCircle2,
-} from "lucide-react";
+  getReportRedemptions,
+  getReportSummary,
+  getReportTransactions,
+} from "@/app/actions/laporan";
+import { voidTransaction } from "@/app/actions/transaction";
+import { downloadCsv } from "@/lib/download-csv";
+import { formatRupiah, formatTanggalWaktu } from "@/lib/format";
+import type {
+  ReportFilter,
+  ReportListParams,
+  ReportRedemption,
+  ReportSummary,
+  ReportTransaction,
+} from "@/lib/laporan";
+import { formatPhoneDisplay } from "@/lib/phone";
+import { BUNDLE_SLOT_LABELS } from "@/lib/reward-tiers";
+import { RepeatVisitAlertBanner } from "@/components/admin/repeat-visit-banner";
 import {
-  PageHeader,
-  DataTable,
-  StatusPill,
-  EmptyState,
-  FormField,
-  FilterChips,
-} from "@/components/ui/kopi-ui";
+  BulkBar,
+  CheckGroup,
+  ClearFilters,
+  DEFAULT_PAGE_SIZE,
+  DetailRow,
+  FilterButton,
+  FilterChip,
+  FilterOverlay,
+  Pager,
+  PeriodChip,
+  PeriodFields,
+  RowCheckbox,
+  SHIFT_LABEL,
+  SHIFT_OPTIONS,
+  SearchBox,
+  SelectAll,
+  SortHeader,
+  bulkBtn,
+  cardClass,
+  inputClass,
+  orderedPeriod,
+  periodLabel,
+  toggled,
+  type Period,
+} from "@/components/ui/data-tools";
+import { DataTable, EmptyState, PageHeader, SegmentedControl, StatusPill } from "@/components/ui/kopi-ui";
+import {
+  ConfirmDialog,
+  Overlay,
+  btnDanger,
+  btnPrimary,
+  btnSecondary,
+} from "@/components/ui/overlay";
+import { ListSkeleton, TableSkeleton } from "@/components/ui/skeleton";
+import { useDebounced, useServerData } from "@/components/ui/use-server-data";
 
-interface LaporanProps {
-  data: {
-    role: "GM" | "SM" | "CASHIER";
-    brands: Array<{ id: string; name: string; isActive: boolean }>;
-    outlets: Array<{ id: string; name: string; brandId: string; isActive: boolean }>;
-    filters: {
-      from: string;
-      to: string;
-      shift: string;
-      brandId: string;
-      branchId: string;
-    };
-    shiftSummary: Record<
-      "PAGI" | "SIANG" | "MALAM",
-      { count: number; omzet: number; points: number }
-    >;
-    transactions: Array<{
-      id: string;
-      shift: "PAGI" | "SIANG" | "MALAM";
-      amount: number;
-      pointsEarned: number;
-      isVoided: boolean;
-      voidedAt: string | Date | null;
-      voidReason: string | null;
-      voidedBy?: { name: string } | null;
-      createdAt: string | Date;
-      member: { code: string; name: string };
-      cashier: { name: string };
-    }>;
-    ledgerEntries: Array<{
-      id: string;
-      type: "EARN" | "REDEEM" | "BONUS" | "ADJUST";
-      points: number;
-      note: string | null;
-      createdAt: string | Date;
-      member: { code: string; name: string };
-      transaction: { shift: string } | null;
-      createdBy: { name: string } | null;
-    }>;
-    redemptions?: Array<{
-      id: string;
-      voucherCode: string;
-      pointsSpent: number;
-      status: "UNUSED" | "USED" | "CANCELLED";
-      shift: "PAGI" | "SIANG" | "MALAM" | null;
-      createdAt: string | Date;
-      cancelReason: string | null;
-      member: { code: string; name: string };
-      reward: { id: string; name: string; kind: string; category: string | null };
-      items: Array<{
-        slot: string;
-        reward: { id: string; name: string; category: string | null };
-      }>;
-    }>;
-    redemptionShiftSummary?: Record<
-      "PAGI" | "SIANG" | "MALAM" | "UNSPECIFIED",
-      { count: number; pointsSpent: number }
-    >;
-    redemptionByItem?: Array<{
-      rewardId: string;
-      name: string;
-      category: string | null;
-      singleCount: number;
-      bundleCount: number;
-      totalCount: number;
-      byShift: Record<"PAGI" | "SIANG" | "MALAM", number>;
-    }>;
-    repeatVisitReport?: LaporanRepeatVisitData | null;
+type Kind = "transactions" | "redemptions";
+type Row = ReportTransaction | ReportRedemption;
+type TxStatus = "ACTIVE" | "VOID";
+
+interface Filter extends Period {
+  shifts: Shift[];
+  txStatus: TxStatus[];
+  cashierIds: string[];
+  voucherStatus: VoucherStatus[];
+}
+
+const TX_STATUS_OPTIONS = [
+  { value: "ACTIVE", label: "Aktif" },
+  { value: "VOID", label: "Void" },
+] as const;
+const VOUCHER_OPTIONS = [
+  { value: "USED", label: "Selesai" },
+  { value: "UNUSED", label: "Belum dipakai" },
+  { value: "CANCELLED", label: "Dibatalkan" },
+] as const;
+const VOUCHER_PILL = {
+  USED: "success",
+  UNUSED: "warn",
+  CANCELLED: "danger",
+} as const;
+const labelOf = (options: ReadonlyArray<{ value: string; label: string }>, value: string) =>
+  options.find((o) => o.value === value)?.label ?? value;
+
+const NOUN: Record<Kind, string> = { transactions: "transaksi", redemptions: "penukaran" };
+const isTx = (row: Row): row is ReportTransaction => "amount" in row;
+
+const shortDateTime = new Intl.DateTimeFormat("id-ID", {
+  day: "numeric",
+  month: "short",
+  hour: "2-digit",
+  minute: "2-digit",
+  timeZone: "Asia/Jakarta",
+});
+
+function loadRows({ kind, ...params }: ReportListParams & { kind: Kind }): Promise<{
+  items: Row[];
+  totalCount: number;
+}> {
+  return kind === "transactions" ? getReportTransactions(params) : getReportRedemptions(params);
+}
+
+/** Hanya filter milik tab yang sedang dibuka yang dikirim. */
+function toParams(kind: Kind, f: Filter): ReportFilter {
+  return {
+    ...orderedPeriod(f),
+    shifts: f.shifts,
+    ...(kind === "transactions"
+      ? { txStatus: f.txStatus, cashierIds: f.cashierIds }
+      : { voucherStatus: f.voucherStatus }),
   };
 }
 
-const ALERT_THEME: Record<
-  RepeatVisitAlertStatus,
-  {
-    pillVariant: "danger" | "warn" | "success";
-    badgeLabel: string;
-    borderClass: string;
-    softBgClass: string;
-    accentTextClass: string;
-    barClass: string;
-    dotClass: string;
-    headline: string;
+function RowStatus({ row }: { row: Row }) {
+  if (isTx(row)) {
+    return (
+      <StatusPill variant={row.isVoided ? "danger" : "success"}>
+        {row.isVoided ? "Void" : "Aktif"}
+      </StatusPill>
+    );
   }
-> = {
-  RED: {
-    pillVariant: "danger",
-    badgeLabel: "Merah (0–2)",
-    borderClass: "border-[var(--bad)]/40",
-    softBgClass: "bg-[var(--badbg)]",
-    accentTextClass: "text-[var(--bad)]",
-    barClass: "bg-[var(--bad)]",
-    dotClass: "bg-[var(--bad)]",
-    headline: "Kunjungan ulang hari ini masih di bawah target",
-  },
-  YELLOW: {
-    pillVariant: "warn",
-    badgeLabel: "Kuning (3–4)",
-    borderClass: "border-[var(--warn)]/40",
-    softBgClass: "bg-[var(--warnbg)]",
-    accentTextClass: "text-[var(--warn)]",
-    barClass: "bg-[var(--warn)]",
-    dotClass: "bg-[var(--warn)]",
-    headline: "Mendekati target kunjungan ulang harian",
-  },
-  GREEN: {
-    pillVariant: "success",
-    badgeLabel: "Hijau (≥ 5)",
-    borderClass: "border-[var(--brand)]/40",
-    softBgClass: "bg-[var(--mint)]",
-    accentTextClass: "text-[var(--brand)]",
-    barClass: "bg-[var(--brand)]",
-    dotClass: "bg-[var(--brand)]",
-    headline: "Target kunjungan ulang harian tercapai",
-  },
-};
-
-function formatShortDateId(yyyyMmDd: string): string {
-  const [y, m, d] = yyyyMmDd.split("-").map(Number);
-  if (!y || !m || !d) return yyyyMmDd;
-  return new Date(Date.UTC(y, m - 1, d)).toLocaleDateString("id-ID", {
-    day: "2-digit",
-    month: "short",
-    timeZone: "UTC",
-  });
-}
-
-function RepeatVisitAlertBanner({ report }: { report: LaporanRepeatVisitData }) {
-  const { today, periodDays, greenDaysCount, branchName } = report;
-  const theme = ALERT_THEME[today.status];
-  const progressPct = Math.min(100, Math.round((today.count / today.target) * 100));
-  const remaining = Math.max(0, today.target - today.count);
-  const recentPeriodDays = periodDays.slice(-14);
-
-  const guidance =
-    today.status === "GREEN"
-      ? `Selamat! Sudah ada ${today.count} member yang kembali bertransaksi hari ini (minimal ${today.target}/hari).`
-      : today.status === "YELLOW"
-        ? `Butuh ${remaining} member kembali lagi hari ini agar status outlet menjadi Hijau.`
-        : `Baru ${today.count} dari ${today.target} target member kembali hari ini. Dorong staf untuk mengajak pelanggan lama mampir kembali.`;
-
-  const StatusIcon =
-    today.status === "GREEN"
-      ? CheckCircle2
-      : today.status === "YELLOW"
-        ? AlertCircle
-        : AlertTriangle;
-
   return (
-    <section
-      aria-label="Peringatan Kunjungan Ulang Member"
-      className={`bg-[var(--card)] border ${theme.borderClass} rounded-[20px] p-4 sm:px-5 sm:py-4 mt-4 min-w-0`}
-      style={{ boxShadow: "var(--sh)" }}
-    >
-      <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
-        <div className="flex items-start gap-3.5 min-w-0">
-          <div
-            className={`w-11 h-11 rounded-[14px] ${theme.softBgClass} ${theme.accentTextClass} grid place-items-center shrink-0`}
-          >
-            <StatusIcon size={22} />
-          </div>
-          <div className="min-w-0 space-y-1">
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="text-[12px] font-semibold uppercase tracking-wide text-[var(--mut)]">
-                Target Kunjungan Ulang Harian • {branchName}
-              </span>
-              <StatusPill variant={theme.pillVariant}>
-                <span className={`w-2 h-2 rounded-full ${theme.dotClass}`} />
-                {theme.badgeLabel}
-              </StatusPill>
-            </div>
-            <h2 className="text-[16.5px] font-bold tracking-[-0.015em] text-[var(--ink)]">
-              {theme.headline}
-            </h2>
-            <p className="text-[13px] text-[var(--mut)] leading-relaxed">{guidance}</p>
-          </div>
-        </div>
-
-        <div className="w-full lg:w-auto lg:min-w-[260px] rounded-[14px] bg-[var(--in)] border border-[var(--line)] px-4 py-3 shrink-0">
-          <div className="flex items-baseline justify-between gap-3">
-            <span className="text-[12px] font-medium text-[var(--mut)]">
-              Hari ini ({formatShortDateId(today.date)})
-            </span>
-            <span className="text-[11.5px] text-[var(--mut)]">Target {today.target}/hari</span>
-          </div>
-          <div className="flex items-baseline gap-1.5 mt-1">
-            <span className={`text-[28px] font-bold leading-none tabular-nums ${theme.accentTextClass}`}>
-              {today.count}
-            </span>
-            <span className="text-[13.5px] font-semibold text-[var(--mut)] tabular-nums">
-              / {today.target} member kembali
-            </span>
-          </div>
-          <div className="w-full h-2 rounded-full bg-[var(--card)] border border-[var(--line)] overflow-hidden mt-2.5">
-            <div
-              className={`h-full rounded-full transition-all ${theme.barClass}`}
-              style={{ width: `${progressPct}%` }}
-            />
-          </div>
-        </div>
-      </div>
-
-      {recentPeriodDays.length > 0 && (
-        <div className="mt-4 pt-3.5 border-t border-[var(--line)] flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5">
-          <div className="flex flex-wrap items-center gap-1.5">
-            <span className="text-[12px] font-medium text-[var(--mut)] mr-1">
-              Status harian periode:
-            </span>
-            {recentPeriodDays.map((day) => {
-              const dayTheme = ALERT_THEME[day.status];
-              return (
-                <span
-                  key={day.date}
-                  title={`${day.date}: ${day.count} member kembali (${day.label})`}
-                  className={`inline-flex items-center gap-1.5 text-[11.5px] font-semibold px-2.5 py-1 rounded-full border ${dayTheme.borderClass} ${dayTheme.softBgClass} ${dayTheme.accentTextClass} tabular-nums`}
-                >
-                  <span className={`w-1.5 h-1.5 rounded-full ${dayTheme.dotClass}`} />
-                  {formatShortDateId(day.date)}: {day.count}
-                </span>
-              );
-            })}
-          </div>
-          <div className="text-[12px] text-[var(--mut)] shrink-0 tabular-nums">
-            Hari Hijau periode ini:{" "}
-            <b className="text-[var(--ink)]">
-              {greenDaysCount} / {periodDays.length} hari
-            </b>
-          </div>
-        </div>
-      )}
-    </section>
+    <StatusPill variant={VOUCHER_PILL[row.status]}>
+      {labelOf(VOUCHER_OPTIONS, row.status)}
+    </StatusPill>
   );
 }
 
-export function LaporanClient({ data }: LaporanProps) {
-  const router = useRouter();
-  const [from, setFrom] = useState(data.filters.from);
-  const [to, setTo] = useState(data.filters.to);
-  const [shift, setShift] = useState(data.filters.shift);
-  const [brandId, setBrandId] = useState(data.filters.brandId || "ALL");
-  const [branchId, setBranchId] = useState(data.filters.branchId || "ALL");
-  const [tab, setTab] = useState<"transactions" | "ledger" | "redemptions">("transactions");
-  const [voidTarget, setVoidTarget] = useState<{
-    id: string;
-    memberName: string;
-    amount: number;
-    pointsEarned: number;
-  } | null>(null);
+export function LaporanClient({
+  isGM,
+  brands,
+  outlets,
+  initial,
+}: {
+  isGM: boolean;
+  brands: Array<{ id: string; name: string }>;
+  outlets: Array<{ id: string; name: string; brandId: string }>;
+  initial: Period & { shifts: Shift[]; brandId: string; branchId: string };
+}) {
+  const [kind, setKind] = useState<Kind>("transactions");
+  const [filter, setFilter] = useState<Filter>({
+    startDate: initial.startDate,
+    endDate: initial.endDate,
+    shifts: initial.shifts,
+    txStatus: [],
+    cashierIds: [],
+    voucherStatus: [],
+  });
+  const [brandId, setBrandId] = useState(initial.brandId);
+  const [branchId, setBranchId] = useState(initial.branchId);
+  const scope = { brandId: brandId || undefined, branchId: branchId || undefined };
+
+  const [search, setSearch] = useState("");
+  const debouncedSearch = useDebounced(search);
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(DEFAULT_PAGE_SIZE);
+  const [sort, setSort] = useState<{ by: "createdAt" | "amount"; dir: "asc" | "desc" }>({
+    by: "createdAt",
+    dir: "desc",
+  });
+  const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
+
+  const [filterOpen, setFilterOpen] = useState(false);
+  const [detail, setDetail] = useState<Row | null>(null);
+  const [detailOpen, setDetailOpen] = useState(false);
+  const [voidOpen, setVoidOpen] = useState(false);
   const [voidReason, setVoidReason] = useState("");
-  const [isPendingVoid, startVoidTransition] = useTransition();
+  const [voiding, setVoiding] = useState(false);
+  const [exportMode, setExportMode] = useState<"all" | "selected">("all");
+  const [exportOpen, setExportOpen] = useState(false);
+  const [exporting, setExporting] = useState(false);
 
-  const isGM = data.role === "GM";
+  const params = { ...toParams(kind, filter), ...scope, search: debouncedSearch };
+  const list = useServerData(
+    loadRows,
+    {
+      ...params,
+      kind,
+      page,
+      limit: pageSize,
+      sort: kind === "transactions" ? sort.by : "createdAt",
+      dir: sort.dir,
+    },
+    "Gagal memuat laporan"
+  );
+  const summary = useServerData(
+    getReportSummary,
+    { ...orderedPeriod(filter), shifts: filter.shifts, ...scope },
+    "Gagal memuat rekap"
+  );
 
-  function handleVoidSubmit(e: React.FormEvent) {
-    e.preventDefault();
-    if (!voidTarget) return;
-    if (voidReason.trim().length < 3) {
-      toast.error("Alasan pembatalan wajib diisi (minimal 3 karakter)");
-      return;
-    }
+  const rows = list.data?.items ?? [];
+  const totalCount = list.data?.totalCount ?? 0;
+  const loading = list.loading;
+  const cashiers = summary.data?.cashiers ?? [];
 
-    startVoidTransition(async () => {
-      try {
-        await voidTransaction({
-          transactionId: voidTarget.id,
-          reason: voidReason.trim(),
-        });
-        toast.success("Transaksi berhasil dibatalkan (void), omzet & poin telah dikembalikan");
-        setVoidTarget(null);
-        setVoidReason("");
-        router.refresh();
-      } catch (err: unknown) {
-        toast.error(err instanceof Error ? err.message : "Gagal membatalkan transaksi");
+  // Filter utama disimpan di URL supaya tetap ada saat halaman dimuat ulang
+  const url = new URLSearchParams({
+    from: filter.startDate,
+    to: filter.endDate,
+    ...(filter.shifts.length ? { shift: filter.shifts.join(",") } : {}),
+    ...(brandId ? { brandId } : {}),
+    ...(branchId ? { branchId } : {}),
+  }).toString();
+  useEffect(() => {
+    window.history.replaceState(null, "", `?${url}`);
+  }, [url]);
+
+  /** Isi tabel berubah: kembali ke halaman 1 dan lepas pilihan yang tidak lagi tampil. */
+  function resetView() {
+    setPage(1);
+    setSelected(new Set());
+  }
+  function applyFilter(next: Filter) {
+    setFilter(next);
+    resetView();
+  }
+  function changeKind(next: Kind) {
+    setKind(next);
+    setSort({ by: "createdAt", dir: "desc" });
+    resetView();
+  }
+  function sortBy(by: "createdAt" | "amount") {
+    setSort({ by, dir: sort.by === by && sort.dir === "desc" ? "asc" : "desc" });
+    resetView();
+  }
+  function reload() {
+    setSelected(new Set());
+    list.reload();
+    summary.reload();
+  }
+  function openDetail(row: Row) {
+    setDetail(row);
+    setDetailOpen(true);
+  }
+  function openExport(mode: "all" | "selected") {
+    setExportMode(mode);
+    setExportOpen(true);
+  }
+
+  async function handleVoid() {
+    if (!detail) return;
+    setVoiding(true);
+    try {
+      const res = await voidTransaction({ transactionId: detail.id, reason: voidReason.trim() });
+      if (!res.success) {
+        toast.error(res.error);
+        return;
       }
-    });
-  }
-  const visibleOutlets =
-    brandId !== "ALL"
-      ? data.outlets.filter((o) => o.brandId === brandId)
-      : data.outlets;
-
-  function applyFilter(e: React.FormEvent) {
-    e.preventDefault();
-    const params = new URLSearchParams({ from, to, shift });
-    if (isGM) {
-      if (brandId !== "ALL") params.set("brandId", brandId);
-      if (branchId !== "ALL") params.set("branchId", branchId);
+      toast.success("Transaksi di-void. Poin member sudah ditarik kembali.");
+      setVoidOpen(false);
+      reload();
+    } catch {
+      toast.error("Gagal membatalkan transaksi");
+    } finally {
+      setVoiding(false);
     }
-    router.push(`/admin/laporan?${params.toString()}`);
   }
 
-  function exportCsv(type: "transactions" | "ledger") {
-    const params = new URLSearchParams({ type, from, to, shift });
-    if (isGM) {
-      if (brandId !== "ALL") params.set("brandId", brandId);
-      if (branchId !== "ALL") params.set("branchId", branchId);
+  async function handleExport() {
+    setExporting(true);
+    try {
+      const count = await downloadCsv("/api/laporan/export", {
+        kind,
+        ...params,
+        ...(exportMode === "selected" ? { ids: [...selected] } : {}),
+      });
+      toast.success(`${count.toLocaleString("id-ID")} baris ${NOUN[kind]} diekspor.`);
+      setExportOpen(false);
+      if (exportMode === "selected") setSelected(new Set());
+    } catch (err: unknown) {
+      toast.error(err instanceof Error ? err.message : "Gagal mengekspor laporan");
+    } finally {
+      setExporting(false);
     }
-    const link = document.createElement("a");
-    link.href = `/api/admin/export?${params.toString()}`;
-    link.download = "";
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
   }
 
-  function shiftPill(s: string) {
-    if (s === "SIANG") return <StatusPill variant="warn">Siang</StatusPill>;
-    if (s === "PAGI") return <StatusPill variant="success">Pagi</StatusPill>;
-    return <StatusPill variant="neutral">Malam</StatusPill>;
-  }
+  const chips: Array<{ key: string; label: string; next: Filter }> = [
+    ...filter.shifts.map((x) => ({
+      key: x,
+      label: `Shift ${SHIFT_LABEL[x]}`,
+      next: { ...filter, shifts: filter.shifts.filter((y) => y !== x) },
+    })),
+    ...(kind === "transactions"
+      ? [
+          ...filter.txStatus.map((x) => ({
+            key: x,
+            label: labelOf(TX_STATUS_OPTIONS, x),
+            next: { ...filter, txStatus: filter.txStatus.filter((y) => y !== x) },
+          })),
+          ...filter.cashierIds.map((x) => ({
+            key: x,
+            label: cashiers.find((c) => c.id === x)?.name ?? "Kasir",
+            next: { ...filter, cashierIds: filter.cashierIds.filter((y) => y !== x) },
+          })),
+        ]
+      : filter.voucherStatus.map((x) => ({
+          key: x,
+          label: labelOf(VOUCHER_OPTIONS, x),
+          next: { ...filter, voucherStatus: filter.voucherStatus.filter((y) => y !== x) },
+        }))),
+  ];
+
+  const empty = (
+    <EmptyState
+      icon={<FileSpreadsheet size={24} />}
+      title={`Tidak ada ${NOUN[kind]} yang cocok`}
+      description="Ubah pencarian, filter, atau periodenya."
+    />
+  );
+  const exportCount = exportMode === "selected" ? selected.size : totalCount;
 
   return (
     <div>
       <PageHeader
-        title="Laporan & export"
-        subtitle="Rekap shift, void transaksi & export CSV"
-        actions={
-          <>
-            <button
-              type="button"
-              onClick={() => exportCsv("transactions")}
-              className="w-full sm:w-auto inline-flex items-center justify-center gap-2 bg-[var(--btn)] text-white rounded-[12px] px-4 py-2.5 min-h-[40px] text-[13.5px] sm:text-[14px] font-semibold cursor-pointer hover:opacity-95"
-            >
-              <Download size={16} />
-              Export transaksi (CSV)
-            </button>
-            <button
-              type="button"
-              onClick={() => exportCsv("ledger")}
-              className="w-full sm:w-auto inline-flex items-center justify-center gap-2 bg-[var(--side)] text-white rounded-[12px] px-4 py-2.5 min-h-[40px] text-[13.5px] sm:text-[14px] font-semibold cursor-pointer hover:opacity-95"
-            >
-              <Download size={16} />
-              Export riwayat poin (CSV)
-            </button>
-          </>
-        }
+        title="Laporan"
+        subtitle={isGM ? "Transaksi & penukaran lintas outlet" : "Transaksi & penukaran outlet ini"}
       />
 
-      {/* Filter Bar */}
-      <form
-        onSubmit={applyFilter}
-        className="bg-[var(--card)] border border-[var(--line)] rounded-[20px] p-4 sm:px-5 sm:py-4 min-w-0"
-        style={{ boxShadow: "var(--sh)" }}
-      >
-        <div className="flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-end gap-3">
-          <FormField label="Dari tanggal" className="w-full sm:w-auto flex-1 min-w-0 sm:min-w-[155px]">
-            <input
-              type="date"
-              value={from}
-              onChange={(e) => setFrom(e.target.value)}
-              className="w-full min-w-0 min-h-[42px] border border-[var(--line)] bg-[var(--in)] text-[var(--ink)] rounded-[12px] px-3.5 py-2.5 text-[14px]"
-            />
-          </FormField>
-
-          <FormField label="Sampai tanggal" className="w-full sm:w-auto flex-1 min-w-0 sm:min-w-[155px]">
-            <input
-              type="date"
-              value={to}
-              onChange={(e) => setTo(e.target.value)}
-              className="w-full min-w-0 min-h-[42px] border border-[var(--line)] bg-[var(--in)] text-[var(--ink)] rounded-[12px] px-3.5 py-2.5 text-[14px]"
-            />
-          </FormField>
-
-          <FormField label="Shift" className="w-full sm:w-auto flex-1 min-w-0 sm:min-w-[155px]">
+      {isGM && (
+        <div className={`${cardClass} mb-4 grid gap-3 sm:grid-cols-2`}>
+          <label className="grid gap-1.5 text-[13px] font-medium">
+            Brand
             <select
-              value={shift}
-              onChange={(e) => setShift(e.target.value)}
-              className="w-full min-w-0 min-h-[42px] border border-[var(--line)] bg-[var(--in)] text-[var(--ink)] rounded-[12px] px-3.5 py-2.5 text-[14px]"
+              value={brandId}
+              onChange={(e) => {
+                setBrandId(e.target.value);
+                setBranchId("");
+                applyFilter({ ...filter, cashierIds: [] });
+              }}
+              className={inputClass}
             >
-              <option value="ALL">Semua shift</option>
-              <option value="PAGI">Pagi (06–14)</option>
-              <option value="SIANG">Siang (14–22)</option>
-              <option value="MALAM">Malam (22–06)</option>
+              <option value="">Semua brand</option>
+              {brands.map((b) => (
+                <option key={b.id} value={b.id}>
+                  {b.name}
+                </option>
+              ))}
             </select>
-          </FormField>
-
-          {isGM && (
-            <>
-              <FormField label="Brand" className="w-full sm:w-auto flex-1 min-w-0 sm:min-w-[165px]">
-                <select
-                  value={brandId}
-                  onChange={(e) => {
-                    setBrandId(e.target.value);
-                    setBranchId("ALL");
-                  }}
-                  className="w-full min-w-0 min-h-[42px] border border-[var(--line)] bg-[var(--in)] text-[var(--ink)] rounded-[12px] px-3.5 py-2.5 text-[14px]"
-                >
-                  <option value="ALL">Semua brand</option>
-                  {data.brands.map((b) => (
-                    <option key={b.id} value={b.id}>
-                      {b.name}
-                    </option>
-                  ))}
-                </select>
-              </FormField>
-              <FormField label="Outlet" className="w-full sm:w-auto flex-1 min-w-0 sm:min-w-[165px]">
-                <select
-                  value={branchId}
-                  onChange={(e) => setBranchId(e.target.value)}
-                  className="w-full min-w-0 min-h-[42px] border border-[var(--line)] bg-[var(--in)] text-[var(--ink)] rounded-[12px] px-3.5 py-2.5 text-[14px]"
-                >
-                  <option value="ALL">Semua outlet</option>
-                  {visibleOutlets.map((o) => (
-                    <option key={o.id} value={o.id}>
-                      {o.name}
-                    </option>
-                  ))}
-                </select>
-              </FormField>
-            </>
-          )}
-
-          <button
-            type="submit"
-            className="w-full sm:w-auto inline-flex items-center justify-center gap-2 bg-[var(--btn)] text-white rounded-[12px] px-4 py-2.5 min-h-[42px] text-[14px] font-semibold cursor-pointer shrink-0"
-          >
-            <Search size={16} />
-            Terapkan filter
-          </button>
+          </label>
+          <label className="grid gap-1.5 text-[13px] font-medium">
+            Outlet
+            <select
+              value={branchId}
+              onChange={(e) => {
+                setBranchId(e.target.value);
+                applyFilter({ ...filter, cashierIds: [] });
+              }}
+              className={inputClass}
+            >
+              <option value="">Semua outlet</option>
+              {outlets
+                .filter((o) => !brandId || o.brandId === brandId)
+                .map((o) => (
+                  <option key={o.id} value={o.id}>
+                    {o.name}
+                  </option>
+                ))}
+            </select>
+          </label>
         </div>
-      </form>
-
-      {data.repeatVisitReport && (
-        <RepeatVisitAlertBanner report={data.repeatVisitReport} />
       )}
 
-      {/* 3 Kartu Ringkasan Per Shift */}
-      <section className="grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-4 mt-4">
-        {(["PAGI", "SIANG", "MALAM"] as const).map((s) => {
-          const item = data.shiftSummary[s];
-          return (
-            <div
-              key={s}
-              className="bg-[var(--card)] border border-[var(--line)] rounded-[20px] p-4 sm:px-5 sm:py-[18px] min-w-0"
-              style={{ boxShadow: "var(--sh)" }}
-            >
-              <div className="flex flex-wrap items-center justify-between gap-1 text-[var(--mut)] text-[13px] font-medium">
-                <span>Shift {s.toLowerCase()}</span>
-                <span className="text-[11.5px] font-normal">{item.count} transaksi</span>
-              </div>
-              <div
-                className="text-[24px] sm:text-[20px] md:text-[23px] xl:text-[29px] font-bold tracking-[-0.025em] leading-[1.15] mt-2 mb-1 text-[var(--ink)] tabular-nums truncate"
-                title={formatRupiah(item.omzet)}
-              >
-                {formatRupiah(item.omzet)}
-              </div>
-              <div className="text-[11.5px] font-normal text-[var(--mut)]">
-                Poin diberikan: <span className="font-semibold text-[var(--ink)]">{item.points} poin</span>
-              </div>
-            </div>
-          );
-        })}
-      </section>
-
-      {/* Tab Transaksi / Riwayat Poin */}
-      <div
-        className="bg-[var(--card)] border border-[var(--line)] rounded-[20px] p-4 sm:px-5 sm:py-[18px] mt-4 min-w-0"
-        style={{ boxShadow: "var(--sh)" }}
-      >
-        <div className="mb-3.5">
-          <FilterChips
-            value={tab}
-            onChange={setTab}
-            options={[
-              { label: `Transaksi (${data.transactions.length})`, value: "transactions" },
-              { label: `Riwayat poin (${data.ledgerEntries.length})`, value: "ledger" },
-              { label: `Penukaran reward (${data.redemptions?.length ?? 0})`, value: "redemptions" },
-            ]}
-          />
-        </div>
-
-        {tab === "transactions" ? (
-          <DataTable
-            columns={
-              isGM
-                ? ["Waktu", "Shift", "Member", "Kasir", "Nominal", "Poin", "Status"]
-                : ["Waktu", "Shift", "Member", "Kasir", "Nominal", "Poin", "Status", "Aksi"]
-            }
-            isEmpty={data.transactions.length === 0}
-            empty={
-              <EmptyState
-                icon={<FileSpreadsheet size={24} />}
-                title="Tidak ada transaksi"
-                description="Tidak ada transaksi pada rentang tanggal dan shift ini."
-              />
-            }
-          >
-            {data.transactions.map((tx) => (
-              <tr key={tx.id} className={tx.isVoided ? "opacity-65" : undefined}>
-                <td className="px-3.5 py-3 text-[13px] text-[var(--mut)] whitespace-nowrap">
-                  {new Date(tx.createdAt).toLocaleString("id-ID", {
-                    day: "2-digit",
-                    month: "short",
-                    year: "numeric",
-                    hour: "2-digit",
-                    minute: "2-digit",
-                  })}
-                </td>
-                <td className="px-3.5 py-3">{shiftPill(tx.shift)}</td>
-                <td className="px-3.5 py-3 font-medium text-[var(--ink)]">
-                  {tx.member.name}{" "}
-                  <span className="text-[12px] font-mono text-[var(--mut)]">
-                    ({tx.member.code})
-                  </span>
-                  {tx.isVoided && tx.voidReason && (
-                    <div className="text-[11.5px] text-[var(--bad)] mt-0.5">
-                      Alasan void: {tx.voidReason}
-                    </div>
-                  )}
-                </td>
-                <td className="px-3.5 py-3 text-[13px] text-[var(--mut)]">
-                  {tx.cashier.name}
-                </td>
-                <td
-                  className={`px-3.5 py-3 font-semibold whitespace-nowrap ${
-                    tx.isVoided ? "line-through text-[var(--mut)]" : "text-[var(--ink)]"
-                  }`}
-                >
-                  {formatRupiah(tx.amount)}
-                </td>
-                <td
-                  className={`px-3.5 py-3 font-bold whitespace-nowrap ${
-                    tx.isVoided ? "line-through text-[var(--mut)]" : "text-[var(--brand)]"
-                  }`}
-                >
-                  +{tx.pointsEarned}
-                </td>
-                <td className="px-3.5 py-3">
-                  {tx.isVoided ? (
-                    <StatusPill variant="danger">VOID</StatusPill>
-                  ) : (
-                    <StatusPill variant="success">Aktif</StatusPill>
-                  )}
-                </td>
-                {!isGM && (
-                  <td className="px-3.5 py-3">
-                    {!tx.isVoided ? (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setVoidTarget({
-                            id: tx.id,
-                            memberName: tx.member.name,
-                            amount: tx.amount,
-                            pointsEarned: tx.pointsEarned,
-                          });
-                          setVoidReason("");
-                        }}
-                        className="inline-flex items-center justify-center gap-1.5 min-h-[40px] px-3 py-2 rounded-[10px] border border-[var(--bad)]/30 bg-[var(--badbg)] text-[var(--bad)] text-[12px] font-semibold hover:opacity-90 cursor-pointer whitespace-nowrap"
-                      >
-                        <Ban size={13} />
-                        Void
-                      </button>
-                    ) : (
-                      <span className="text-[11.5px] text-[var(--mut)]">Dibatalkan</span>
-                    )}
-                  </td>
-                )}
-              </tr>
-            ))}
-          </DataTable>
-        ) : tab === "ledger" ? (
-          <DataTable
-            columns={["Waktu", "Member", "Tipe", "Catatan", "Poin"]}
-            isEmpty={data.ledgerEntries.length === 0}
-            empty={
-              <EmptyState
-                icon={<FileSpreadsheet size={24} />}
-                title="Tidak ada riwayat poin"
-                description="Tidak ada mutasi poin pada rentang tanggal ini."
-              />
-            }
-          >
-            {data.ledgerEntries.map((row) => (
-              <tr key={row.id}>
-                <td className="px-3.5 py-3 text-[13px] text-[var(--mut)] whitespace-nowrap">
-                  {new Date(row.createdAt).toLocaleString("id-ID", {
-                    day: "2-digit",
-                    month: "short",
-                    year: "numeric",
-                    hour: "2-digit",
-                    minute: "2-digit",
-                  })}
-                </td>
-                <td className="px-3.5 py-3 font-medium text-[var(--ink)]">
-                  {row.member.name}{" "}
-                  <span className="text-[12px] font-mono text-[var(--mut)]">
-                    ({row.member.code})
-                  </span>
-                </td>
-                <td className="px-3.5 py-3 text-[13px] font-semibold">{row.type}</td>
-                <td className="px-3.5 py-3 text-[13px] text-[var(--mut)]">
-                  {row.note || "—"}
-                </td>
-                <td
-                  className={`px-3.5 py-3 font-bold whitespace-nowrap ${
-                    row.points >= 0 ? "text-[var(--brand)]" : "text-[var(--bad)]"
-                  }`}
-                >
-                  {row.points >= 0 ? "+" : ""}
-                  {row.points}
-                </td>
-              </tr>
-            ))}
-          </DataTable>
-        ) : (
-          <div className="space-y-6 min-w-0">
-            {/* Ringkasan Penukaran Per Shift */}
-            {data.redemptionShiftSummary && (
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                {(["PAGI", "SIANG", "MALAM"] as const).map((s) => {
-                  const rs = data.redemptionShiftSummary![s];
-                  return (
-                    <div
-                      key={s}
-                      className="rounded-[14px] bg-[var(--in)] border border-[var(--line)] px-4 py-3 min-w-0"
-                    >
-                      <div className="flex flex-wrap items-center justify-between gap-1 text-[12px] font-medium text-[var(--mut)]">
-                        <span>Penukaran Shift {s.toLowerCase()}</span>
-                        <span className="font-semibold text-[var(--ink)]">{rs.count} voucher</span>
-                      </div>
-                      <div className="text-[21px] font-bold tracking-[-0.02em] text-[var(--ink)] mt-1 tabular-nums">
-                        {rs.pointsSpent.toLocaleString("id-ID")} poin
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            )}
-
-            {/* Tabel Agregasi Per Item yang Dipilih & Per Shift */}
-            <div className="min-w-0">
-              <h3 className="text-[16.5px] font-bold tracking-[-0.02em] text-[var(--ink)] mb-2">
-                Jumlah Penukaran per Item Dipilih &amp; per Shift (Aktif)
-              </h3>
-              <DataTable
-                columns={["Item Dipilih", "Kategori", "Tunggal", "Dari Paket", "Total", "Pagi / Siang / Malam"]}
-                isEmpty={(data.redemptionByItem?.length ?? 0) === 0}
-                empty={
-                  <EmptyState
-                    icon={<FileSpreadsheet size={24} />}
-                    title="Belum ada item penukaran"
-                    description="Belum ada penukaran reward aktif pada rentang tanggal & shift ini."
-                  />
-                }
-              >
-                {(data.redemptionByItem ?? []).map((it) => (
-                  <tr key={it.rewardId}>
-                    <td className="px-3.5 py-3 font-semibold text-[var(--ink)]">{it.name}</td>
-                    <td className="px-3.5 py-3 text-[12.5px] text-[var(--mut)]">{it.category ?? "—"}</td>
-                    <td className="px-3.5 py-3 tabular-nums">{it.singleCount}</td>
-                    <td className="px-3.5 py-3 tabular-nums">{it.bundleCount}</td>
-                    <td className="px-3.5 py-3 font-bold text-[var(--brand)] tabular-nums">
-                      {it.totalCount}
-                    </td>
-                    <td className="px-3.5 py-3 text-[12.5px] text-[var(--mut)] tabular-nums">
-                      {it.byShift.PAGI} / {it.byShift.SIANG} / {it.byShift.MALAM}
-                    </td>
-                  </tr>
-                ))}
-              </DataTable>
-            </div>
-
-            {/* Tabel Detail Penukaran */}
-            <div className="min-w-0">
-              <h3 className="text-[16.5px] font-bold tracking-[-0.02em] text-[var(--ink)] mb-2">
-                Daftar Penukaran &amp; Isi Paket
-              </h3>
-              <DataTable
-                columns={["Waktu", "Shift", "Member", "Reward & Isi Paket", "Poin", "Status"]}
-                isEmpty={(data.redemptions?.length ?? 0) === 0}
-                empty={
-                  <EmptyState
-                    icon={<FileSpreadsheet size={24} />}
-                    title="Tidak ada data penukaran"
-                    description="Belum ada penukaran pada rentang tanggal ini."
-                  />
-                }
-              >
-                {(data.redemptions ?? []).map((r) => (
-                  <tr key={r.id}>
-                    <td className="px-3.5 py-3 text-[13px] text-[var(--mut)] whitespace-nowrap">
-                      {new Date(r.createdAt).toLocaleString("id-ID", {
-                        day: "2-digit",
-                        month: "short",
-                        year: "numeric",
-                        hour: "2-digit",
-                        minute: "2-digit",
-                      })}
-                    </td>
-                    <td className="px-3.5 py-3">{r.shift ? shiftPill(r.shift) : "—"}</td>
-                    <td className="px-3.5 py-3 font-medium text-[var(--ink)]">
-                      {r.member.name}{" "}
-                      <span className="text-[12px] font-mono text-[var(--mut)]">
-                        ({r.member.code})
-                      </span>
-                    </td>
-                    <td className="px-3.5 py-3 text-[13px]">
-                      <b className="text-[var(--ink)]">{r.reward.name}</b>{" "}
-                      <span className="font-mono text-[11.5px] text-[var(--mut)]">
-                        ({r.voucherCode})
-                      </span>
-                      {r.items && r.items.length > 0 && (
-                        <div className="text-[12px] text-[var(--brand)] mt-0.5">
-                          Isi: {r.items.map((it) => it.reward.name).join(" + ")}
-                        </div>
-                      )}
-                      {r.cancelReason && (
-                        <div className="text-[11.5px] text-[var(--bad)] mt-0.5">
-                          Alasan batal: {r.cancelReason}
-                        </div>
-                      )}
-                    </td>
-                    <td className="px-3.5 py-3 font-bold text-[var(--bad)] whitespace-nowrap tabular-nums">
-                      -{r.pointsSpent}
-                    </td>
-                    <td className="px-3.5 py-3">
-                      {r.status === "CANCELLED" ? (
-                        <StatusPill variant="danger">Dibatalkan</StatusPill>
-                      ) : r.status === "USED" ? (
-                        <StatusPill variant="success">Selesai</StatusPill>
-                      ) : (
-                        <StatusPill variant="warn">Belum dipakai</StatusPill>
-                      )}
-                    </td>
-                  </tr>
-                ))}
-              </DataTable>
-            </div>
-          </div>
-        )}
+      <div className="mb-3.5">
+        <SegmentedControl
+          value={kind}
+          onChange={changeKind}
+          options={[
+            { value: "transactions", label: "Transaksi" },
+            { value: "redemptions", label: "Penukaran" },
+          ]}
+        />
       </div>
 
-      {voidTarget && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-3 min-[380px]:p-4 bg-black/60 backdrop-blur-xs">
-          <form
-            onSubmit={handleVoidSubmit}
-            className="bg-[var(--card)] border border-[var(--line)] rounded-[20px] max-w-md w-full p-4 min-[380px]:p-5 space-y-4 max-h-[90dvh] overflow-y-auto"
-            style={{ boxShadow: "var(--sh)" }}
+      {summary.data?.repeatVisit && <RepeatVisitAlertBanner report={summary.data.repeatVisit} />}
+
+      <ShiftRecap
+        kind={kind}
+        summary={summary.data}
+        loading={summary.loading}
+        period={periodLabel(filter)}
+      />
+
+      <div className={`${cardClass} mt-4`}>
+        <div className="flex items-center gap-2 sm:flex-wrap sm:gap-2.5">
+          <SearchBox
+            value={search}
+            onChange={(next) => {
+              setSearch(next);
+              resetView();
+            }}
+            label={`Cari ${NOUN[kind]}`}
+            placeholder={
+              kind === "transactions" ? "Cari member / kode / HP" : "Cari member / voucher / reward"
+            }
+          />
+          <FilterButton count={chips.length} onClick={() => setFilterOpen(true)} />
+          <button
+            type="button"
+            onClick={reload}
+            disabled={loading}
+            aria-label="Segarkan"
+            title="Segarkan"
+            className={`${btnSecondary} px-3! max-sm:hidden sm:ml-auto`}
           >
-            <div className="flex items-center justify-between gap-2">
-              <h3 className="text-[16px] font-bold text-[var(--ink)]">
-                Void Transaksi Belanja
-              </h3>
-              <button
-                type="button"
-                aria-label="Tutup dialog void"
-                onClick={() => setVoidTarget(null)}
-                className="w-10 h-10 min-w-[40px] min-h-[40px] flex items-center justify-center rounded-lg text-[var(--mut)] hover:text-[var(--ink)] hover:bg-[var(--in)] cursor-pointer shrink-0"
-              >
-                <X size={18} />
-              </button>
-            </div>
-
-            <div className="rounded-[12px] bg-[var(--in)] border border-[var(--line)] p-3 text-[13px] space-y-1">
-              <div>
-                Member: <b>{voidTarget.memberName}</b>
-              </div>
-              <div>
-                Nominal yang dibatalkan: <b>{formatRupiah(voidTarget.amount)}</b>
-              </div>
-              <div>
-                Poin ditarik kembali: <b className="text-[var(--bad)]">-{voidTarget.pointsEarned} poin</b>
-              </div>
-            </div>
-
-            <FormField
-              label="Alasan pembatalan (wajib)"
-              hint="Minimal 3 karakter, akan tercatat di Log Audit"
-            >
-              <textarea
-                required
-                minLength={3}
-                rows={3}
-                value={voidReason}
-                onChange={(e) => setVoidReason(e.target.value)}
-                placeholder="Contoh: Kasir salah ketik nominal Rp500.000 seharusnya Rp50.000"
-                className="w-full border border-[var(--line)] bg-[var(--in)] text-[var(--ink)] rounded-[12px] px-3.5 py-2.5 text-[13.5px]"
-              />
-            </FormField>
-
-            <div className="flex flex-col-reverse sm:flex-row sm:justify-end gap-2 pt-2">
-              <button
-                type="button"
-                disabled={isPendingVoid}
-                onClick={() => setVoidTarget(null)}
-                className="w-full sm:w-auto min-h-[42px] px-4 py-2 rounded-[12px] border border-[var(--line)] text-[13.5px] font-semibold text-[var(--ink)] cursor-pointer"
-              >
-                Batal
-              </button>
-              <button
-                type="submit"
-                disabled={isPendingVoid}
-                className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 min-h-[42px] px-4 py-2 rounded-[12px] bg-[var(--bad)] text-white text-[13.5px] font-semibold cursor-pointer disabled:opacity-50"
-              >
-                {isPendingVoid && <Loader2 size={15} className="animate-spin" />}
-                Konfirmasi Void Transaksi
-              </button>
-            </div>
-          </form>
+            <RefreshCw size={16} />
+          </button>
+          <button
+            type="button"
+            onClick={() => openExport("all")}
+            disabled={loading || search !== debouncedSearch || totalCount === 0}
+            className={`${btnPrimary} max-sm:w-11 max-sm:px-0!`}
+          >
+            <Download size={16} />
+            <span className="max-sm:sr-only">Ekspor</span>
+          </button>
         </div>
+
+        <div className="mt-3 flex flex-wrap items-center gap-2">
+          <PeriodChip label={periodLabel(filter)} onClick={() => setFilterOpen(true)} />
+          {chips.map((chip) => (
+            <FilterChip
+              key={chip.key}
+              label={chip.label}
+              onRemove={() => applyFilter(chip.next)}
+            />
+          ))}
+          {chips.length > 0 && (
+            <ClearFilters
+              onClick={() =>
+                applyFilter({
+                  ...filter,
+                  shifts: [],
+                  txStatus: [],
+                  cashierIds: [],
+                  voucherStatus: [],
+                })
+              }
+            />
+          )}
+        </div>
+
+        <div className="mt-2 sm:mt-4">
+          {loading ? (
+            <>
+              <div className="sm:hidden">
+                <ListSkeleton rows={8} />
+              </div>
+              <div className="hidden sm:block">
+                <TableSkeleton columns={7} rows={rows.length || pageSize} />
+              </div>
+            </>
+          ) : (
+            <div className="animate-in fade-in duration-200 motion-reduce:animate-none">
+              <div className="sm:hidden">
+                {rows.length === 0 ? (
+                  empty
+                ) : (
+                  <ul className="divide-y divide-[var(--line)]">
+                    {rows.map((row) => (
+                      <MobileRow
+                        key={row.id}
+                        row={row}
+                        checked={selected.has(row.id)}
+                        onCheck={(on) => setSelected(toggled(selected, row.id, on))}
+                        onOpen={() => openDetail(row)}
+                      />
+                    ))}
+                  </ul>
+                )}
+              </div>
+              <div className="hidden sm:block">
+                <DataTable
+                  isEmpty={rows.length === 0}
+                  empty={empty}
+                  columns={[
+                    <SelectAll
+                      key="all"
+                      ids={rows.map((r) => r.id)}
+                      selected={selected}
+                      onChange={setSelected}
+                    />,
+                    <SortHeader
+                      key="time"
+                      label="Waktu"
+                      dir={sort.by === "createdAt" ? sort.dir : null}
+                      onClick={() => sortBy("createdAt")}
+                    />,
+                    "Shift",
+                    "Member",
+                    ...(kind === "transactions"
+                      ? [
+                          "Kasir",
+                          <SortHeader
+                            key="amount"
+                            label="Nominal"
+                            dir={sort.by === "amount" ? sort.dir : null}
+                            onClick={() => sortBy("amount")}
+                          />,
+                        ]
+                      : ["Reward"]),
+                    "Poin",
+                    "Status",
+                  ]}
+                >
+                  {rows.map((row) => (
+                    <DesktopRow
+                      key={row.id}
+                      row={row}
+                      checked={selected.has(row.id)}
+                      onCheck={(on) => setSelected(toggled(selected, row.id, on))}
+                      onOpen={() => openDetail(row)}
+                    />
+                  ))}
+                </DataTable>
+              </div>
+            </div>
+          )}
+          <Pager
+            page={page}
+            pageSize={pageSize}
+            totalCount={totalCount}
+            loading={loading}
+            onPage={(next) => {
+              setPage(next);
+              setSelected(new Set());
+            }}
+            onPageSize={(size) => {
+              setPageSize(size);
+              resetView();
+            }}
+          />
+        </div>
+      </div>
+
+      {kind === "redemptions" && summary.data && summary.data.rewardUsage.length > 0 && (
+        <RewardUsageCard usage={summary.data.rewardUsage} />
       )}
+
+      {selected.size > 0 && (
+        <BulkBar label={`${selected.size} dipilih`} onClear={() => setSelected(new Set())}>
+          <button type="button" className={bulkBtn} onClick={() => openExport("selected")}>
+            <Download size={16} />
+            Ekspor
+          </button>
+        </BulkBar>
+      )}
+
+      <ReportFilterPanel
+        open={filterOpen}
+        onClose={() => setFilterOpen(false)}
+        kind={kind}
+        value={filter}
+        base={{ ...scope, search: debouncedSearch }}
+        cashiers={cashiers}
+        onApply={(next) => {
+          applyFilter(next);
+          setFilterOpen(false);
+        }}
+      />
+
+      <Overlay
+        side
+        open={detailOpen}
+        onClose={() => setDetailOpen(false)}
+        title={`Detail ${NOUN[kind]}`}
+        footer={
+          detail && isTx(detail) && !isGM && !detail.isVoided ? (
+            <button
+              type="button"
+              className={`${btnDanger} w-full`}
+              onClick={() => {
+                setVoidReason("");
+                setDetailOpen(false);
+                setVoidOpen(true);
+              }}
+            >
+              <Ban size={16} />
+              Void transaksi
+            </button>
+          ) : (
+            <button
+              type="button"
+              className={`${btnPrimary} w-full`}
+              onClick={() => setDetailOpen(false)}
+            >
+              Tutup
+            </button>
+          )
+        }
+      >
+        {detail && <ReportDetail row={detail} />}
+      </Overlay>
+
+      <ConfirmDialog
+        open={voidOpen}
+        onClose={() => setVoidOpen(false)}
+        onConfirm={handleVoid}
+        busy={voiding}
+        disabled={voidReason.trim().length < 3}
+        danger
+        title="Void transaksi ini?"
+        description="Omzet dan poin dari transaksi ini ditarik kembali. Tindakan ini tidak bisa dibatalkan."
+        confirmLabel="Ya, void"
+      >
+        {detail && isTx(detail) && (
+          <dl className="divide-y divide-[var(--line)] rounded-[14px] bg-[var(--bg)] px-4">
+            <DetailRow label="Member">{detail.member.name}</DetailRow>
+            <DetailRow label="Nominal">{formatRupiah(detail.amount)}</DetailRow>
+            <DetailRow label="Poin ditarik">
+              <span className="text-[var(--bad)]">
+                -{detail.pointsEarned.toLocaleString("id-ID")}
+              </span>
+            </DetailRow>
+          </dl>
+        )}
+        <label className="mt-4 grid gap-1.5 text-[13px] font-semibold">
+          Alasan (minimal 3 karakter)
+          <textarea
+            rows={3}
+            value={voidReason}
+            onChange={(e) => setVoidReason(e.target.value)}
+            placeholder="Contoh: salah ketik nominal"
+            className={`${inputClass} py-2.5`}
+          />
+        </label>
+      </ConfirmDialog>
+
+      <ConfirmDialog
+        open={exportOpen}
+        onClose={() => setExportOpen(false)}
+        onConfirm={handleExport}
+        busy={exporting}
+        title={`Ekspor ${NOUN[kind]}?`}
+        description={
+          <>
+            <b className="text-[var(--ink)]">{exportCount.toLocaleString("id-ID")} baris</b>{" "}
+            {exportMode === "selected"
+              ? "yang dipilih akan diunduh sebagai CSV."
+              : "yang cocok dengan filter akan diunduh sebagai CSV, bukan hanya yang tampil di halaman ini."}{" "}
+            Nomor HP member ikut di dalamnya.
+          </>
+        }
+        confirmLabel="Ya, ekspor"
+      >
+        {exportMode === "all" && (
+          <dl className="divide-y divide-[var(--line)] rounded-[14px] bg-[var(--bg)] px-4">
+            <DetailRow label="Periode">{periodLabel(filter)}</DetailRow>
+            <DetailRow label="Pencarian">{debouncedSearch.trim() || "Semua member"}</DetailRow>
+            <DetailRow label="Filter">
+              {chips.map((c) => c.label).join(", ") || "Tanpa filter"}
+            </DetailRow>
+          </dl>
+        )}
+      </ConfirmDialog>
     </div>
+  );
+}
+
+/* ---------- Rekap ---------- */
+
+function ShiftRecap({
+  kind,
+  summary,
+  loading,
+  period,
+}: {
+  kind: Kind;
+  summary: ReportSummary | null;
+  loading: boolean;
+  period: string;
+}) {
+  const cells =
+    kind === "transactions"
+      ? (summary?.transactions ?? []).map((s) => ({
+          key: s.shift as string,
+          label: SHIFT_LABEL[s.shift],
+          value: formatRupiah(s.amount),
+          sub: `${s.count.toLocaleString("id-ID")} transaksi · ${s.points.toLocaleString("id-ID")} poin`,
+        }))
+      : (summary?.redemptions ?? [])
+          .filter((s) => s.shift || s.count > 0)
+          .map((s) => ({
+            key: s.shift ?? "UNUSED",
+            label: s.shift ? SHIFT_LABEL[s.shift] : "Belum dipakai",
+            value: `${s.count.toLocaleString("id-ID")} voucher`,
+            sub: `${s.points.toLocaleString("id-ID")} poin`,
+          }));
+  const total =
+    kind === "transactions"
+      ? formatRupiah((summary?.transactions ?? []).reduce((n, s) => n + s.amount, 0))
+      : `${(summary?.redemptions ?? []).reduce((n, s) => n + s.count, 0).toLocaleString("id-ID")} voucher`;
+
+  return (
+    <section
+      aria-label="Rekap per shift"
+      aria-busy={loading}
+      className={`${cardClass} transition-opacity ${loading ? "opacity-60" : ""}`}
+    >
+      <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+        <h2 className="text-[14px] font-semibold text-[var(--mut)]">
+          {kind === "transactions" ? "Omzet" : "Penukaran"} · {period}
+        </h2>
+        <b className="text-[22px] font-bold tracking-[-0.025em] tabular-nums">
+          {summary ? total : "–"}
+        </b>
+      </div>
+      <dl
+        className={`mt-3 divide-y divide-[var(--line)] border-t border-[var(--line)] sm:grid sm:divide-x sm:divide-y-0 ${
+          cells.length === 4 ? "sm:grid-cols-4" : "sm:grid-cols-3"
+        }`}
+      >
+        {cells.map((cell) => (
+          <div
+            key={cell.key}
+            className="flex min-w-0 items-center justify-between gap-3 py-2.5 sm:block sm:px-4 sm:pb-0 sm:pt-3 sm:first:pl-0"
+          >
+            <dt className="text-[13px] text-[var(--mut)]">{cell.label}</dt>
+            <dd className="min-w-0 text-right sm:text-left">
+              <b className="block truncate text-[15.5px] tabular-nums sm:text-[18px]">
+                {cell.value}
+              </b>
+              <span className="text-[12px] text-[var(--mut)] tabular-nums">{cell.sub}</span>
+            </dd>
+          </div>
+        ))}
+      </dl>
+    </section>
+  );
+}
+
+function RewardUsageCard({ usage }: { usage: ReportSummary["rewardUsage"] }) {
+  return (
+    <section className={`${cardClass} mt-4`}>
+      <h2 className="mb-3 text-[16.5px] font-bold tracking-[-0.02em]">Item yang ditukar</h2>
+      <ul className="divide-y divide-[var(--line)] sm:hidden">
+        {usage.map((it) => (
+          <li key={it.rewardId} className="flex items-center justify-between gap-3 py-2.5">
+            <div className="min-w-0">
+              <b className="block truncate text-[14px]">{it.name}</b>
+              <span className="text-[12px] text-[var(--mut)] tabular-nums">
+                Pagi {it.byShift.PAGI} · Siang {it.byShift.SIANG} · Malam {it.byShift.MALAM}
+              </span>
+            </div>
+            <b className="tabular-nums text-[var(--brand)]">{it.totalCount}</b>
+          </li>
+        ))}
+      </ul>
+      <div className="hidden sm:block">
+        <DataTable columns={["Item", "Satuan", "Dari paket", "Pagi", "Siang", "Malam", "Total"]}>
+          {usage.map((it) => (
+            <tr key={it.rewardId} className="text-[13.5px] tabular-nums">
+              <td className="px-3.5 py-3 font-semibold">{it.name}</td>
+              <td className="px-3.5 py-3">{it.singleCount}</td>
+              <td className="px-3.5 py-3">{it.bundleCount}</td>
+              <td className="px-3.5 py-3">{it.byShift.PAGI}</td>
+              <td className="px-3.5 py-3">{it.byShift.SIANG}</td>
+              <td className="px-3.5 py-3">{it.byShift.MALAM}</td>
+              <td className="px-3.5 py-3 font-bold text-[var(--brand)]">{it.totalCount}</td>
+            </tr>
+          ))}
+        </DataTable>
+      </div>
+    </section>
+  );
+}
+
+/* ---------- Baris & detail ---------- */
+
+interface RowProps {
+  row: Row;
+  checked: boolean;
+  onCheck: (on: boolean) => void;
+  onOpen: () => void;
+}
+
+function MobileRow({ row, checked, onCheck, onOpen }: RowProps) {
+  const inactive = isTx(row) ? row.isVoided : row.status === "CANCELLED";
+  const Icon = isTx(row) ? WalletCards : Gift;
+  return (
+    <li className="relative flex items-center gap-3 py-2.5 active:bg-[var(--in)] has-focus-visible:outline-2 has-focus-visible:outline-[var(--brand)]">
+      <RowCheckbox checked={checked} onChange={onCheck} label={`Pilih ${row.member.name}`} />
+      <Icon size={17} aria-hidden="true" className="shrink-0 text-[var(--brand)]" />
+      <div className="min-w-0 flex-1">
+        <button
+          type="button"
+          onClick={onOpen}
+          className="block w-full truncate text-left text-[14px] font-bold leading-snug cursor-pointer outline-none after:absolute after:inset-0 after:content-['']"
+        >
+          {row.member.name}
+        </button>
+        <span className="block truncate text-[12px] text-[var(--mut)]">
+          {inactive && (
+            <b className="font-semibold text-[var(--bad)]">
+              {isTx(row) ? "Void · " : "Dibatalkan · "}
+            </b>
+          )}
+          {isTx(row) ? `${SHIFT_LABEL[row.shift]} · ${row.cashier.name}` : row.reward.name}
+        </span>
+      </div>
+      <div className="shrink-0 text-right">
+        <b
+          className={`block text-[14px] leading-snug tabular-nums ${
+            inactive ? "text-[var(--mut)] line-through" : ""
+          }`}
+        >
+          {isTx(row)
+            ? formatRupiah(row.amount)
+            : `-${row.pointsSpent.toLocaleString("id-ID")} poin`}
+        </b>
+        <span className="text-[11.5px] text-[var(--mut)] tabular-nums">
+          {shortDateTime.format(new Date(row.createdAt))}
+        </span>
+      </div>
+    </li>
+  );
+}
+
+function DesktopRow({ row, checked, onCheck, onOpen }: RowProps) {
+  const inactive = isTx(row) ? row.isVoided : row.status === "CANCELLED";
+  const struck = inactive ? "text-[var(--mut)] line-through" : "";
+  return (
+    <tr
+      onClick={onOpen}
+      className={`cursor-pointer transition-colors ${
+        checked ? "bg-[var(--mint)]/60" : "hover:bg-[var(--bg)]/60"
+      }`}
+    >
+      <td className="w-10 px-3.5 py-3" onClick={(e) => e.stopPropagation()}>
+        <RowCheckbox checked={checked} onChange={onCheck} label={`Pilih ${row.member.name}`} />
+      </td>
+      <td className="whitespace-nowrap px-3.5 py-3 text-[13px] text-[var(--mut)]">
+        {formatTanggalWaktu(row.createdAt)}
+      </td>
+      <td className="px-3.5 py-3 text-[13px]">{row.shift ? SHIFT_LABEL[row.shift] : "—"}</td>
+      <td className="px-3.5 py-3">
+        <button
+          type="button"
+          onClick={(e) => {
+            e.stopPropagation();
+            onOpen();
+          }}
+          aria-label={`Lihat detail ${row.member.name}`}
+          className="rounded text-left font-bold cursor-pointer hover:underline"
+        >
+          {row.member.name}
+        </button>
+        <div className="font-mono text-[12px] text-[var(--mut)]">{row.member.code}</div>
+      </td>
+      {isTx(row) ? (
+        <>
+          <td className="px-3.5 py-3 text-[13px] text-[var(--mut)]">{row.cashier.name}</td>
+          <td className={`whitespace-nowrap px-3.5 py-3 font-semibold tabular-nums ${struck}`}>
+            {formatRupiah(row.amount)}
+          </td>
+          <td
+            className={`whitespace-nowrap px-3.5 py-3 font-bold tabular-nums ${
+              struck || "text-[var(--brand)]"
+            }`}
+          >
+            +{row.pointsEarned.toLocaleString("id-ID")}
+          </td>
+        </>
+      ) : (
+        <>
+          <td className="px-3.5 py-3 text-[13px]">
+            <b>{row.reward.name}</b>
+            {row.items.length > 0 && (
+              <div className="text-[12px] text-[var(--mut)]">
+                {row.items.map((it) => it.reward.name).join(" + ")}
+              </div>
+            )}
+          </td>
+          <td
+            className={`whitespace-nowrap px-3.5 py-3 font-bold tabular-nums ${
+              struck || "text-[var(--bad)]"
+            }`}
+          >
+            -{row.pointsSpent.toLocaleString("id-ID")}
+          </td>
+        </>
+      )}
+      <td className="px-3.5 py-3">
+        <RowStatus row={row} />
+      </td>
+    </tr>
+  );
+}
+
+function ReportDetail({ row }: { row: Row }) {
+  const person: ReactNode = (
+    <>
+      <DetailRow label="Member">{row.member.name}</DetailRow>
+      <DetailRow label="Kode member">
+        <span className="font-mono">{row.member.code}</span>
+      </DetailRow>
+      <DetailRow label="No. HP">{formatPhoneDisplay(row.member.phone)}</DetailRow>
+    </>
+  );
+  return (
+    <>
+      <div className="rounded-[16px] bg-[var(--bg)] p-4">
+        <RowStatus row={row} />
+        <div className="mt-2 text-[28px] font-bold leading-none tracking-[-0.025em] tabular-nums">
+          {isTx(row)
+            ? formatRupiah(row.amount)
+            : `-${row.pointsSpent.toLocaleString("id-ID")} poin`}
+        </div>
+        <div className="mt-2 text-[12.5px] text-[var(--mut)]">
+          {formatTanggalWaktu(row.createdAt)}
+        </div>
+      </div>
+      <dl className="mt-2 divide-y divide-[var(--line)]">
+        {person}
+        {isTx(row) ? (
+          <>
+            <DetailRow label="Poin didapat">+{row.pointsEarned.toLocaleString("id-ID")}</DetailRow>
+            <DetailRow label="Kasir">{row.cashier.name}</DetailRow>
+            {row.isVoided && (
+              <>
+                <DetailRow label="Alasan void">{row.voidReason ?? "—"}</DetailRow>
+                <DetailRow label="Di-void oleh">{row.voidedBy?.name ?? "—"}</DetailRow>
+                {row.voidedAt && (
+                  <DetailRow label="Di-void pada">{formatTanggalWaktu(row.voidedAt)}</DetailRow>
+                )}
+              </>
+            )}
+          </>
+        ) : (
+          <>
+            <DetailRow label="Reward">{row.reward.name}</DetailRow>
+            {row.items.map((it) => (
+              <DetailRow key={it.slot} label={BUNDLE_SLOT_LABELS[it.slot] ?? it.slot}>
+                {it.reward.name}
+              </DetailRow>
+            ))}
+            <DetailRow label="Kode voucher">
+              <span className="font-mono">{row.voucherCode}</span>
+            </DetailRow>
+            {row.usedAt && (
+              <DetailRow label="Ditukar pada">{formatTanggalWaktu(row.usedAt)}</DetailRow>
+            )}
+            {row.usedBy && <DetailRow label="Petugas">{row.usedBy.name}</DetailRow>}
+            {row.cancelledAt && (
+              <DetailRow label="Dibatalkan pada">{formatTanggalWaktu(row.cancelledAt)}</DetailRow>
+            )}
+            {row.cancelledBy && (
+              <DetailRow label="Dibatalkan oleh">{row.cancelledBy.name}</DetailRow>
+            )}
+            {row.cancelReason && <DetailRow label="Alasan batal">{row.cancelReason}</DetailRow>}
+          </>
+        )}
+        {row.shift && <DetailRow label="Shift">{SHIFT_LABEL[row.shift]}</DetailRow>}
+        <DetailRow label="Outlet">{row.branch.name}</DetailRow>
+      </dl>
+    </>
+  );
+}
+
+/* ---------- Filter ---------- */
+
+interface FilterPanelProps {
+  open: boolean;
+  onClose: () => void;
+  kind: Kind;
+  value: Filter;
+  base: { brandId?: string; branchId?: string; search: string };
+  cashiers: Array<{ id: string; name: string }>;
+  onApply: (next: Filter) => void;
+}
+
+/** Pilihan di sini baru berlaku setelah tombol "Tampilkan" ditekan. */
+function ReportFilterPanel({
+  open,
+  onClose,
+  kind,
+  value,
+  base,
+  cashiers,
+  onApply,
+}: FilterPanelProps) {
+  const [draft, setDraft] = useState(value);
+  const [wasOpen, setWasOpen] = useState(open);
+  if (open !== wasOpen) {
+    setWasOpen(open);
+    if (open) setDraft(value);
+  }
+  const [count, setCount] = useState<{ key: string; total: number } | null>(null);
+  const next = { ...draft, ...orderedPeriod(draft) };
+  const key = JSON.stringify({ ...toParams(kind, next), ...base, kind, limit: 1 });
+
+  useEffect(() => {
+    if (!open) return;
+    let active = true;
+    const timer = setTimeout(() => {
+      loadRows(JSON.parse(key))
+        .then((res) => active && setCount({ key, total: res.totalCount }))
+        .catch(() => {}); // jumlah hanya info; tombol tetap bisa dipakai
+    }, 250);
+    return () => {
+      active = false;
+      clearTimeout(timer);
+    };
+  }, [open, key]);
+
+  return (
+    <FilterOverlay
+      open={open}
+      onClose={onClose}
+      onReset={() =>
+        setDraft({ ...draft, shifts: [], txStatus: [], cashierIds: [], voucherStatus: [] })
+      }
+      onApply={() => onApply(next)}
+      total={count?.key === key ? count.total : null}
+    >
+      <PeriodFields value={draft} onChange={(period) => setDraft({ ...draft, ...period })} />
+      <CheckGroup
+        legend="Shift"
+        options={SHIFT_OPTIONS}
+        value={draft.shifts}
+        onChange={(shifts) => setDraft({ ...draft, shifts })}
+      />
+      {kind === "transactions" ? (
+        <>
+          <CheckGroup
+            legend="Status"
+            options={TX_STATUS_OPTIONS}
+            value={draft.txStatus}
+            onChange={(txStatus) => setDraft({ ...draft, txStatus })}
+          />
+          {cashiers.length > 1 && (
+            <CheckGroup
+              legend="Petugas"
+              options={cashiers.map((c) => ({ value: c.id, label: c.name }))}
+              value={draft.cashierIds}
+              onChange={(cashierIds) => setDraft({ ...draft, cashierIds })}
+            />
+          )}
+        </>
+      ) : (
+        <CheckGroup
+          legend="Status voucher"
+          options={VOUCHER_OPTIONS}
+          value={draft.voucherStatus}
+          onChange={(voucherStatus) => setDraft({ ...draft, voucherStatus })}
+        />
+      )}
+    </FilterOverlay>
   );
 }

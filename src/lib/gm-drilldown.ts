@@ -13,7 +13,7 @@ import {
 } from "@/lib/points";
 import { getWibDayBounds, toWibDateString } from "@/lib/format";
 import { getSettingNumber, SETTING_KEYS } from "@/lib/settings";
-import type { LedgerType, Prisma } from "@prisma/client";
+import type { LedgerType, Prisma, Shift } from "@prisma/client";
 
 export interface GmBrandCard {
   id: string;
@@ -93,12 +93,21 @@ export interface GetMembersParams {
   limit?: number;
   brandId?: string;
   branchId?: string;
+  /** Daftar kosong = semua. */
+  levels?: MemberLevel[];
+  isActive?: boolean;
+  visits?: VisitFilter[];
 }
+
+/** Kunjungan terakhir: dalam 3 hari, lebih lama dari itu, atau belum pernah. */
+export type VisitFilter = "RECENT" | "IDLE" | "NEVER";
+const RECENT_VISIT_DAYS = 3;
 
 export interface GetLedgerParams {
   search?: string;
   /** Kosong = semua jenis mutasi. */
   types?: LedgerType[];
+  shifts?: Shift[];
   startDate?: string;
   endDate?: string;
   brandId?: string;
@@ -411,6 +420,39 @@ export async function getOutletSummaryAndTop10ForStaff(
   };
 }
 
+/** Level tidak disimpan di kolom, jadi dihitung dari Perolehan Poin tiap member. */
+async function buildLevelWhere(
+  brandId: string,
+  levels: MemberLevel[]
+): Promise<Prisma.MemberWhereInput> {
+  const [goldMin, platinumMin, earned] = await Promise.all([
+    getSettingNumber(SETTING_KEYS.LEVEL_GOLD_MIN, brandId),
+    getSettingNumber(SETTING_KEYS.LEVEL_PLATINUM_MIN, brandId),
+    // ponytail: membaca semua member brand; simpan level di kolom kalau member sudah puluhan ribu
+    prisma.pointLedger.groupBy({
+      by: ["memberId"],
+      where: { member: { brandId }, ...TOTAL_EARNED_LEDGER_WHERE },
+      _sum: { points: true },
+    }),
+  ]);
+  const wanted = new Set(levels);
+  const levelOf = (total: number) =>
+    resolveLevelFromThresholds(total, { goldMin, platinumMin });
+  // Member tanpa poin tidak muncul di `earned`, jadi yang disaring adalah level yang TIDAK dipilih
+  if (wanted.has(levelOf(0))) {
+    return {
+      id: {
+        notIn: earned.filter((e) => !wanted.has(levelOf(e._sum.points ?? 0))).map((e) => e.memberId),
+      },
+    };
+  }
+  return {
+    id: {
+      in: earned.filter((e) => wanted.has(levelOf(e._sum.points ?? 0))).map((e) => e.memberId),
+    },
+  };
+}
+
 /**
  * Query daftar member dengan paginasi & scoping Brand/Outlet untuk Staff:
  * - GM: opsional filter brandId / branchId
@@ -423,7 +465,7 @@ export async function queryMembersList(
 ) {
   const search = params.search?.trim();
   const page = Math.max(1, params.page || 1);
-  const limit = Math.min(50, Math.max(1, params.limit || 10));
+  const limit = Math.min(100, Math.max(1, params.limit || 10));
   const skip = (page - 1) * limit;
 
   const andConditions: Record<string, unknown>[] = [];
@@ -467,6 +509,27 @@ export async function queryMembersList(
           : [{ phone: { contains: search } }]),
       ],
     });
+  }
+
+  if (typeof params.isActive === "boolean") {
+    andConditions.push({ isActive: params.isActive });
+  }
+
+  if (params.visits?.length) {
+    const since = getWibDayBounds(
+      toWibDateString(new Date(Date.now() - RECENT_VISIT_DAYS * 86_400_000))
+    ).start;
+    const byVisit: Record<VisitFilter, object> = {
+      RECENT: { lastVisitAt: { gte: since } },
+      IDLE: { lastVisitAt: { lt: since } },
+      NEVER: { lastVisitAt: null },
+    };
+    andConditions.push({ OR: params.visits.map((v) => byVisit[v]) });
+  }
+
+  const levelBrandId = user.brandId ?? params.brandId;
+  if (params.levels?.length && levelBrandId && levelBrandId !== "ALL") {
+    andConditions.push(await buildLevelWhere(levelBrandId, params.levels));
   }
 
   const whereClause: Record<string, unknown> =
@@ -572,6 +635,11 @@ export function buildLedgerWhere(
         { phone: { contains: search } },
       ],
     };
+  }
+
+  if (params.shifts?.length) {
+    const shift = { in: params.shifts };
+    where.OR = [{ transaction: { shift } }, { redemption: { shift } }];
   }
 
   if (params.startDate || params.endDate) {

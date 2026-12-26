@@ -2,11 +2,12 @@
 
 import { useState, useEffect } from "react";
 import Image from "next/image";
-import { X, Printer, QrCode } from "lucide-react";
+import { Printer } from "lucide-react";
 import { formatTanggal } from "@/lib/format";
 import { formatPhoneDisplay } from "@/lib/phone";
 import { generateMemberQrDataUrl } from "@/app/actions/member";
 import { MemberLevel } from "@/lib/points";
+import { Overlay, btnPrimary, btnSecondary, useMountedOverlay } from "@/components/ui/overlay";
 
 interface MemberCardModalProps {
   member: {
@@ -30,6 +31,7 @@ interface MemberCardModalProps {
 }
 
 export function MemberCardModal({ member, onClose }: MemberCardModalProps) {
+  const overlay = useMountedOverlay(onClose);
   const [qrUrl, setQrUrl] = useState<string>("");
   const [loadingQr, setLoadingQr] = useState<boolean>(true);
 
@@ -87,31 +89,26 @@ export function MemberCardModal({ member, onClose }: MemberCardModalProps) {
     brandName.toLowerCase().includes("kopi nuri") || brandLogoUrl === "/logo.png";
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 min-[380px]:p-4 bg-black/60 backdrop-blur-xs animate-in fade-in duration-150">
-      <div className="bg-white rounded-2xl max-w-lg w-full shadow-2xl border border-gray-100 max-h-[90dvh] overflow-y-auto print:max-h-none print:overflow-visible print:shadow-none print:border-none print:p-0">
-        {/* Header Modal - Hidden when print */}
-        <div className="flex items-center justify-between gap-2 px-4 min-[380px]:px-6 py-3.5 border-b border-gray-100 sticky top-0 bg-white z-20 print:hidden">
-          <div className="flex items-center gap-2 min-w-0">
-            <QrCode className="text-kopi-green shrink-0" size={20} />
-            <h2 className="font-semibold text-gray-900 truncate">
-              Kartu Member Digital
-            </h2>
-          </div>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Tutup kartu member"
-            className="w-10 h-10 min-w-[40px] min-h-[40px] flex items-center justify-center text-gray-500 hover:text-gray-700 hover:bg-gray-100 rounded-lg cursor-pointer shrink-0"
-          >
-            <X size={18} />
+    <Overlay
+      {...overlay}
+      title="Kartu member"
+      description="QR bisa dipindai scanner atau kamera kasir."
+      footer={
+        <>
+          <button type="button" className={btnSecondary} onClick={overlay.onClose}>
+            Tutup
           </button>
-        </div>
-
-        {/* Area Kartu Yang Dicetak */}
-        <div className="p-3.5 min-[380px]:p-6 flex flex-col items-center print:p-0">
+          <button type="button" className={btnPrimary} onClick={handlePrint}>
+            <Printer size={16} />
+            Cetak kartu
+          </button>
+        </>
+      }
+    >
+      <div className="flex justify-center">
           <div
             id="printable-loyalty-card"
-            className={`w-full max-w-[400px] rounded-2xl bg-gradient-to-br ${style.bg} text-white p-4 min-[420px]:p-6 shadow-xl relative overflow-hidden border ${style.border} print:w-[85.6mm] print:h-[53.98mm] print:rounded-lg print:shadow-none print:m-0`}
+            className={`w-full max-w-[400px] rounded-2xl bg-gradient-to-br ${style.bg} text-white p-4 min-[420px]:p-6 shadow-xl relative overflow-hidden border ${style.border} print:w-[85.6mm] print:h-auto print:rounded-lg print:shadow-none print:m-0`}
           >
             {/* Dekorasi Aksen Lingkaran Brand */}
             <div className="absolute -right-12 -top-12 w-40 h-40 bg-white/5 rounded-full blur-xl pointer-events-none" />
@@ -199,32 +196,7 @@ export function MemberCardModal({ member, onClose }: MemberCardModalProps) {
               Member sejak {formatTanggal(member.createdAt)}
             </div>
           </div>
-        </div>
-
-        {/* Footer Modal dengan Tombol Cetak - Hidden saat print */}
-        <div className="px-4 min-[380px]:px-6 py-3.5 bg-gray-50 border-t border-gray-100 flex flex-wrap justify-between items-center gap-3 print:hidden">
-          <p className="text-xs text-gray-500">
-            QR siap dipindai scanner 2D atau kamera kasir.
-          </p>
-          <div className="flex flex-wrap items-center justify-end gap-2 w-full sm:w-auto">
-            <button
-              type="button"
-              onClick={onClose}
-              className="min-h-[40px] px-4 py-2 text-sm text-gray-600 hover:bg-gray-200 rounded-lg transition-colors cursor-pointer"
-            >
-              Tutup
-            </button>
-            <button
-              type="button"
-              onClick={handlePrint}
-              className="min-h-[40px] flex items-center gap-2 px-4 py-2 bg-kopi-green hover:bg-kopi-green/90 text-white text-sm font-medium rounded-lg transition-colors shadow-xs cursor-pointer"
-            >
-              <Printer size={16} />
-              Cetak Kartu
-            </button>
-          </div>
-        </div>
       </div>
-    </div>
+    </Overlay>
   );
 }

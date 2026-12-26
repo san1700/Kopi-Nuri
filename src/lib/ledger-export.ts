@@ -2,6 +2,7 @@ import prisma from "@/lib/prisma";
 import type { Prisma } from "@prisma/client";
 import { recordAuditLog } from "@/lib/audit";
 import { escapeCsv } from "@/lib/csv";
+import { formatCsvDateTime, pagedCsv, type CsvExport } from "@/lib/csv-stream";
 import { buildLedgerWhere, type GetLedgerParams } from "@/lib/gm-drilldown";
 import type { AuthenticatedStaff } from "@/lib/staff-scope";
 
@@ -12,16 +13,6 @@ const TYPE_LABEL = {
   ADJUST: "Koreksi",
 } as const;
 
-const wibDateTime = new Intl.DateTimeFormat("id-ID", {
-  timeZone: "Asia/Jakarta",
-  year: "numeric",
-  month: "2-digit",
-  day: "2-digit",
-  hour: "2-digit",
-  minute: "2-digit",
-  second: "2-digit",
-});
-
 /**
  * Siapkan ekspor CSV riwayat poin: SEMUA baris yang cocok dengan filter, dibaca bertahap.
  * Nomor HP tidak disertakan untuk Kasir. Setiap ekspor dicatat di AuditLog.
@@ -30,7 +21,7 @@ export async function prepareLedgerExport(
   user: AuthenticatedStaff,
   params: GetLedgerParams,
   batchSize = 1000
-): Promise<{ count: number; chunks: AsyncGenerator<string> }> {
+): Promise<CsvExport> {
   // Baris yang masuk setelah ekspor dimulai tidak ikut, supaya jumlahnya tetap
   const where: Prisma.PointLedgerWhereInput = {
     AND: [buildLedgerWhere(user, params), { createdAt: { lte: new Date() } }],
@@ -48,6 +39,7 @@ export async function prepareLedgerExport(
     metadata: {
       count,
       types: params.types?.length ? params.types : "ALL",
+      shifts: params.shifts?.length ? params.shifts : "ALL",
       startDate: params.startDate ?? null,
       endDate: params.endDate ?? null,
       search: params.search?.trim() || null,
@@ -56,32 +48,28 @@ export async function prepareLedgerExport(
 
   const withPhone = user.role !== "CASHIER";
 
-  async function* chunks() {
-    yield "\uFEFF" +
-      [
-        "Waktu (WIB)",
-        "Outlet",
-        "Kode Member",
-        "Nama Member",
-        ...(withPhone ? ["No HP"] : []),
-        "Jenis",
-        "Poin",
-        "Nominal (Rp)",
-        "Shift",
-        "Reward",
-        "Kode Voucher",
-        "Catatan",
-        "Petugas",
-      ].join(",") +
-      "\r\n";
-
-    let cursor: string | undefined;
-    while (true) {
-      const rows = await prisma.pointLedger.findMany({
+  const chunks = pagedCsv({
+    batchSize,
+    header: [
+      "Waktu (WIB)",
+      "Outlet",
+      "Kode Member",
+      "Nama Member",
+      ...(withPhone ? ["No HP"] : []),
+      "Jenis",
+      "Poin",
+      "Nominal (Rp)",
+      "Shift",
+      "Reward",
+      "Kode Voucher",
+      "Catatan",
+      "Petugas",
+    ],
+    fetchPage: (page) =>
+      prisma.pointLedger.findMany({
         where,
         orderBy: [{ createdAt: "desc" }, { id: "desc" }],
-        take: batchSize,
-        ...(cursor ? { cursor: { id: cursor }, skip: 1 } : {}),
+        ...page,
         include: {
           branch: { select: { name: true } },
           member: { select: { code: true, name: true, phone: true } },
@@ -91,34 +79,23 @@ export async function prepareLedgerExport(
           },
           createdBy: { select: { name: true } },
         },
-      });
-      if (rows.length === 0) return;
+      }),
+    toRow: (row) => [
+      escapeCsv(formatCsvDateTime(row.createdAt)),
+      escapeCsv(row.branch.name),
+      escapeCsv(row.member.code),
+      escapeCsv(row.member.name),
+      ...(withPhone ? [escapeCsv(row.member.phone)] : []),
+      TYPE_LABEL[row.type],
+      row.points,
+      row.transaction?.amount ?? "",
+      row.transaction?.shift ?? row.redemption?.shift ?? "",
+      escapeCsv(row.redemption?.reward.name),
+      escapeCsv(row.redemption?.voucherCode),
+      escapeCsv(row.note),
+      escapeCsv(row.createdBy?.name ?? "Sistem"),
+    ],
+  });
 
-      yield rows
-        .map(
-          (row) =>
-            [
-              escapeCsv(wibDateTime.format(row.createdAt)),
-              escapeCsv(row.branch.name),
-              escapeCsv(row.member.code),
-              escapeCsv(row.member.name),
-              ...(withPhone ? [escapeCsv(row.member.phone)] : []),
-              TYPE_LABEL[row.type],
-              row.points,
-              row.transaction?.amount ?? "",
-              row.transaction?.shift ?? row.redemption?.shift ?? "",
-              escapeCsv(row.redemption?.reward.name),
-              escapeCsv(row.redemption?.voucherCode),
-              escapeCsv(row.note),
-              escapeCsv(row.createdBy?.name ?? "Sistem"),
-            ].join(",") + "\r\n"
-        )
-        .join("");
-
-      if (rows.length < batchSize) return;
-      cursor = rows[rows.length - 1].id;
-    }
-  }
-
-  return { count, chunks: chunks() };
+  return { count, chunks };
 }

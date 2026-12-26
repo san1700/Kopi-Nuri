@@ -4,7 +4,6 @@ import prisma from "@/lib/prisma";
 import {
   requireStaff,
   requireManager,
-  requireSM,
   requireGM,
 } from "@/lib/auth-guard";
 import {
@@ -13,7 +12,6 @@ import {
   getOutletMerchStocksForStaff,
   listRewardsForStaff,
   toggleRewardActiveForActor,
-  updateOutletMerchStockForActor,
   updateRewardForActor,
   type RewardFormData,
   type RewardTierFilter,
@@ -113,21 +111,4 @@ export async function deleteReward(id: string) {
 export async function getOutletMerchStocks(requestedBranchId?: string) {
   const user = await requireManager();
   return getOutletMerchStocksForStaff(user, requestedBranchId);
-}
-
-/**
- * Perbarui stok merchandise outlet (hanya SM untuk outletnya sendiri; GM bersifat lihat saja)
- */
-export async function updateOutletMerchStock(input: {
-  rewardId: string;
-  branchId?: string;
-  stock: number;
-}) {
-  const user = await requireSM();
-  const result = await updateOutletMerchStockForActor(user, input);
-
-  revalidatePath("/admin/stok-merch");
-  revalidatePath("/kasir/tukar");
-  revalidatePath("/member/reward");
-  return result;
 }

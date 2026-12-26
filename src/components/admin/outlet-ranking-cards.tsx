@@ -29,6 +29,7 @@ import {
   StatusPill,
   SwitchToggle,
 } from "@/components/ui/kopi-ui";
+import { InfoTip } from "@/components/ui/info-tip";
 
 const TIER_STYLES: Record<
   OutletRankingTier,
@@ -83,198 +84,84 @@ export function OutletTierBadge({
 /**
  * Kartu Peringkat Outlet bulanan untuk Dashboard SM.
  */
-export function SmOutletRankingCard({
-  ranking,
-}: {
-  ranking: OutletMonthlyRanking;
-}) {
-  const repeatPct = Math.min(100, Math.round((ranking.repeatScore / 75) * 100));
-  const newMemberPct = Math.min(
-    100,
-    Math.round((ranking.newMemberScore / 75) * 100)
-  );
-  const totalPct = Math.min(
-    100,
-    Math.round((ranking.totalScore / ranking.maxTotalScore) * 100)
-  );
-
+export function SmOutletRankingCard({ ranking }: { ranking: OutletMonthlyRanking }) {
+  const { totalScore } = ranking;
   const nextTierHint =
-    ranking.totalScore >= 150
-      ? "Peringkat tertinggi Gold (150/150) tercapai bulan ini."
-      : ranking.totalScore >= 100
-      ? `Butuh ${150 - ranking.totalScore} poin lagi untuk mencapai Gold.`
-      : `Butuh ${100 - ranking.totalScore} poin lagi untuk mencapai Silver.`;
+    totalScore >= 150
+      ? "Skor penuh. Gold tercapai bulan ini."
+      : totalScore >= 100
+        ? `Butuh ${150 - totalScore} poin lagi untuk mencapai Gold.`
+        : `Butuh ${100 - totalScore} poin lagi untuk mencapai Silver.`;
 
   return (
     <section
+      id="peringkat-outlet"
       aria-label="Peringkat Outlet Bulanan"
-      className="mt-3.5 sm:mt-4 bg-[var(--card)] border border-[var(--line)] rounded-[20px] p-4 sm:px-5 sm:py-[18px]"
-      style={{ boxShadow: "var(--sh)" }}
+      className="flex h-full scroll-mt-24 flex-col justify-between gap-4 rounded-[20px] border border-[var(--line)] bg-[var(--card)] p-3.5 shadow-[var(--sh)] sm:px-5 sm:py-[18px]"
     >
-      {/* Header Peringkat Outlet */}
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="flex items-start gap-3 min-w-0">
-          <div className="w-10 h-10 rounded-[12px] bg-[var(--mint)] text-[var(--brand)] border border-[var(--line)] grid place-items-center shrink-0">
-            <Award size={20} strokeWidth={1.85} aria-hidden="true" />
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <div className="flex items-center gap-2">
+            <Award size={17} className="shrink-0 text-[var(--brand)]" aria-hidden="true" />
+            <h2 className="text-[15.5px] font-bold tracking-[-0.015em]">Peringkat Outlet</h2>
+            <InfoTip label="Peringkat Outlet">
+              Putih 0–99, Silver 100–149, Gold 150. Skor dihitung ulang setiap awal bulan.
+            </InfoTip>
           </div>
-          <div className="min-w-0">
-            <div className="flex flex-wrap items-center gap-2">
-              <h2 className="text-[16.5px] font-bold tracking-[-0.02em] text-[var(--ink)]">
-                Peringkat Outlet
-              </h2>
-              <OutletTierBadge tier={ranking.tier} size="lg" />
-            </div>
-            <p className="text-[12px] text-[var(--mut)] mt-0.5">
-              {ranking.branchName} · Bulan {ranking.monthLabel} (WIB)
-            </p>
-          </div>
+          <p className="mt-0.5 text-[12.5px] text-[var(--mut)]">{ranking.monthLabel}</p>
         </div>
-
-        <div className="text-left sm:text-right shrink-0">
-          <div className="text-[26px] font-bold tracking-[-0.025em] leading-none text-[var(--ink)] tabular-nums">
-            {ranking.totalScore}
-            <span className="text-[14.5px] font-semibold text-[var(--mut)]">
-              {" "}
-              / {ranking.maxTotalScore} ({totalPct}%)
-            </span>
-          </div>
-          <div className="text-[11.5px] text-[var(--mut)] mt-1">
-            Total Skor Peringkat
-          </div>
-        </div>
+        <OutletTierBadge tier={ranking.tier} size="lg" />
       </div>
 
-      {/* Bar Progres Total Skor (Stacked selaras GM) & Skala Tingkat */}
-      <div className="mt-4 space-y-2">
+      <div>
+        <p className="mb-2 flex flex-wrap items-baseline gap-x-2">
+          <strong className="text-[30px] font-bold leading-none tracking-[-0.03em] tabular-nums">
+            {totalScore}
+          </strong>
+          <span className="text-[13px] text-[var(--mut)]">dari {ranking.maxTotalScore} skor</span>
+        </p>
         <StackedOutletScoreBar item={ranking} />
-        <div className="flex flex-wrap items-center justify-between gap-2 text-[11.5px]">
-          <span className="font-medium text-[var(--ink)]">{nextTierHint}</span>
-          <div className="flex flex-wrap items-center gap-3 text-[var(--mut)] tabular-nums">
-            <span className="inline-flex items-center gap-1.5">
-              <span
-                aria-hidden="true"
-                className="w-2 h-2 rounded-full bg-[#1E6B35] shrink-0"
-              />
-              <span>Hari Hijau: {ranking.repeatScore}/75</span>
-            </span>
-            <span className="inline-flex items-center gap-1.5">
-              <span
-                aria-hidden="true"
-                className="w-2 h-2 rounded-full bg-[#727912] shrink-0"
-              />
-              <span>Member Baru: {ranking.newMemberScore}/75</span>
-            </span>
-            <span>Putih 0–99 · Silver 100–149 · Gold 150</span>
-          </div>
-        </div>
+        <p className="mt-2 text-[13px] font-semibold">{nextTierHint}</p>
       </div>
 
-      {/* 2 Indikator Skor */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-3 mt-4">
-        {/* Indikator 1: Hari Hijau Repeat */}
-        <div className="rounded-[16px] bg-[#F7FAF7] border border-[#DCE4DC] p-3.5 space-y-2">
-          <div className="flex items-start justify-between gap-2">
-            <div className="flex items-center gap-2 min-w-0">
-              <CalendarCheck2
-                size={16}
-                className="text-[var(--brand)] shrink-0"
-                aria-hidden="true"
-              />
-              <span
-                className="text-[13px] font-semibold text-[var(--ink)] truncate"
-                title="Hari Hijau Kunjungan Ulang"
-              >
-                Hari Hijau Kunjungan Ulang
-              </span>
-            </div>
-            <span className="text-[13px] font-bold text-[var(--brand)] tabular-nums shrink-0">
-              {ranking.repeatScore} / 75 poin
+      <dl className="grid grid-cols-2 gap-2.5">
+        <div className="min-w-0 rounded-[14px] bg-[var(--mint)] p-3">
+          <dt className="flex items-center gap-1.5 text-[12.5px] text-[var(--ink)]">
+            <CalendarCheck2 size={15} className="shrink-0 text-[var(--brand)]" aria-hidden="true" />
+            <span className="truncate" title="Hari Hijau Kunjungan Ulang">
+              Hari Hijau
             </span>
-          </div>
-
-          <div className="flex items-baseline justify-between gap-2">
-            <div className="text-[20px] font-bold text-[var(--ink)] tabular-nums">
-              {ranking.greenDaysCount}{" "}
-              <span className="text-[12.5px] font-medium text-[var(--mut)]">
-                hari hijau (≥ {ranking.repeatDailyMemberTarget} member/hari)
-              </span>
-            </div>
-          </div>
-
-          <div
-            role="progressbar"
-            aria-valuenow={ranking.repeatScore}
-            aria-valuemin={0}
-            aria-valuemax={75}
-            aria-label={`Skor hari hijau kunjungan ulang: ${ranking.repeatScore} dari 75`}
-            className="h-2 rounded-full bg-[var(--card)] border border-[var(--line)] overflow-hidden"
-          >
-            <div
-              className="h-full rounded-full bg-[var(--brand)] transition-all duration-300"
-              style={{ width: `${repeatPct}%` }}
-            />
-          </div>
-
-          <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-[var(--mut)]">
-            <span>Skor: min(75, round(hari hijau × 2,5))</span>
-            <Link
-              href="/admin/laporan"
-              className="inline-flex items-center py-1 font-semibold text-[var(--brand)] hover:underline"
-            >
-              Lihat laporan harian
-            </Link>
-          </div>
-        </div>
-
-        {/* Indikator 2: Member Baru Bulanan */}
-        <div className="rounded-[16px] bg-[#F7FAF7] border border-[#DCE4DC] p-3.5 space-y-2">
-          <div className="flex items-start justify-between gap-2">
-            <div className="flex items-center gap-2 min-w-0">
-              <UserPlus
-                size={16}
-                className="text-[#727912] shrink-0"
-                aria-hidden="true"
-              />
-              <span
-                className="text-[13px] font-semibold text-[var(--ink)] truncate"
-                title="Member Baru Bulan Ini"
-              >
-                Member Baru Bulan Ini
-              </span>
-            </div>
-            <span className="text-[13px] font-bold text-[#626311] tabular-nums shrink-0">
-              {ranking.newMemberScore} / 75 poin
+            <InfoTip label="Hari Hijau">
+              Hari dengan minimal {ranking.repeatDailyMemberTarget} member yang datang kembali.
+              Setiap hari hijau bernilai 2,5 poin, paling banyak 75.
+            </InfoTip>
+          </dt>
+          <dd className="mt-1.5 text-[18px] font-bold leading-tight tabular-nums">
+            {ranking.greenDaysCount} hari
+            <span className="block text-[12.5px] font-normal text-[#425548]">
+              {ranking.repeatScore} dari 75 poin
             </span>
-          </div>
-
-          <div className="flex items-baseline justify-between gap-2">
-            <div className="text-[20px] font-bold text-[var(--ink)] tabular-nums">
-              {ranking.newMembersCount}{" "}
-              <span className="text-[12.5px] font-medium text-[var(--mut)]">
-                / {ranking.newMembersTarget} target member baru
-              </span>
-            </div>
-          </div>
-
-          <div
-            role="progressbar"
-            aria-valuenow={ranking.newMemberScore}
-            aria-valuemin={0}
-            aria-valuemax={75}
-            aria-label={`Skor member baru: ${ranking.newMemberScore} dari 75`}
-            className="h-2 rounded-full bg-[var(--card)] border border-[var(--line)] overflow-hidden"
-          >
-            <div
-              className="h-full rounded-full bg-[#727912] transition-all duration-300"
-              style={{ width: `${newMemberPct}%` }}
-            />
-          </div>
-
-          <div className="text-[11px] text-[var(--mut)]">
-            Skor: min(75, round(member baru × 1,5))
-          </div>
+          </dd>
         </div>
-      </div>
+        <div className="min-w-0 rounded-[14px] bg-[#F6F3D4] p-3">
+          <dt className="flex items-center gap-1.5 text-[12.5px] text-[var(--ink)]">
+            <UserPlus size={15} className="shrink-0 text-[#626311]" aria-hidden="true" />
+            <span className="truncate" title="Member Baru Bulan Ini">
+              Member baru
+            </span>
+            <InfoTip label="Member baru">
+              Member yang terdaftar bulan ini. Setiap member baru bernilai 1,5 poin, paling banyak
+              75. Skor penuh di {ranking.newMembersTarget} member.
+            </InfoTip>
+          </dt>
+          <dd className="mt-1.5 text-[18px] font-bold leading-tight tabular-nums">
+            {ranking.newMembersCount} orang
+            <span className="block text-[12.5px] font-normal text-[#425548]">
+              {ranking.newMemberScore} dari 75 poin
+            </span>
+          </dd>
+        </div>
+      </dl>
     </section>
   );
 }

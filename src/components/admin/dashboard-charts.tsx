@@ -452,13 +452,6 @@ export function MemberTxSplineChart({
               stroke="var(--olive)"
               strokeDasharray="5 4"
               strokeWidth={1.5}
-              label={{
-                value: `Rata-rata: ${avgTx.toLocaleString("id-ID")} tx`,
-                position: "insideTopRight",
-                fill: "var(--warn)",
-                fontSize: 11,
-                fontWeight: 600,
-              }}
             />
           )}
           <Area

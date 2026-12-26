@@ -4,22 +4,19 @@ import { useState, useEffect, useCallback } from "react";
 import { useSession } from "next-auth/react";
 import {
   History,
-  ChevronLeft,
-  ChevronRight,
   RefreshCw,
   SlidersHorizontal,
   Ban,
   Download,
-  Search,
   Gift,
   UserPlus,
   WalletCards,
-  X,
 } from "lucide-react";
-import { LedgerType } from "@prisma/client";
+import type { LedgerType, Shift } from "@prisma/client";
 import { getLedgerList } from "@/app/actions/ledger";
 import { cancelRedemption } from "@/app/actions/redemption";
-import { formatRupiah, formatTanggal, formatTanggalWaktu, toWibDateString } from "@/lib/format";
+import { downloadCsv } from "@/lib/download-csv";
+import { formatRupiah, formatTanggalWaktu } from "@/lib/format";
 import { formatPhoneDisplay } from "@/lib/phone";
 import { BUNDLE_SLOT_LABELS } from "@/lib/reward-tiers";
 import {
@@ -29,6 +26,23 @@ import {
   btnPrimary,
   btnSecondary,
 } from "@/components/ui/overlay";
+import {
+  CheckGroup,
+  ClearFilters,
+  DEFAULT_PAGE_SIZE,
+  DetailRow,
+  FilterButton,
+  FilterChip,
+  FilterOverlay,
+  Pager,
+  PeriodFields,
+  SHIFT_LABEL,
+  SHIFT_OPTIONS,
+  SearchBox,
+  orderedPeriod,
+  periodLabel,
+  type Period,
+} from "@/components/ui/data-tools";
 import { ListSkeleton, TableSkeleton } from "@/components/ui/skeleton";
 import { toast } from "sonner";
 import { AdjustPointsModal } from "@/components/adjust-points-modal";
@@ -52,31 +66,13 @@ interface LedgerHistoryViewProps {
   initialBranchId?: string;
 }
 
-interface LedgerFilter {
+interface LedgerFilter extends Period {
   types: LedgerType[];
-  startDate: string;
-  endDate: string;
+  shifts: Shift[];
 }
 
-/** `types` kosong = semua jenis. */
-const NO_FILTER: LedgerFilter = { types: [], startDate: "", endDate: "" };
-const PERIODS = [
-  [0, "Hari ini"],
-  [6, "7 hari"],
-  [29, "30 hari"],
-  [59, "60 hari"],
-] as const;
-const daysAgo = (days: number) => toWibDateString(new Date(Date.now() - days * 86_400_000));
-
-function periodLabel({ startDate, endDate }: LedgerFilter) {
-  if (!startDate && !endDate) return "Semua tanggal";
-  const preset =
-    endDate === daysAgo(0) && PERIODS.find(([days]) => startDate === daysAgo(days));
-  if (preset) return preset[1];
-  return `${startDate ? formatTanggal(startDate) : "Awal"} s.d. ${
-    endDate ? formatTanggal(endDate) : "sekarang"
-  }`;
-}
+/** Daftar kosong = semua. */
+const NO_FILTER: LedgerFilter = { types: [], shifts: [], startDate: "", endDate: "" };
 
 interface LedgerItem {
   id: string;
@@ -139,8 +135,6 @@ const shortDateTime = new Intl.DateTimeFormat("id-ID", {
   timeZone: "Asia/Jakarta",
 });
 
-const PAGE_SIZES = [15, 30, 50, 100];
-
 const TYPE_FILTER_LABEL: Record<LedgerType, string> = {
   EARN: "Belanja",
   BONUS: "Bonus daftar",
@@ -153,7 +147,10 @@ const TYPE_ICON = {
   REDEEM: Gift,
   ADJUST: SlidersHorizontal,
 } satisfies Record<LedgerType, unknown>;
-const ALL_TYPES = Object.keys(TYPE_FILTER_LABEL) as LedgerType[];
+const TYPE_OPTIONS = (Object.keys(TYPE_FILTER_LABEL) as LedgerType[]).map((value) => ({
+  value,
+  label: TYPE_FILTER_LABEL[value],
+}));
 
 const VOUCHER_STATUS = {
   UNUSED: "Belum dipakai",
@@ -161,23 +158,8 @@ const VOUCHER_STATUS = {
   CANCELLED: "Dibatalkan",
 } as const;
 
-const SHIFT_LABEL: Record<string, string> = {
-  PAGI: "Pagi",
-  SIANG: "Siang",
-  MALAM: "Malam",
-};
-
 function formatPoints(points: number) {
   return `${points > 0 ? "+" : ""}${points.toLocaleString("id-ID")}`;
-}
-
-function DetailRow({ label, children }: { label: string; children: React.ReactNode }) {
-  return (
-    <div className="flex justify-between gap-4 py-2.5">
-      <dt className="shrink-0 text-[var(--mut)]">{label}</dt>
-      <dd className="min-w-0 break-words text-right font-semibold">{children}</dd>
-    </div>
-  );
 }
 
 function LedgerDetail({ item, showPhone }: { item: LedgerItem; showPhone: boolean }) {
@@ -272,11 +254,10 @@ function LedgerTableSection({
   const [search, setSearch] = useState(initialSearch ?? "");
   const [debouncedSearch, setDebouncedSearch] = useState(initialSearch ?? "");
   const [filter, setFilter] = useState(NO_FILTER);
-  const { types, startDate, endDate } = filter;
+  const { types, shifts, startDate, endDate } = filter;
   const [filterOpen, setFilterOpen] = useState(false);
   const [page, setPage] = useState(1);
-  const [totalPages, setTotalPages] = useState(1);
-  const [pageSize, setPageSize] = useState(PAGE_SIZES[0]);
+  const [pageSize, setPageSize] = useState(DEFAULT_PAGE_SIZE);
   const [totalCount, setTotalCount] = useState(0);
   const [detail, setDetail] = useState<LedgerItem | null>(null);
   const [detailOpen, setDetailOpen] = useState(false);
@@ -304,6 +285,7 @@ function LedgerTableSection({
   const query = JSON.stringify([
     debouncedSearch,
     types,
+    shifts,
     startDate,
     endDate,
     brandId,
@@ -319,6 +301,7 @@ function LedgerTableSection({
     getLedgerList({
       search: debouncedSearch,
       types,
+      shifts,
       startDate: startDate || undefined,
       endDate: endDate || undefined,
       brandId,
@@ -329,7 +312,6 @@ function LedgerTableSection({
       .then((res) => {
         if (isMounted) {
           setItems(res.items as LedgerItem[]);
-          setTotalPages(res.totalPages);
           setTotalCount(res.totalCount);
           onTotalCountChange?.(res.totalCount);
           setLoadedQuery(query);
@@ -350,6 +332,7 @@ function LedgerTableSection({
   }, [
     debouncedSearch,
     types,
+    shifts,
     startDate,
     endDate,
     brandId,
@@ -404,39 +387,19 @@ function LedgerTableSection({
   async function handleExport() {
     setExporting(true);
     try {
-      const res = await fetch("/api/ledger/export", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          search: debouncedSearch,
-          types,
-          startDate: startDate || undefined,
-          endDate: endDate || undefined,
-          brandId,
-          branchId,
-        }),
+      const count = await downloadCsv("/api/ledger/export", {
+        search: debouncedSearch,
+        types,
+        shifts,
+        startDate: startDate || undefined,
+        endDate: endDate || undefined,
+        brandId,
+        branchId,
       });
-      if (!res.ok) {
-        const body = await res.json().catch(() => null);
-        throw new Error(body?.error || "Gagal mengekspor riwayat poin");
-      }
-      const count = Number(res.headers.get("X-Row-Count"));
-      const url = URL.createObjectURL(await res.blob());
-      const link = document.createElement("a");
-      link.href = url;
-      link.download =
-        res.headers.get("Content-Disposition")?.match(/filename="(.+)"/)?.[1] ??
-        "riwayat-poin.csv";
-      link.click();
-      setTimeout(() => URL.revokeObjectURL(url), 10_000);
       toast.success(`${count.toLocaleString("id-ID")} baris riwayat poin diekspor.`);
       setExportOpen(false);
     } catch (err: unknown) {
-      toast.error(
-        err instanceof TypeError || !(err instanceof Error)
-          ? "Ekspor terputus. Periksa koneksi, lalu coba lagi."
-          : err.message
-      );
+      toast.error(err instanceof Error ? err.message : "Gagal mengekspor riwayat poin");
     } finally {
       setExporting(false);
     }
@@ -464,7 +427,7 @@ function LedgerTableSection({
     }
   }
 
-  const activeFilters = types.length + Number(Boolean(startDate || endDate));
+  const activeFilters = types.length + shifts.length + Number(Boolean(startDate || endDate));
 
   return (
     <>
@@ -474,37 +437,13 @@ function LedgerTableSection({
         style={{ boxShadow: "var(--sh)" }}
       >
         <div className="flex items-center gap-2 sm:flex-wrap sm:gap-2.5">
-          <label className="relative min-w-0 flex-1 sm:max-w-[420px]">
-            <span className="sr-only">Cari riwayat</span>
-            <Search
-              size={17}
-              className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-[var(--mut)]"
-            />
-            <input
-              type="search"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder="Cari member / kode / HP"
-              className="w-full min-h-[44px] rounded-[12px] border border-[var(--line)] bg-[var(--in)] pl-10 pr-3.5 text-[14px] text-[var(--ink)] focus:outline-none focus:border-[var(--brand)]"
-            />
-          </label>
-          <button
-            type="button"
-            aria-haspopup="dialog"
-            onClick={() => setFilterOpen(true)}
-            className={`${btnSecondary} relative max-sm:w-11 max-sm:px-0!`}
-          >
-            <SlidersHorizontal size={16} />
-            <span className="max-sm:sr-only">Filter</span>
-            {activeFilters > 0 && (
-              <span
-                aria-label={`${activeFilters} filter aktif`}
-                className="grid size-5 place-items-center max-sm:absolute max-sm:-right-1.5 max-sm:-top-1.5 rounded-full bg-[var(--btn)] text-[11px] font-bold text-white"
-              >
-                {activeFilters}
-              </span>
-            )}
-          </button>
+          <SearchBox
+            value={search}
+            onChange={setSearch}
+            label="Cari riwayat"
+            placeholder="Cari member / kode / HP"
+          />
+          <FilterButton count={activeFilters} onClick={() => setFilterOpen(true)} />
           <button
             type="button"
             onClick={reload}
@@ -541,13 +480,14 @@ function LedgerTableSection({
                 onRemove={() => applyFilter({ ...filter, types: types.filter((x) => x !== t) })}
               />
             ))}
-            <button
-              type="button"
-              onClick={resetFilters}
-              className="min-h-[36px] px-2 text-[13px] font-semibold text-[var(--brand)] cursor-pointer hover:underline"
-            >
-              Hapus semua
-            </button>
+            {shifts.map((x) => (
+              <FilterChip
+                key={x}
+                label={`Shift ${SHIFT_LABEL[x]}`}
+                onRemove={() => applyFilter({ ...filter, shifts: shifts.filter((y) => y !== x) })}
+              />
+            ))}
+            <ClearFilters onClick={resetFilters} />
           </div>
         )}
 
@@ -723,57 +663,17 @@ function LedgerTableSection({
           </div>
         )}
 
-        {/* Paginasi */}
-        <div className="pt-4 mt-2 border-t border-[var(--line)] flex flex-wrap items-center justify-between gap-2 text-[12.5px] text-[var(--mut)]">
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-            <label className="inline-flex items-center gap-2">
-              Baris per halaman
-              <select
-                value={pageSize}
-                onChange={(e) => {
-                  setPageSize(Number(e.target.value));
-                  setPage(1);
-                }}
-                className="min-h-[40px] rounded-[10px] border border-[var(--line)] bg-[var(--card)] px-2.5 text-[13px] font-semibold text-[var(--ink)] cursor-pointer"
-              >
-                {PAGE_SIZES.map((n) => (
-                  <option key={n} value={n}>
-                    {n}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <span className="tabular-nums" aria-live="polite">
-              {totalCount === 0
-                ? "0 data"
-                : `${((page - 1) * pageSize + 1).toLocaleString("id-ID")}–${Math.min(
-                    page * pageSize,
-                    totalCount
-                  ).toLocaleString("id-ID")} dari ${totalCount.toLocaleString("id-ID")}`}
-            </span>
-          </div>
-
-          <div className="flex gap-2">
-            <button
-              type="button"
-              onClick={() => setPage((p) => Math.max(1, p - 1))}
-              disabled={page <= 1 || loading}
-              className="min-w-[40px] min-h-[40px] sm:min-w-0 sm:min-h-0 p-2.5 sm:p-2 inline-flex items-center justify-center border border-[var(--line)] rounded-[10px] bg-[var(--card)] text-[var(--ink)] disabled:opacity-40 cursor-pointer"
-              aria-label="Halaman sebelumnya"
-            >
-              <ChevronLeft size={16} />
-            </button>
-            <button
-              type="button"
-              onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-              disabled={page >= totalPages || loading}
-              className="min-w-[40px] min-h-[40px] sm:min-w-0 sm:min-h-0 p-2.5 sm:p-2 inline-flex items-center justify-center border border-[var(--line)] rounded-[10px] bg-[var(--card)] text-[var(--ink)] disabled:opacity-40 cursor-pointer"
-              aria-label="Halaman berikutnya"
-            >
-              <ChevronRight size={16} />
-            </button>
-          </div>
-        </div>
+        <Pager
+          page={page}
+          pageSize={pageSize}
+          totalCount={totalCount}
+          loading={loading}
+          onPage={setPage}
+          onPageSize={(size) => {
+            setPageSize(size);
+            setPage(1);
+          }}
+        />
         </div>
       </div>
 
@@ -835,6 +735,9 @@ function LedgerTableSection({
           <DetailRow label="Pencarian">{debouncedSearch.trim() || "Semua member"}</DetailRow>
           <DetailRow label="Jenis">
             {types.map((t) => TYPE_FILTER_LABEL[t]).join(", ") || "Semua jenis"}
+          </DetailRow>
+          <DetailRow label="Shift">
+            {shifts.map((x) => SHIFT_LABEL[x]).join(", ") || "Semua shift"}
           </DetailRow>
           <DetailRow label="Tanggal">{periodLabel(filter)}</DetailRow>
         </dl>
@@ -971,20 +874,6 @@ export function LedgerHistoryView({
   );
 }
 
-function FilterChip({ label, onRemove }: { label: string; onRemove: () => void }) {
-  return (
-    <button
-      type="button"
-      onClick={onRemove}
-      aria-label={`Hapus filter ${label}`}
-      className="inline-flex min-h-[36px] items-center gap-1.5 rounded-full bg-[var(--in)] px-3 text-[13px] font-semibold text-[var(--ink)] cursor-pointer hover:bg-[var(--line)]"
-    >
-      {label}
-      <X size={14} aria-hidden="true" />
-    </button>
-  );
-}
-
 interface FilterPanelProps {
   value: LedgerFilter;
   onApply: (next: LedgerFilter) => void;
@@ -1002,13 +891,10 @@ function LedgerFilterPanel({ value, onApply, scope, open, onClose }: FilterPanel
     if (open) setDraft(value);
   }
 
-  const [startDate, endDate] =
-    draft.startDate && draft.endDate && draft.startDate > draft.endDate
-      ? [draft.endDate, draft.startDate]
-      : [draft.startDate, draft.endDate];
-  const { types } = draft;
+  const { startDate, endDate } = orderedPeriod(draft);
+  const { types, shifts } = draft;
   const { search, brandId, branchId } = scope;
-  const key = JSON.stringify([types, startDate, endDate, search, brandId, branchId]);
+  const key = JSON.stringify([types, shifts, startDate, endDate, search, brandId, branchId]);
   const [counted, setCounted] = useState<{ key: string; total: number } | null>(null);
 
   useEffect(() => {
@@ -1018,6 +904,7 @@ function LedgerFilterPanel({ value, onApply, scope, open, onClose }: FilterPanel
       getLedgerList({
         search,
         types,
+        shifts,
         startDate: startDate || undefined,
         endDate: endDate || undefined,
         brandId,
@@ -1032,113 +919,35 @@ function LedgerFilterPanel({ value, onApply, scope, open, onClose }: FilterPanel
       active = false;
       clearTimeout(timer);
     };
-  }, [open, key, search, types, startDate, endDate, brandId, branchId]);
+  }, [open, key, search, types, shifts, startDate, endDate, brandId, branchId]);
 
   const total = counted?.key === key ? counted.total : null;
-  const today = daysAgo(0);
-  const chip = (on: boolean) =>
-    `min-h-[40px] rounded-full px-3.5 text-[13px] font-semibold cursor-pointer ${
-      on ? "bg-[var(--btn)] text-white" : "bg-[var(--in)] text-[var(--ink)] hover:bg-[var(--line)]"
-    }`;
 
   return (
-    <Overlay
-      side
+    <FilterOverlay
       open={open}
       onClose={onClose}
-      title="Filter"
-      footer={
-        <>
-          <button type="button" className={btnSecondary} onClick={() => setDraft(NO_FILTER)}>
-            Reset
-          </button>
-          <button
-            type="button"
-            className={`${btnPrimary} flex-1`}
-            onClick={() => onApply({ types, startDate, endDate })}
-          >
-            {total === null
-              ? "Tampilkan data"
-              : total === 0
-                ? "Tidak ada yang cocok"
-                : `Tampilkan ${total.toLocaleString("id-ID")} data`}
-          </button>
-        </>
-      }
+      onReset={() => setDraft(NO_FILTER)}
+      onApply={() => onApply({ types, shifts, startDate, endDate })}
+      total={total}
     >
-      <fieldset>
-        <legend className="mb-2.5 text-[14px] font-bold">Periode</legend>
-        <div className="flex flex-wrap gap-2">
-          <button
-            type="button"
-            aria-pressed={!draft.startDate && !draft.endDate}
-            className={chip(!draft.startDate && !draft.endDate)}
-            onClick={() => setDraft({ ...draft, startDate: "", endDate: "" })}
-          >
-            Semua
-          </button>
-          {PERIODS.map(([days, label]) => {
-            const from = daysAgo(days);
-            const on = draft.startDate === from && draft.endDate === today;
-            return (
-              <button
-                key={days}
-                type="button"
-                aria-pressed={on}
-                className={chip(on)}
-                onClick={() => setDraft({ ...draft, startDate: from, endDate: today })}
-              >
-                {label}
-              </button>
-            );
-          })}
-        </div>
-        <div className="mt-3.5 grid grid-cols-2 gap-2.5">
-          {(
-            [
-              ["startDate", "Dari"],
-              ["endDate", "Sampai"],
-            ] as const
-          ).map(([field, label]) => (
-            <label key={field} className="grid min-w-0 gap-1 text-[13px] text-[var(--mut)]">
-              {label}
-              <input
-                type="date"
-                max={today}
-                value={draft[field]}
-                onChange={(e) => setDraft({ ...draft, [field]: e.target.value })}
-                className="min-h-[44px] w-full min-w-0 rounded-[12px] border border-[var(--line)] bg-[var(--in)] px-3 text-[14px] text-[var(--ink)]"
-              />
-            </label>
-          ))}
-        </div>
-      </fieldset>
-
-      <fieldset className="mt-6">
-        <legend className="text-[14px] font-bold">Jenis mutasi</legend>
-        <p className="mb-1.5 mt-0.5 text-[13px] text-[var(--mut)]">
-          Boleh lebih dari satu. Kosong berarti semua jenis.
-        </p>
-        {ALL_TYPES.map((option) => (
-          <label
-            key={option}
-            className="flex min-h-[44px] cursor-pointer items-center gap-3 text-[14px]"
-          >
-            <input
-              type="checkbox"
-              checked={types.includes(option)}
-              onChange={(e) =>
-                setDraft({
-                  ...draft,
-                  types: ALL_TYPES.filter((t) => (t === option ? e.target.checked : types.includes(t))),
-                })
-              }
-              className="size-[18px] accent-[var(--brand)]"
-            />
-            {TYPE_FILTER_LABEL[option]}
-          </label>
-        ))}
-      </fieldset>
-    </Overlay>
+      <PeriodFields
+        allowAll
+        value={draft}
+        onChange={(period) => setDraft({ ...draft, ...period })}
+      />
+      <CheckGroup
+        legend="Jenis mutasi"
+        options={TYPE_OPTIONS}
+        value={types}
+        onChange={(next) => setDraft({ ...draft, types: next })}
+      />
+      <CheckGroup
+        legend="Shift"
+        options={SHIFT_OPTIONS}
+        value={shifts}
+        onChange={(next) => setDraft({ ...draft, shifts: next })}
+      />
+    </FilterOverlay>
   );
 }

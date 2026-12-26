@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState, useTransition, type ReactNode } from "react";
+import { useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { signOut } from "next-auth/react";
 import {
@@ -19,7 +19,6 @@ import {
   KeyRound,
   Info,
   Loader2,
-  X,
   MessageCircle,
   Phone,
   ShieldCheck,
@@ -31,6 +30,14 @@ import {
   StatusPill,
   FormField,
 } from "@/components/ui/kopi-ui";
+import { inputClass } from "@/components/ui/data-tools";
+import {
+  ConfirmDialog,
+  Overlay,
+  btnPrimary,
+  btnSecondary,
+  useLast,
+} from "@/components/ui/overlay";
 
 interface UserRow {
   id: string;
@@ -113,6 +120,8 @@ export function PengaturanClient({
   const [resetTarget, setResetTarget] = useState<UserRow | null>(null);
   const [resetPass, setResetPass] = useState("");
   const [deleteTarget, setDeleteTarget] = useState<UserRow | null>(null);
+  const lastReset = useLast(resetTarget);
+  const lastDelete = useLast(deleteTarget);
   const isDeletingStaffRef = useRef(false);
 
   const [gmCurrentPassword, setGmCurrentPassword] = useState("");
@@ -1044,87 +1053,54 @@ export function PengaturanClient({
         </form>
       </section>
 
-      {/* Modal Reset Password */}
-      {resetTarget && (
-        <ModalDialog
-          title="Reset password kasir"
-          titleId="reset-password-title"
-          onClose={() => setResetTarget(null)}
-          closeDisabled={isPending}
-        >
-          <p className="text-[13px] text-[var(--mut)]">
-            Reset password untuk <b className="text-[var(--ink)]">{resetTarget.name}</b> (
-            {resetTarget.username}).
-          </p>
-          <form onSubmit={handleResetPassword} className="space-y-3">
+      <Overlay
+        open={resetTarget !== null}
+        onClose={() => setResetTarget(null)}
+        busy={isPending}
+        title={`Ganti password ${lastReset?.name}`}
+        description={`Akun ${lastReset?.username} perlu masuk lagi memakai password baru.`}
+        footer={
+          <>
+            <button
+              type="button"
+              className={btnSecondary}
+              disabled={isPending}
+              onClick={() => setResetTarget(null)}
+            >
+              Batal
+            </button>
+            <button type="submit" form="form-reset-password" className={btnPrimary} disabled={isPending}>
+              {isPending && <Loader2 size={16} className="animate-spin" />}
+              Simpan password
+            </button>
+          </>
+        }
+      >
+        <form id="form-reset-password" onSubmit={handleResetPassword}>
+          <FormField label="Password baru" hint="Minimal 6 karakter">
             <input
               type="password"
               required
               minLength={6}
+              autoComplete="new-password"
               value={resetPass}
               onChange={(e) => setResetPass(e.target.value)}
-              placeholder="Password baru (min 6 karakter)"
-              className="w-full min-w-0 min-h-[42px] border border-[var(--line)] bg-[var(--in)] text-[var(--ink)] rounded-[12px] px-3.5 py-2.5 text-[14px]"
+              className={inputClass}
             />
-            <div className="flex flex-wrap justify-end gap-2">
-              <button
-                type="button"
-                onClick={() => setResetTarget(null)}
-                disabled={isPending}
-                className="min-h-[40px] px-4 py-2 text-[13.5px] font-semibold text-[var(--mut)] cursor-pointer disabled:opacity-50"
-              >
-                Batal
-              </button>
-              <button
-                type="submit"
-                disabled={isPending}
-                className="min-h-[40px] bg-[var(--btn)] text-white rounded-[12px] px-4 py-2 text-[13.5px] font-semibold cursor-pointer disabled:opacity-50"
-              >
-                Simpan password
-              </button>
-            </div>
-          </form>
-        </ModalDialog>
-      )}
+          </FormField>
+        </form>
+      </Overlay>
 
-      {/* Modal Konfirmasi Hapus Akun Staf Permanen */}
-      {deleteTarget && (
-        <ModalDialog
-          title="Hapus akun staf permanen"
-          titleId="delete-staff-title"
-          onClose={() => setDeleteTarget(null)}
-          closeDisabled={isPending}
-        >
-          <p className="text-[13px] text-[var(--mut)] leading-relaxed">
-            Anda yakin ingin menghapus permanen akun{" "}
-            <b className="text-[var(--ink)]">
-              {deleteTarget.role === "SM" ? "Store Manager (SM)" : "Kasir"}
-            </b>{" "}
-            atas nama <b className="text-[var(--ink)]">{deleteTarget.name}</b> (
-            <span className="font-mono text-[var(--ink)]">{deleteTarget.username}</span>
-            )? Tindakan ini tidak dapat dibatalkan.
-          </p>
-          <div className="flex flex-wrap justify-end gap-2">
-            <button
-              type="button"
-              onClick={() => setDeleteTarget(null)}
-              disabled={isPending}
-              className="min-h-[40px] px-4 py-2 text-[13.5px] font-semibold text-[var(--mut)] cursor-pointer disabled:opacity-50"
-            >
-              Batal
-            </button>
-            <button
-              type="button"
-              onClick={handleDeleteStaff}
-              disabled={isPending}
-              className="min-h-[40px] inline-flex items-center gap-1.5 bg-[var(--bad)] text-white rounded-[12px] px-4 py-2 text-[13.5px] font-semibold cursor-pointer disabled:opacity-50"
-            >
-              {isPending ? <Loader2 size={14} className="animate-spin" /> : <Trash2 size={14} />}
-              Hapus permanen
-            </button>
-          </div>
-        </ModalDialog>
-      )}
+      <ConfirmDialog
+        open={deleteTarget !== null}
+        onClose={() => setDeleteTarget(null)}
+        onConfirm={handleDeleteStaff}
+        busy={isPending}
+        danger
+        title={`Hapus akun ${lastDelete?.name}?`}
+        description={`Akun ${lastDelete?.role === "SM" ? "Store Manager" : "kasir"} ${lastDelete?.username} dihapus permanen dan tidak bisa dikembalikan.`}
+        confirmLabel="Ya, hapus permanen"
+      />
     </div>
   );
 }
@@ -1199,50 +1175,5 @@ function SmWhatsappPhoneControl({
       <td className="px-3.5 py-3 min-w-[220px]">{inputEl}</td>
       <td className="px-3.5 py-3 whitespace-nowrap">{saveButtonEl}</td>
     </>
-  );
-}
-
-function ModalDialog({
-  title,
-  titleId,
-  onClose,
-  closeDisabled,
-  children,
-}: {
-  title: string;
-  titleId: string;
-  onClose: () => void;
-  closeDisabled?: boolean;
-  children: ReactNode;
-}) {
-  return (
-    <div className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-3 min-[380px]:p-4">
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby={titleId}
-        className="bg-[var(--card)] border border-[var(--line)] rounded-[20px] max-w-sm w-full p-4 min-[380px]:p-6 space-y-4 max-h-[90dvh] overflow-y-auto"
-        style={{ boxShadow: "var(--sh)" }}
-      >
-        <div className="flex items-center justify-between gap-2">
-          <h3
-            id={titleId}
-            className="text-[16.5px] font-bold tracking-[-0.02em] text-[var(--ink)]"
-          >
-            {title}
-          </h3>
-          <button
-            type="button"
-            aria-label="Tutup dialog"
-            onClick={onClose}
-            disabled={closeDisabled}
-            className="w-10 h-10 min-w-[40px] min-h-[40px] flex items-center justify-center rounded-lg text-[var(--mut)] hover:text-[var(--ink)] hover:bg-[var(--in)] cursor-pointer disabled:opacity-50 shrink-0"
-          >
-            <X size={18} />
-          </button>
-        </div>
-        {children}
-      </div>
-    </div>
   );
 }

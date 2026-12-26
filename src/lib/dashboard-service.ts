@@ -96,6 +96,20 @@ export async function fetchAdminDashboardData(
 
   const wibTodayStr = toWibDateKey(referenceNow);
   const startOfMonth = wibDateStartUtc(`${wibTodayStr.slice(0, 8)}01`);
+
+  // Khusus Dashboard SM. Pembanding digeser sejauh panjang periode dan berhenti di jam yang
+  // sama, supaya hari yang masih berjalan tidak dibandingkan dengan satu hari penuh.
+  const isSm = user.role === "SM";
+  const shiftMs = resolvedPeriod.dayCount * 24 * 60 * 60 * 1000;
+  const previousStart = new Date(resolvedPeriod.startDate.getTime() - shiftMs);
+  const previousEnd = new Date(
+    Math.min(resolvedPeriod.endDate.getTime(), referenceNow.getTime()) - shiftMs
+  );
+  const waitingWhere = {
+    ...scopeWhere,
+    status: "UNUSED" as const,
+    member: { isActive: true },
+  };
   const waWhereBrand = scopedBrandId ? { brandId: scopedBrandId } : {};
 
   const [
@@ -118,6 +132,9 @@ export async function fetchAdminDashboardData(
     outlets,
     smOutletRanking,
     smUsers,
+    previousPeriodAgg,
+    waitingVoucherTotal,
+    waitingVoucherRows,
   ] = await Promise.all([
     prisma.member.count({ where: scopeWhere }),
     prisma.member.count({ where: { ...scopeWhere, isActive: true } }),
@@ -232,6 +249,34 @@ export async function fetchAdminDashboardData(
           },
         })
       : Promise.resolve([]),
+    isSm
+      ? prisma.transaction.aggregate({
+          where: {
+            ...scopeWhere,
+            isVoided: false,
+            createdAt: { gte: previousStart, lte: previousEnd },
+          },
+          _count: true,
+          _sum: { amount: true },
+        })
+      : null,
+    isSm ? prisma.redemption.count({ where: waitingWhere }) : 0,
+    isSm
+      ? prisma.redemption.findMany({
+          where: waitingWhere,
+          orderBy: { createdAt: "asc" },
+          take: 5,
+          select: {
+            id: true,
+            voucherCode: true,
+            pointsSpent: true,
+            createdAt: true,
+            reward: { select: { name: true } },
+            member: { select: { name: true, code: true } },
+            items: { select: { slot: true, reward: { select: { name: true } } } },
+          },
+        })
+      : [],
   ]);
 
   const shiftSummary: Record<Shift, { count: number; omzet: number; points: number }> = {
@@ -536,5 +581,28 @@ export async function fetchAdminDashboardData(
     smOutletRanking,
     outletRankings,
     topStoreManagers,
+    previousPeriod: previousPeriodAgg && {
+      count: previousPeriodAgg._count,
+      omzet: previousPeriodAgg._sum.amount ?? 0,
+    },
+    waitingVouchers: {
+      total: waitingVoucherTotal,
+      items: waitingVoucherRows.map((v) => ({
+        id: v.id,
+        voucherCode: v.voucherCode,
+        pointsSpent: v.pointsSpent,
+        createdAt: v.createdAt,
+        rewardName: v.reward.name,
+        memberName: v.member.name,
+        memberCode: v.member.code,
+        items: v.items.map((it) => ({ slot: it.slot, name: it.reward.name })),
+        waitingDays: Math.max(
+          0,
+          Math.round(
+            (Date.parse(wibTodayStr) - Date.parse(toWibDateKey(v.createdAt))) / 86_400_000
+          )
+        ),
+      })),
+    },
   };
 }

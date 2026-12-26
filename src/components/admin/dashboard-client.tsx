@@ -37,7 +37,6 @@ import {
   MiniSparkline,
   MiniDonutGauge,
   HorizontalStackedBar,
-  MemberTxSplineChart,
   BrandOutletComparisonChart,
   type ComparisonChartDatum,
 } from "@/components/admin/dashboard-charts";
@@ -47,12 +46,10 @@ import {
 } from "@/components/admin/dashboard-comparisons";
 import {
   GmOutletRankingSummaryCard,
-  SmOutletRankingCard,
 } from "@/components/admin/outlet-ranking-cards";
 import { type TopMemberItem } from "@/components/admin/top-members-card";
 import { type RecentActivityItem } from "@/components/admin/recent-activities-card";
 import {
-  RotatingRecentActivityCard,
   RotatingTopMemberCard,
   RotatingTopSmCard,
 } from "@/components/admin/top-rotating-cards";
@@ -158,6 +155,23 @@ export interface DashboardData {
   smOutletRanking?: OutletMonthlyRanking | null;
   outletRankings?: OutletMonthlyRanking[];
   topStoreManagers?: TopStoreManagerItem[];
+  /** Khusus SM: total periode sebelumnya yang sama panjang. */
+  previousPeriod?: { count: number; omzet: number } | null;
+  /** Khusus SM: voucher yang belum diambil di outlet, dari yang paling lama. */
+  waitingVouchers?: {
+    total: number;
+    items: Array<{
+      id: string;
+      voucherCode: string;
+      pointsSpent: number;
+      createdAt: Date | string;
+      rewardName: string;
+      memberName: string;
+      memberCode: string;
+      items: Array<{ slot: string; name: string }>;
+      waitingDays: number;
+    }>;
+  };
 }
 
 const PERIOD_OPTIONS: Array<{ label: string; value: DashboardPeriodType }> = [
@@ -178,14 +192,11 @@ export function DashboardClient({ data }: { data: DashboardData }) {
     brands,
     outlets,
     kpis,
-    chartPoints,
     topMembers,
-    recentActivities,
     waSummary,
     waThisMonth,
     brandComparisons = [],
     outletComparisons = [],
-    smOutletRanking = null,
     outletRankings = [],
     topStoreManagers = [],
   } = data;
@@ -258,20 +269,6 @@ export function DashboardClient({ data }: { data: DashboardData }) {
       })
     );
   }
-
-  const maxTx = Math.max(...chartPoints.map((d) => d.transaksi), 0);
-  const peakBucketKey =
-    maxTx > 0
-      ? chartPoints.find((d) => d.transaksi === maxTx)?.bucketKey
-      : undefined;
-  const avgTxPerBucket =
-    data.avgTxPerBucket ??
-    Number(
-      (
-        chartPoints.reduce((sum, d) => sum + d.transaksi, 0) /
-        Math.max(chartPoints.length, 1)
-      ).toFixed(1)
-    );
 
   const memberDelta = computeMemberWeekDelta(
     kpis.newMembersThisWeek,
@@ -448,7 +445,7 @@ export function DashboardClient({ data }: { data: DashboardData }) {
   return (
     <div>
       <PageHeader
-        title={isGM ? "Dashboard General Manager" : "Dashboard Outlet"}
+        title="Dashboard General Manager"
         titleClassName="text-[18px] sm:text-[22px] lg:text-[31px] font-bold tracking-[-0.025em] text-[var(--ink)] leading-[1.2] truncate"
         actions={
           <div className="flex flex-wrap items-center gap-2 w-full lg:w-auto">
@@ -784,28 +781,22 @@ export function DashboardClient({ data }: { data: DashboardData }) {
           </div>
         </div>
 
-        {/* Kolom Kanan: GM (5 SM & 5 Member Teratas) | SM (5 Aktivitas Terbaru & 5 Member Teratas) */}
+        {/* Kolom Kanan: GM (5 SM & 5 Member Teratas) */}
         <div className="md:col-span-1 md:order-2 xl:order-none xl:col-span-3 flex flex-col gap-3 min-w-0">
-          {isGM ? (
-            <RotatingTopSmCard
-              managers={topStoreManagers}
-              onSelectOutlet={handleScopeChange}
-            />
-          ) : (
-            <RotatingRecentActivityCard activities={recentActivities} />
-          )}
+          <RotatingTopSmCard
+            managers={topStoreManagers}
+            onSelectOutlet={handleScopeChange}
+          />
           <RotatingTopMemberCard members={topMembers} />
         </div>
       </section>
 
-      {/* Grafik Utama (GM: Brand/Outlet Comparison, SM: Tren Outlet) + Ringkasan WA */}
+      {/* Grafik Utama (GM: Brand/Outlet Comparison) + Ringkasan WA */}
       <section className="grid grid-cols-1 xl:grid-cols-[1.9fr_1fr] gap-3.5 sm:gap-4 mt-3.5 sm:mt-4">
         <div
           className="bg-[var(--card)] border border-[var(--line)] rounded-[20px] p-4 sm:px-5 sm:py-[18px] min-w-0"
           style={{ boxShadow: "var(--sh)" }}
         >
-          {isGM ? (
-            <>
               <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
                 <div className="min-w-0">
                   <h2 className="text-[16.5px] font-bold tracking-[-0.02em] text-[var(--ink)]">
@@ -850,34 +841,6 @@ export function DashboardClient({ data }: { data: DashboardData }) {
                   entityLabel="Outlet"
                 />
               )}
-            </>
-          ) : (
-            <>
-              <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
-                <div className="min-w-0">
-                  <h2 className="text-[16.5px] font-bold tracking-[-0.02em] text-[var(--ink)]">
-                    Tren Transaksi Member
-                  </h2>
-                  <span className="text-[12.5px] font-normal text-[var(--mut)]">
-                    {scope.branchName ?? "Outlet"} · {period.label} (WIB)
-                  </span>
-                </div>
-                <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[var(--in)] border border-[var(--line)] text-[12px] font-medium text-[var(--ink)] tabular-nums">
-                  <span
-                    aria-hidden="true"
-                    className="w-2.5 border-t-2 border-dashed border-[var(--olive)] inline-block"
-                  />
-                  Rata-rata: {avgTxPerBucket.toLocaleString("id-ID")} tx
-                </span>
-              </div>
-
-              <MemberTxSplineChart
-                data={chartPoints}
-                avgTx={avgTxPerBucket}
-                peakBucketKey={peakBucketKey}
-              />
-            </>
-          )}
         </div>
 
         {/* Kartu WhatsApp Bulan Ini & 7 Hari */}
@@ -981,9 +944,7 @@ export function DashboardClient({ data }: { data: DashboardData }) {
         </div>
       </section>
 
-      {/* Perbandingan Antar Brand & Outlet & Rekap Peringkat Outlet (GM); Peringkat Outlet Bulanan (SM) */}
-      {isGM ? (
-        <>
+      {/* Perbandingan Antar Brand & Outlet & Rekap Peringkat Outlet */}
           <section className="grid grid-cols-1 xl:grid-cols-2 gap-4 mt-4 items-stretch">
             <BrandComparisonCard items={brandComparisons} periodLabel={period.label} />
             <OutletComparisonCard
@@ -1004,10 +965,6 @@ export function DashboardClient({ data }: { data: DashboardData }) {
               buildDashboardHref({ brandId, branchId })
             }
           />
-        </>
-      ) : (
-        smOutletRanking && <SmOutletRankingCard ranking={smOutletRanking} />
-      )}
     </div>
   );
 }

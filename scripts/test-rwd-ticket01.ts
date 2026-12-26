@@ -81,7 +81,9 @@ function runTests() {
     "src/components/member/member-voucher-qr-modal.tsx",
   ];
   for (const rel of modalFiles) {
-    const content = read(rel);
+    // Modal staf memakai Overlay bersama, jadi batas tinggi dan tombol tutup dicek di sana
+    const usesOverlay = read(rel).includes("<Overlay");
+    const content = usesOverlay ? read("src/components/ui/overlay.tsx") : read(rel);
     assert.match(
       content,
       /max-h-\[9[02]dvh\][\s\S]*overflow-y-auto|overflow-y-auto[\s\S]*max-h-\[9[02]dvh\]/,
@@ -89,11 +91,11 @@ function runTests() {
     );
     assert.match(
       content,
-      /w-10 h-10|min-w-\[40px\] min-h-\[40px\]/,
+      /size-10|w-10 h-10|min-w-\[40px\] min-h-\[40px\]/,
       `${rel} wajib memiliki tombol tutup minimal 40px`
     );
     assert.equal(
-      /\bdark:/.test(content),
+      /\bdark:/.test(read(rel)),
       false,
       `${rel} tidak boleh mengandung kelas dark: mati`
     );

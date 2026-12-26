@@ -417,6 +417,23 @@ async function runTests() {
       80000
     );
 
+    // Pembanding SM: periode sebelumnya sama panjang (27 Apr–21 Mei berisi tx6)
+    const smCustom = await fetchAdminDashboardData(smConcatActor, {
+      period: "CUSTOM",
+      from: "2024-05-22",
+      to: "2024-06-15",
+      now: testNow,
+    });
+    assert.deepEqual(smCustom.previousPeriod, { count: 1, omzet: 60000 });
+
+    // Hari berjalan jam 09.00 WIB dibanding kemarin sampai jam 09.00: tx1 (10.00) tidak ikut
+    const smPagi = await fetchAdminDashboardData(smConcatActor, {
+      period: "HARIAN",
+      now: new Date("2024-06-16T02:00:00.000Z"),
+    });
+    assert.deepEqual(smPagi.previousPeriod, { count: 1, omzet: 30000 });
+    assert.equal(gmCustom.previousPeriod, null);
+
     // SM attempting to read another outlet must be rejected
     await assert.rejects(
       () =>

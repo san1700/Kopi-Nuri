@@ -355,7 +355,7 @@ export async function getOutletMerchStocksForStaff(
   });
   if (!branch) throw new Error("Outlet tidak ditemukan");
 
-  const [merchRewards, stocks, branches] = await Promise.all([
+  const [merchRewards, stocks, waiting, branches] = await Promise.all([
     prisma.reward.findMany({
       where: { brandId: branch.brandId, kind: "MERCH" },
       orderBy: [{ isActive: "desc" }, { pointsCost: "asc" }, { name: "asc" }],
@@ -373,6 +373,16 @@ export async function getOutletMerchStocksForStaff(
       where: { branchId: branch.id },
       select: { rewardId: true, stock: true, updatedAt: true },
     }),
+    prisma.redemption.groupBy({
+      by: ["rewardId"],
+      where: {
+        branchId: branch.id,
+        status: "UNUSED",
+        reward: { kind: "MERCH" },
+        member: { isActive: true },
+      },
+      _count: true,
+    }),
     user.role === "GM"
       ? prisma.branch.findMany({
           orderBy: [{ isActive: "desc" }, { name: "asc" }],
@@ -381,6 +391,7 @@ export async function getOutletMerchStocksForStaff(
       : Promise.resolve([]),
   ]);
 
+  const waitingMap = new Map(waiting.map((w) => [w.rewardId, w._count]));
   const stockMap = new Map(stocks.map((s) => [s.rewardId, s]));
 
   const items = merchRewards.map((r) => {
@@ -394,6 +405,7 @@ export async function getOutletMerchStocksForStaff(
       isActive: r.isActive,
       outletStock: override ? override.stock : r.stock ?? 0,
       hasOverride: Boolean(override),
+      waitingVouchers: waitingMap.get(r.id) ?? 0,
       updatedAt: override?.updatedAt ?? null,
     };
   });
@@ -424,6 +436,8 @@ export async function updateOutletMerchStockForActor(
     rewardId: string;
     branchId?: string;
     stock: number;
+    /** Bila diisi, simpan ditolak jika stok sudah berubah sejak dibaca. */
+    expectedStock?: number;
   }
 ) {
   if (user.role !== "SM") {
@@ -447,7 +461,14 @@ export async function updateOutletMerchStockForActor(
     }),
     prisma.reward.findUnique({
       where: { id: input.rewardId },
-      select: { id: true, name: true, brandId: true, kind: true, merchType: true },
+      select: {
+        id: true,
+        name: true,
+        brandId: true,
+        kind: true,
+        merchType: true,
+        stock: true,
+      },
     }),
   ]);
 
@@ -470,12 +491,26 @@ export async function updateOutletMerchStockForActor(
   }
 
   const saved = await prisma.$transaction(async (tx) => {
+    const key = { branchId: branch.id, rewardId: reward.id };
+    if (input.expectedStock !== undefined) {
+      // Kunci baris supaya ACC voucher yang bersamaan tidak tertimpa angka lama
+      await tx.$executeRaw`SELECT id FROM "BranchRewardStock" WHERE "branchId" = ${branch.id} AND "rewardId" = ${reward.id} FOR UPDATE`;
+      const current = await tx.branchRewardStock.findUnique({
+        where: { branchId_rewardId: key },
+        select: { stock: true },
+      });
+      const currentStock = current?.stock ?? reward.stock ?? 0;
+      if (currentStock !== input.expectedStock) {
+        throw new Error(`Stok sudah berubah menjadi ${currentStock}. Periksa lagi, lalu simpan ulang.`);
+      }
+    }
+
     const row = await tx.branchRewardStock.upsert({
       where: {
-        branchId_rewardId: { branchId: branch.id, rewardId: reward.id },
+        branchId_rewardId: key,
       },
       update: { stock: stockNum },
-      create: { branchId: branch.id, rewardId: reward.id, stock: stockNum },
+      create: { ...key, stock: stockNum },
     });
 
     await recordAuditLog(

@@ -10,6 +10,7 @@ import {
   getMemberLevelInfo,
   LevelInfo,
 } from "@/lib/points";
+import { safeMessage } from "@/lib/bulk";
 import { normalizePhone } from "@/lib/phone";
 import { getMemberTodayRedemptionStatus } from "@/lib/redemption";
 import { Shift } from "@prisma/client";
@@ -189,11 +190,17 @@ export async function voidTransaction(input: {
   reason: string;
 }) {
   const user = await requireSM();
-  const res = await executeVoidTransaction({
-    transactionId: input.transactionId,
-    reason: input.reason,
-    actorId: user.id,
-  });
+  let res;
+  try {
+    res = await executeVoidTransaction({
+      transactionId: input.transactionId,
+      reason: input.reason,
+      actorId: user.id,
+    });
+  } catch (err: unknown) {
+    // Dikembalikan, bukan dilempar: pesan error yang dilempar disembunyikan Next di produksi
+    return { success: false as const, error: safeMessage(err, "Gagal membatalkan transaksi") };
+  }
 
   revalidatePath("/admin");
   revalidatePath("/admin/laporan");
@@ -201,5 +208,5 @@ export async function voidTransaction(input: {
   revalidatePath("/admin/audit");
   revalidatePath("/kasir/riwayat");
 
-  return { success: true, ...res };
+  return { success: true as const, ...res };
 }

@@ -8,6 +8,7 @@ import { signOut, useSession } from "next-auth/react";
 import { toast } from "sonner";
 import type { StaffRole } from "@/types/next-auth";
 import { GuideDialog } from "@/components/kasir/guide-dialog";
+import { TargetAlert } from "@/components/target-alert";
 import { ConfirmDialog } from "@/components/ui/overlay";
 import { PageHeaderProvider, usePageHeader } from "@/components/page-header-context";
 import {
@@ -74,14 +75,6 @@ function getNavGroups(role: StaffRole): NavGroup[] {
           { label: "Dashboard", href: "/admin", icon: <LayoutDashboard size={19} /> },
           { label: "Member outlet", href: "/admin/member", icon: <Users size={19} /> },
           { label: "Riwayat poin", href: "/admin/riwayat", icon: <History size={19} /> },
-        ],
-      },
-      {
-        group: "Transaksi",
-        items: [
-          { label: "Kasir transaksi", href: "/kasir", icon: <ScanQrCode size={19} /> },
-          { label: "Scan Voucher", href: "/kasir/voucher", icon: <TicketCheck size={19} /> },
-          { label: "Tukar reward", href: "/kasir/tukar", icon: <Gift size={19} /> },
         ],
       },
       {
@@ -233,7 +226,7 @@ function AppShellInner({
       ? [
           { label: "Beranda", href: "/admin", icon: <LayoutDashboard size={18} /> },
           { label: "Member", href: "/admin/member", icon: <Users size={18} /> },
-          { label: "Kasir", href: "/kasir", icon: <ScanQrCode size={18} /> },
+          { label: "Riwayat", href: "/admin/riwayat", icon: <History size={18} /> },
           { label: "Laporan", href: "/admin/laporan", icon: <BarChart3 size={18} /> },
         ]
       : [
@@ -388,7 +381,7 @@ function AppShellInner({
         </nav>
 
         <div className="mt-auto pt-4 lg:mr-3.5">
-          {role !== "GM" && (
+          {role === "CASHIER" && (
             <button
               type="button"
               aria-haspopup="dialog"
@@ -477,7 +470,15 @@ function AppShellInner({
           </div>
         </header>
 
-        <main className="flex-1 px-3.5 sm:px-5 lg:px-7 pb-24 lg:pb-10 pt-3.5 lg:pt-5 max-w-[1280px] w-full">
+        <main
+          className={`flex-1 px-3.5 sm:px-5 lg:px-7 pt-3.5 lg:pt-5 w-full lg:has-data-fill-screen:pb-4 ${
+            role === "SM"
+              ? "pb-36 lg:pb-24"
+              : role === "CASHIER"
+                ? "max-w-[1280px] pb-24 lg:pb-10"
+                : "pb-24 lg:pb-10"
+          }`}
+        >
           {pageHeader?.header?.subtitle && (
             <p className={`${role === "CASHIER" ? "hidden sm:block" : ""} lg:hidden text-[12px] sm:text-[13px] font-normal leading-[1.4] text-[var(--mut)] mb-2.5`}>
               {pageHeader.header.subtitle}
@@ -547,6 +548,8 @@ function AppShellInner({
           </div>
         </nav>
       </div>
+
+      {role === "SM" && <TargetAlert />}
 
       <GuideDialog open={guideOpen} onClose={() => setGuideOpen(false)} />
 

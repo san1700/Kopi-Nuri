@@ -1,6 +1,6 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { Dialog } from "@base-ui/react/dialog";
 import { Loader2, X } from "lucide-react";
 
@@ -11,6 +11,7 @@ import { Loader2, X } from "lucide-react";
 export function Overlay({
   open,
   onClose,
+  onClosed,
   title,
   description,
   children,
@@ -21,6 +22,8 @@ export function Overlay({
 }: {
   open: boolean;
   onClose: () => void;
+  /** Dipanggil setelah animasi tutup selesai. */
+  onClosed?: () => void;
   title: string;
   description?: ReactNode;
   children?: ReactNode;
@@ -41,11 +44,14 @@ export function Overlay({
       onOpenChange={(next) => {
         if (!next && !busy) onClose();
       }}
+      onOpenChangeComplete={(next) => {
+        if (!next) onClosed?.();
+      }}
     >
       <Dialog.Portal>
         <Dialog.Backdrop className="fixed inset-0 z-50 bg-black/50 transition-opacity duration-200 data-starting-style:opacity-0 data-ending-style:opacity-0 motion-reduce:transition-none" />
         <Dialog.Popup
-          className={`fixed z-50 flex flex-col overflow-hidden bg-[var(--card)] text-[var(--ink)] shadow-2xl outline-none transition duration-200 ease-out motion-reduce:transition-none ${position}`}
+          className={`fixed z-50 flex flex-col overflow-hidden bg-[var(--card)] text-[var(--ink)] shadow-2xl outline-none transition duration-200 ease-out motion-reduce:transition-none print:transition-none print:translate-none print:scale-none ${position}`}
         >
           <div className="flex items-start justify-between gap-3 px-5 pt-5 pb-3">
             <div className="min-w-0">
@@ -80,6 +86,37 @@ export function Overlay({
       </Dialog.Portal>
     </Dialog.Root>
   );
+}
+
+/**
+ * Untuk modal yang dipasang dengan `{terbuka && <Modal onClose={...} />}`:
+ * buka dan tutupnya tetap beranimasi, `onClose` baru dipanggil setelah animasi selesai.
+ */
+export function useMountedOverlay(onClose: () => void) {
+  const [open, setOpen] = useState(false);
+  const closing = useRef(false);
+  useEffect(() => {
+    const id = setTimeout(() => setOpen(true));
+    return () => clearTimeout(id);
+  }, []);
+  const close = useCallback(() => {
+    closing.current = true;
+    setOpen(false);
+  }, []);
+  return {
+    open,
+    onClose: close,
+    onClosed: () => {
+      if (closing.current) onClose();
+    },
+  };
+}
+
+/** Nilai terakhir yang tidak null, supaya isi dialog tidak hilang selama animasi tutup. */
+export function useLast<T>(value: T | null): T | null {
+  const [last, setLast] = useState(value);
+  if (value !== null && value !== last) setLast(value);
+  return value ?? last;
 }
 
 export const btnSecondary =
