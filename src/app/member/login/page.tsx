@@ -164,29 +164,6 @@ export default function MemberLoginPage() {
           Pelanggan baru akan diminta melengkapi profil singkat setelah masuk
           untuk langsung mendapatkan kartu QR dan bonus poin.
         </p>
-
-        {/* SEMENTARA: tidak ikut dibangun untuk produksi */}
-        {process.env.NODE_ENV === "development" && (
-          <div className="rounded-[12px] border border-dashed border-[var(--warn)] bg-[var(--warnbg)] p-3">
-            <p className="mb-2 text-[12.5px] font-semibold text-[var(--warn)]">
-              Mode pengembangan: masuk tanpa Google
-            </p>
-            <div className="grid grid-cols-2 gap-2">
-              {[
-                { label: "Member terdaftar", query: "" },
-                { label: "Pelanggan baru", query: "baru=1&" },
-              ].map(({ label, query }) => (
-                <a
-                  key={label}
-                  href={`/api/member/auth/dev?${query}brandId=${encodeURIComponent(selectedBrandId)}`}
-                  className="inline-flex min-h-[44px] items-center justify-center rounded-[10px] border border-[var(--line)] bg-[var(--card)] px-2 text-[13px] font-semibold hover:bg-[var(--in)]"
-                >
-                  {label}
-                </a>
-              ))}
-            </div>
-          </div>
-        )}
       </div>
     </AuthSplitShell>
   );

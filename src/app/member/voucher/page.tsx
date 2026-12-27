@@ -134,22 +134,26 @@ export default function MemberVoucherPage() {
       }
     >
       {failed && !vouchers ? (
-        <LoadFailed onRetry={load} />
+        <div className="my-auto">
+          <LoadFailed onRetry={load} />
+        </div>
       ) : !vouchers ? (
         <div className={memberCard}>
           <ListSkeleton rows={4} />
         </div>
       ) : shown.length === 0 ? (
-        <EmptyState
-          icon={<Ticket size={24} />}
-          title={tab === "UNUSED" ? "Belum ada voucher aktif" : "Belum ada voucher di sini"}
-          description="Pilih reward, lalu voucher muncul di halaman ini."
-          action={
-            <Link href="/member/reward" className={btnPrimary}>
-              Lihat reward
-            </Link>
-          }
-        />
+        <div className="my-auto">
+          <EmptyState
+            icon={<Ticket size={24} />}
+            title={tab === "UNUSED" ? "Belum ada voucher aktif" : "Belum ada voucher di sini"}
+            description="Pilih reward, lalu voucher muncul di halaman ini."
+            action={
+              <Link href="/member/reward" className={btnPrimary}>
+                Lihat reward
+              </Link>
+            }
+          />
+        </div>
       ) : (
         <ul className="content-enter space-y-2.5">
           {shown.map((v) => (

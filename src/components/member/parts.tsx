@@ -10,12 +10,15 @@ import { formatWaktu, toWibDateString } from "@/lib/format";
 import { rewardArt } from "@/lib/member-reward";
 
 export const memberCard =
-  "rounded-[16px] border border-[var(--line)] bg-[var(--card)] px-4";
+  "rounded-[20px] border border-[var(--line)] bg-[var(--card)] px-4";
 
 export const btnSmall =
   "inline-flex min-h-[40px] shrink-0 items-center justify-center rounded-[11px] bg-[var(--btn)] px-3.5 text-[14px] font-semibold text-white cursor-pointer hover:opacity-95";
 
-/** Halaman Member: judul dan pilihan filter tetap di atas saat isi digulir. */
+/**
+ * Halaman Member: judul dan pilihan filter tetap di atas saat isi digulir.
+ * Isinya mengisi sisa tinggi layar, jadi keadaan kosong cukup diberi my-auto supaya di tengah.
+ */
 export function MemberPage({
   title,
   sub,
@@ -30,7 +33,7 @@ export function MemberPage({
   children: ReactNode;
 }) {
   return (
-    <div className="flex-1 pb-[calc(6rem+env(safe-area-inset-bottom,0px))]">
+    <div className="flex flex-1 flex-col pb-[calc(6rem+env(safe-area-inset-bottom,0px))]">
       <header className="sticky top-0 z-20 bg-[var(--bg)] px-4 pt-5 pb-3">
         <div className="flex items-center justify-between gap-3">
           <div className="min-w-0">
@@ -43,7 +46,7 @@ export function MemberPage({
         </div>
         {bar && <div className="mt-3">{bar}</div>}
       </header>
-      <div className="px-4">{children}</div>
+      <div className="flex flex-1 flex-col px-4">{children}</div>
     </div>
   );
 }

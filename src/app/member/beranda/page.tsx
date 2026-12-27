@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { ChevronRight, MessageCircle, QrCode, Ticket } from "lucide-react";
+import { ArrowUpRight, ChevronRight, Coins, Gift, MessageCircle, Ticket, Trophy } from "lucide-react";
 import { toast } from "sonner";
 import {
   getMemberHome,
@@ -13,6 +13,7 @@ import {
 import { LedgerRow, LoadFailed, memberCard, type LedgerType } from "@/components/member/parts";
 import { RedeemFlow, RewardRow } from "@/components/member/redeem-flow";
 import { useCached } from "@/components/member/use-cached";
+import { notchCardClass, notchHeaderClass } from "@/components/ui/data-tools";
 import { LevelMemberBadge, StatusPill } from "@/components/ui/kopi-ui";
 import { Overlay, btnPrimary, btnSecondary } from "@/components/ui/overlay";
 import { ListSkeleton } from "@/components/ui/skeleton";
@@ -137,7 +138,7 @@ export default function BerandaPage() {
     return (
       <div className="px-4 pt-5">
         <div className="mb-3.5 h-[52px] w-2/3 animate-pulse rounded-[12px] bg-[var(--line)] motion-reduce:animate-none" />
-        <div className="h-[196px] animate-pulse rounded-[16px] bg-[var(--line)] motion-reduce:animate-none" />
+        <div className="h-[212px] animate-pulse rounded-[20px] bg-[var(--line)] motion-reduce:animate-none" />
         <div className={`${memberCard} mt-6`}>
           <ListSkeleton rows={4} />
         </div>
@@ -192,17 +193,20 @@ export default function BerandaPage() {
 
       <section
         aria-label="Kartu Member"
-        className={`rounded-[16px] p-[18px] text-white ${
-          isKopiNuri ? "bg-[var(--side2)]" : "bg-stone-900"
+        className={`notch-card notch-card-hero p-4 text-white sm:p-5 ${
+          isKopiNuri ? "" : "[--notch-fill:#1c1917]! [--notch-line:#44403c]!"
         }`}
       >
-        <div className="flex items-center justify-between gap-3">
+        <span aria-hidden="true" className="notch-corner">
+          <Coins size={18} />
+        </span>
+        <div className={`flex items-center gap-2.5 ${notchHeaderClass}`}>
           <LevelMemberBadge level={levelInfo.level} onDark />
           <span className="font-mono text-[13px] text-white/80 select-all">
             {member.memberCode}
           </span>
         </div>
-        <div className="mt-2 mb-3.5 flex items-center justify-between gap-3">
+        <div className="mt-5 mb-3.5 flex items-end justify-between gap-3">
           <p className="min-w-0">
             <strong className="text-[44px] font-bold leading-none tracking-[-0.03em] tabular-nums">
               {balance.toLocaleString("id-ID")}
@@ -246,14 +250,9 @@ export default function BerandaPage() {
         </p>
       </section>
 
-      <button
-        type="button"
-        onClick={() => setQrOpen(true)}
-        className={`${btnPrimary} mt-3 min-h-[52px]! w-full text-[16px]!`}
-      >
-        <QrCode size={20} aria-hidden="true" />
-        Tunjukkan QR ke kasir
-      </button>
+      {topMembers.length > 0 && (
+        <TopMemberSlides members={topMembers} brandName={brandName} ownName={name} />
+      )}
 
       {vouchers > 0 && (
         <Link
@@ -267,42 +266,47 @@ export default function BerandaPage() {
       )}
 
       {catalog && rewards.length > 0 && (
-        <section>
-          <h2 className="mt-6 text-[18px] font-bold tracking-[-0.02em]">Reward untukmu</h2>
-          <p className="mb-2 text-[14px] text-[var(--mut)]">
-            {ready > 0
-              ? `${ready} reward bisa kamu ambil sekarang`
-              : `${rewardBlock(rewards[0], catalog)} untuk ${rewards[0].name}`}
-          </p>
-          <div className={`${memberCard} py-1.5`}>
-            <ul className="divide-y divide-[var(--line)]">
-              {rewards.slice(0, 3).map((reward) => (
-                <RewardRow
-                  key={reward.id}
-                  reward={reward}
-                  catalog={catalog}
-                  onPick={setPicked}
-                />
-              ))}
-            </ul>
-            <Link href="/member/reward" className={`${btnSecondary} my-2 w-full`}>
-              Lihat semua reward
-            </Link>
+        <section className={`${notchCardClass} mt-3`}>
+          <span aria-hidden="true" className="notch-corner">
+            <Gift size={18} />
+          </span>
+          <div className={notchHeaderClass}>
+            <h2 className="text-[18px] font-bold tracking-[-0.02em]">Reward untukmu</h2>
+            <p className="text-[14px] text-[var(--mut)]">
+              {ready > 0
+                ? `${ready} reward bisa kamu ambil sekarang`
+                : `${rewardBlock(rewards[0], catalog)} untuk ${rewards[0].name}`}
+            </p>
           </div>
+          <ul className="mt-2 divide-y divide-[var(--line)]">
+            {rewards.slice(0, 3).map((reward) => (
+              <RewardRow
+                key={reward.id}
+                reward={reward}
+                catalog={catalog}
+                onPick={setPicked}
+              />
+            ))}
+          </ul>
+          <Link href="/member/reward" className={`${btnSecondary} mt-2 w-full`}>
+            Lihat semua reward
+          </Link>
         </section>
       )}
 
-      <section>
-        <div className="mt-6 mb-2 flex items-center justify-between">
-          <h2 className="text-[18px] font-bold tracking-[-0.02em]">Poin terakhir</h2>
-          <Link
-            href="/member/riwayat"
-            className="-my-2 inline-flex min-h-[44px] items-center text-[14px] font-semibold text-[var(--brand)] hover:underline"
-          >
-            Lihat semua
-          </Link>
-        </div>
-        <div className={memberCard}>
+      <section className={`${notchCardClass} mt-3 pb-1!`}>
+        <Link
+          href="/member/riwayat"
+          aria-label="Lihat semua riwayat poin"
+          title="Lihat semua riwayat poin"
+          className="notch-corner"
+        >
+          <ArrowUpRight size={18} aria-hidden="true" />
+        </Link>
+        <h2 className={`${notchHeaderClass} text-[18px] font-bold tracking-[-0.02em]`}>
+          Poin terakhir
+        </h2>
+        <div className="mt-2">
           {recentLedger.length === 0 ? (
             <p className="py-5 text-center text-[14px] text-[var(--mut)]">
               Belum ada poin masuk. Tunjukkan QR saat membayar.
@@ -319,31 +323,6 @@ export default function BerandaPage() {
                 />
               ))}
             </ul>
-          )}
-        </div>
-      </section>
-
-      <section>
-        <h2 className="mt-6 text-[18px] font-bold tracking-[-0.02em]">Member teratas</h2>
-        <p className="mb-2 text-[14px] text-[var(--mut)]">{brandName}</p>
-        <div className={memberCard}>
-          {topMembers.length === 0 ? (
-            <p className="py-5 text-center text-[14px] text-[var(--mut)]">Belum ada peringkat.</p>
-          ) : (
-            <ol className="divide-y divide-[var(--line)]">
-              {topMembers.map((top) => (
-                <li
-                  key={top.rank}
-                  className="flex min-h-[48px] items-center gap-2.5 text-[15px] font-semibold"
-                >
-                  <span className="w-5 font-bold text-[var(--mut)] tabular-nums">{top.rank}</span>
-                  <span className="min-w-0 flex-1 truncate">{cleanName(top.name)}</span>
-                  {cleanName(top.name).toLowerCase() === name.toLowerCase() && (
-                    <StatusPill variant="success">Kamu</StatusPill>
-                  )}
-                </li>
-              ))}
-            </ol>
           )}
         </div>
       </section>
@@ -373,5 +352,81 @@ export default function BerandaPage() {
         />
       )}
     </div>
+  );
+}
+
+const SLIDE_MS = 3500;
+
+/** Member teratas, satu per satu: yang lama keluar ke kiri, yang baru masuk dari kanan. */
+function TopMemberSlides({
+  members,
+  brandName,
+  ownName,
+}: {
+  members: { rank: number; name: string }[];
+  brandName: string;
+  ownName: string;
+}) {
+  const [step, setStep] = useState(0);
+  const many = members.length > 1;
+  const current = step % members.length;
+  const previous = step > 0 && many ? (step - 1) % members.length : -1;
+
+  useEffect(() => {
+    if (!many) return;
+    const id = setInterval(() => {
+      if (document.visibilityState === "visible") setStep((n) => n + 1);
+    }, SLIDE_MS);
+    return () => clearInterval(id);
+  }, [many]);
+
+  return (
+    <section className={`${notchCardClass} mt-3`}>
+      <span aria-hidden="true" className="notch-corner">
+        <Trophy size={18} />
+      </span>
+      <div className={notchHeaderClass}>
+        <h2 className="text-[18px] font-bold tracking-[-0.02em]">Member teratas</h2>
+        <p className="truncate text-[14px] text-[var(--mut)]">{brandName}</p>
+      </div>
+      <ol className="mt-3 grid overflow-hidden">
+        {members.map((top, i) => (
+          <li
+            key={top.rank}
+            className={`col-start-1 row-start-1 flex min-w-0 items-center gap-3 ${
+              i === current
+                ? step > 0
+                  ? "slide-in"
+                  : ""
+                : i === previous
+                  ? "slide-out"
+                  : "invisible"
+            }`}
+          >
+            <span className="grid size-11 shrink-0 place-items-center rounded-full bg-[var(--mint)] text-[18px] font-bold text-[var(--brand)] tabular-nums">
+              {top.rank}
+            </span>
+            <span className="min-w-0 flex-1 truncate text-[17px] font-semibold">
+              {cleanName(top.name)}
+            </span>
+            {cleanName(top.name).toLowerCase() === ownName.toLowerCase() && (
+              <StatusPill variant="success">Kamu</StatusPill>
+            )}
+          </li>
+        ))}
+      </ol>
+      {many && (
+        <div aria-hidden="true" className="mt-3 flex justify-center gap-1.5">
+          {members.map((top, i) => (
+            <span
+              key={top.rank}
+              className={`h-1.5 rounded-full transition-[width] duration-300 motion-reduce:transition-none ${
+                i === current ? "w-5 bg-[var(--brand)]" : "w-1.5 bg-[var(--line)]"
+              }`}
+            />
+          ))}
+        </div>
+      )}
+    </section>
   );
 }

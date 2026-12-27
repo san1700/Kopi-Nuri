@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { ChevronRight, LogOut, MessageCircle, Moon, ShieldCheck } from "lucide-react";
+import { ChevronRight, LogOut, MessageCircle, Moon, ShieldCheck, UserRound } from "lucide-react";
 import { toast } from "sonner";
 import { getMemberHome, updateMemberProfile } from "@/app/actions/member-portal";
 import {
@@ -17,7 +17,7 @@ import { LoadFailed, MemberPage, memberCard } from "@/components/member/parts";
 import { signOutMember } from "@/components/member/sign-out";
 import { useCached } from "@/components/member/use-cached";
 import { setTheme, useTheme } from "@/components/ui/appearance";
-import { DetailRow } from "@/components/ui/data-tools";
+import { DetailRow, notchCardClass, notchHeaderClass } from "@/components/ui/data-tools";
 import { LeaveGuard } from "@/components/ui/leave-guard";
 import { ConfirmDialog, btnPrimary } from "@/components/ui/overlay";
 import { ListSkeleton } from "@/components/ui/skeleton";
@@ -172,8 +172,11 @@ export default function ProfilPage() {
         </button>
       }
     >
-      <section className={`${memberCard} content-enter pt-4 pb-1`}>
-        <div className="mb-4 flex items-center gap-3">
+      <section className={`${notchCardClass} content-enter pb-1!`}>
+        <span aria-hidden="true" className="notch-corner">
+          <UserRound size={18} />
+        </span>
+        <div className={`mb-4 flex items-center gap-3 ${notchHeaderClass}`}>
           <span
             aria-hidden="true"
             className="grid size-11 shrink-0 place-items-center rounded-full bg-[var(--sand)] text-[14px] font-bold"

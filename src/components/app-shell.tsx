@@ -328,7 +328,7 @@ function AppShellInner({
       if (!navEl || !activeEl) return;
       const nav = navEl.getBoundingClientRect();
       const item = activeEl.getBoundingClientRect();
-      const gap = 28;
+      const gap = 48;
       if (item.top < nav.top + gap) navEl.scrollTop -= nav.top + gap - item.top;
       else if (item.bottom > nav.bottom - gap) navEl.scrollTop += item.bottom - nav.bottom + gap;
     };
@@ -463,10 +463,11 @@ function AppShellInner({
 
         <div className="relative flex min-h-0 flex-col transition-[padding] duration-[320ms] ease-[cubic-bezier(0.22,1,0.36,1)] mini:pt-9 mini:pb-[52px]">
           <NavBulge />
-          {/* Hanya menu yang bergulir; tepinya memudar sebagai tanda masih ada isi */}
+          {/* Hanya menu yang bergulir; tepinya memudar sebagai tanda masih ada isi.
+              pb-12 = pudar 24px + lengkung menu aktif 24px, supaya lengkung menu terakhir tidak ikut pudar */}
           <nav
             ref={navRef}
-            className="relative min-h-0 space-y-1 overflow-y-auto overflow-x-hidden overscroll-contain pb-6 [scrollbar-width:none] [mask-image:linear-gradient(to_bottom,transparent,#000_12px,#000_calc(100%-24px),transparent)] mini:[mask-image:linear-gradient(to_bottom,transparent_4px,#000_34px,#000_calc(100%-24px),transparent)]"
+            className="relative min-h-0 space-y-1 overflow-y-auto overflow-x-hidden overscroll-contain pb-12 mini:pb-6 [scrollbar-width:none] [mask-image:linear-gradient(to_bottom,transparent,#000_12px,#000_calc(100%-24px),transparent)] mini:[mask-image:linear-gradient(to_bottom,transparent_4px,#000_34px,#000_calc(100%-24px),transparent)]"
           >
             {indicator && (
               <div

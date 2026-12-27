@@ -40,11 +40,10 @@ export default async function MemberLayout({ children }: Props) {
         - Layar mobile (<640px): 100% edge-to-edge (w-full) tanpa batas buatan
         - Layar tablet/desktop (>=640px): sm:max-w-md terpusat dengan frame rapi
       */}
-      <MemberShellFrame>
-        <SwRegister />
-        <AppToaster position="top-center" />
-        {children}
-      </MemberShellFrame>
+      <MemberShellFrame>{children}</MemberShellFrame>
+      {/* Di luar bingkai: isi bingkai dibuat ulang tiap ganti halaman, sehingga hitungan waktu toast mulai lagi */}
+      <SwRegister />
+      <AppToaster position="top-center" />
     </div>
   );
 }

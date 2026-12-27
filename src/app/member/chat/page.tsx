@@ -11,10 +11,12 @@ import {
 } from "@/app/actions/member-chat";
 import { useCached } from "@/components/member/use-cached";
 import { ConfirmDialog, btnPrimary, btnSecondary } from "@/components/ui/overlay";
-import { ListSkeleton } from "@/components/ui/skeleton";
 import {
+  chatTextLength,
+  clipChatLines,
   parseFormattedChatLines,
   type ChatInlineSegment,
+  type FormattedChatLine,
 } from "@/lib/member-chat-format";
 import { toast } from "sonner";
 import {
@@ -94,8 +96,19 @@ function renderInlineSegments(segments: ChatInlineSegment[]) {
   );
 }
 
-function FormattedAiMessage({ content }: { content: string }) {
-  const lines = parseFormattedChatLines(content);
+function FormattedAiMessage({
+  lines,
+  typing = false,
+}: {
+  lines: FormattedChatLine[];
+  typing?: boolean;
+}) {
+  const inline = (segments: ChatInlineSegment[], idx: number) => (
+    <>
+      {renderInlineSegments(segments)}
+      {typing && idx === lines.length - 1 && <span aria-hidden="true" className="chat-caret" />}
+    </>
+  );
 
   return (
     <div className="space-y-1 text-[15px] leading-relaxed break-words">
@@ -112,7 +125,7 @@ function FormattedAiMessage({ content }: { content: string }) {
               >
                 •
               </span>
-              <span className="min-w-0 flex-1">{renderInlineSegments(line.segments)}</span>
+              <span className="min-w-0 flex-1">{inline(line.segments, idx)}</span>
             </div>
           );
         }
@@ -122,16 +135,83 @@ function FormattedAiMessage({ content }: { content: string }) {
               <span className="font-semibold text-[var(--ink)] shrink-0">
                 {line.marker}
               </span>
-              <span className="min-w-0 flex-1">{renderInlineSegments(line.segments)}</span>
+              <span className="min-w-0 flex-1">{inline(line.segments, idx)}</span>
             </div>
           );
         }
         return (
           <p key={idx} className="leading-relaxed">
-            {renderInlineSegments(line.segments)}
+            {inline(line.segments, idx)}
           </p>
         );
       })}
+    </div>
+  );
+}
+
+/** Ikut turun selama Member masih di dasar percakapan; yang sedang membaca di atas tidak ditarik. */
+function followChat(near: number) {
+  const { scrollHeight } = document.documentElement;
+  if (scrollHeight - window.innerHeight - window.scrollY < near) window.scrollTo(0, scrollHeight);
+}
+
+/** Balasan baru muncul seperti sedang diketik; balasan panjang dipercepat, paling lama 4 detik. */
+function TypedAiMessage({ content, onDone }: { content: string; onDone: () => void }) {
+  const [lines] = useState(() => parseFormattedChatLines(content));
+  const [shown, setShown] = useState(1);
+  const done = useRef(onDone);
+
+  useEffect(() => {
+    done.current = onDone;
+  });
+
+  useEffect(() => {
+    const total = chatTextLength(lines);
+    const duration = Math.min(total * 18, 4000);
+    const start = Date.now();
+    const id = setInterval(() => {
+      const next = Math.ceil((total * (Date.now() - start)) / duration);
+      if (next < total) {
+        setShown(Math.max(next, 1));
+        return;
+      }
+      clearInterval(id);
+      done.current();
+    }, 30);
+    return () => clearInterval(id);
+  }, [lines]);
+
+  useEffect(() => followChat(120), [shown]);
+
+  return (
+    <>
+      <span className="sr-only">{content}</span>
+      <div aria-hidden="true">
+        <FormattedAiMessage lines={clipChatLines(lines, shown)} typing />
+      </div>
+    </>
+  );
+}
+
+/** Kerangka gelembung chat, menyala bergantian dari atas ke bawah. */
+function ChatSkeleton() {
+  return (
+    <div role="status" className="flex flex-col gap-3">
+      <span className="sr-only">Memuat percakapan</span>
+      {["h-16 w-3/4", "h-11 w-1/2 self-end", "h-24 w-4/5", "h-11 w-2/5 self-end", "h-16 w-2/3"].map(
+        (shape, i) => (
+          <div
+            key={shape}
+            className={`member-enter ${shape} [animation-fill-mode:backwards]`}
+            style={{ animationDelay: `${i * 90}ms` }}
+          >
+            <div
+              className="size-full animate-pulse rounded-[16px] bg-[var(--line)] motion-reduce:animate-none"
+              style={{ animationDelay: `${i * 160}ms` }}
+            />
+          </div>
+        )
+      )}
     </div>
   );
 }
@@ -144,6 +224,7 @@ export default function MemberChatPage() {
   const [loading, setLoading] = useState(!data);
   const [input, setInput] = useState("");
   const [sending, setSending] = useState<string | null>(null);
+  const [typingId, setTypingId] = useState<string | null>(null);
   const [confirming, setConfirming] = useState(false);
   const [isPending, startTransition] = useTransition();
   const bottomRef = useRef<HTMLDivElement | null>(null);
@@ -173,6 +254,11 @@ export default function MemberChatPage() {
     scrolled.current = true;
   }, [messageCount, sending]);
 
+  // Selesai mengetik, jam dan saran muncul: baris terakhir jangan sampai tertutup
+  useEffect(() => {
+    if (!typingId && scrolled.current) followChat(260);
+  }, [typingId]);
+
   function handleSend(textOverride?: string) {
     const message = (textOverride ?? input).trim();
     if (!message || isPending) return;
@@ -186,10 +272,11 @@ export default function MemberChatPage() {
       const activeSessionId =
         data?.session?.status === "OPEN" ? data.session.id : undefined;
 
-      const res = await sendMemberChatAction({
-        message,
-        sessionId: activeSessionId,
-      }).catch(() => null);
+      // Balasan sering datang seketika: animasi menunggu tetap tampil sebentar supaya tidak berkedip
+      const [res] = await Promise.all([
+        sendMemberChatAction({ message, sessionId: activeSessionId }).catch(() => null),
+        new Promise((resolve) => setTimeout(resolve, 900)),
+      ]);
       setSending(null);
 
       if (!res?.success || !res.data) {
@@ -198,14 +285,11 @@ export default function MemberChatPage() {
         return;
       }
 
-      setData((prev) =>
-        prev
-          ? {
-              ...prev,
-              session: res.data.session as ChatSessionItem,
-            }
-          : prev
-      );
+      const session = res.data.session as ChatSessionItem;
+      setData((prev) => (prev ? { ...prev, session } : prev));
+      if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+        setTypingId(session.messages.findLast((m) => m.sender === "AI")?.id ?? null);
+      }
 
       if (res.data.escalated) {
         if (res.data.warning) {
@@ -270,13 +354,16 @@ export default function MemberChatPage() {
     });
   }
 
-  const messages = data?.session?.messages ?? [];
+  const allMessages = data?.session?.messages ?? [];
+  // Pesan sesudah balasan yang sedang diketik menunggu gilirannya
+  const typingIndex = allMessages.findIndex((m) => m.id === typingId);
+  const messages = typingIndex < 0 ? allMessages : allMessages.slice(0, typingIndex + 1);
   const isEscalated = data?.session?.status === "ESCALATED";
   const firstName = data?.member.name.replace(/_/g, " ").trim().split(" ")[0] ?? "";
   const brandLogo = data?.brand.logoUrl;
   const asked = new Set(messages.map((m) => m.content));
   const suggestions =
-    !isPending && !isEscalated && messages.at(-1)?.sender === "AI"
+    !isPending && typingIndex < 0 && !isEscalated && messages.at(-1)?.sender === "AI"
       ? QUICK_PROMPTS.filter((q) => !asked.has(q))
       : [];
 
@@ -323,7 +410,7 @@ export default function MemberChatPage() {
 
       <section aria-label="Percakapan" className="flex flex-1 flex-col gap-3 px-4 py-4">
         {loading ? (
-          <ListSkeleton rows={5} />
+          <ChatSkeleton />
         ) : !data ? (
           <p className="m-auto text-center text-[15px]">
             Percakapan belum bisa dimuat. Periksa koneksi, lalu buka lagi halaman ini.
@@ -403,28 +490,37 @@ export default function MemberChatPage() {
                 className="max-w-[88%] self-start rounded-[16px] rounded-bl-[5px] border border-[var(--line)] bg-[var(--card)] px-3.5 py-2.5"
               >
                 <span className="sr-only">Asisten: </span>
-                <FormattedAiMessage content={msg.content} />
-                {time}
+                {msg.id === typingId ? (
+                  <TypedAiMessage content={msg.content} onDone={() => setTypingId(null)} />
+                ) : (
+                  <>
+                    <FormattedAiMessage lines={parseFormattedChatLines(msg.content)} />
+                    {time}
+                  </>
+                )}
               </div>
             );
           })
         )}
 
-        {sending && <div className={memberBubble}>{sending}</div>}
+        {sending && <div className={`${memberBubble} member-enter`}>{sending}</div>}
         {isPending && (
           <div
             role="status"
-            className="flex items-center gap-1.5 self-start rounded-[16px] rounded-bl-[5px] border border-[var(--line)] bg-[var(--card)] px-4 py-4"
+            className="member-enter flex items-center gap-3 self-start rounded-[16px] rounded-bl-[5px] border border-[var(--line)] bg-[var(--card)] px-4 py-3"
           >
-            <span className="sr-only">Menyiapkan balasan</span>
-            {[0, 150, 300].map((delay) => (
-              <span
-                key={delay}
-                aria-hidden="true"
-                className="size-2 animate-bounce rounded-full bg-[var(--mut)] motion-reduce:animate-none"
-                style={{ animationDelay: `${delay}ms` }}
-              />
-            ))}
+            <span aria-hidden="true" className="flex gap-1.5">
+              {[0, 160, 320].map((delay) => (
+                <span
+                  key={delay}
+                  className="chat-dot size-2 rounded-full bg-[var(--brand)]"
+                  style={{ animationDelay: `${delay}ms` }}
+                />
+              ))}
+            </span>
+            <span className="chat-shimmer text-[14px] font-semibold">
+              {sending ? "Menyiapkan jawaban" : "Sebentar ya"}
+            </span>
           </div>
         )}
         <div ref={bottomRef} className="scroll-mb-40" />

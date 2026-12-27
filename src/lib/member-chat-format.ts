@@ -118,3 +118,33 @@ export function parseFormattedChatLines(raw: string): FormattedChatLine[] {
 
   return result;
 }
+
+/** Jumlah huruf yang tampil, tanpa simbol Markdown. */
+export function chatTextLength(lines: FormattedChatLine[]): number {
+  return lines.reduce(
+    (sum, line) =>
+      line.kind === "spacer" ? sum : sum + line.segments.reduce((n, s) => n + s.text.length, 0),
+    0
+  );
+}
+
+/** Ambil `count` huruf pertama untuk efek mengetik; bentuk baris dan teks tebal tetap utuh. */
+export function clipChatLines(lines: FormattedChatLine[], count: number): FormattedChatLine[] {
+  const result: FormattedChatLine[] = [];
+  let left = count;
+  for (const line of lines) {
+    if (left <= 0) break;
+    if (line.kind === "spacer") {
+      result.push(line);
+      continue;
+    }
+    const segments: ChatInlineSegment[] = [];
+    for (const segment of line.segments) {
+      if (left <= 0) break;
+      segments.push({ ...segment, text: segment.text.slice(0, left) });
+      left -= segment.text.length;
+    }
+    result.push({ ...line, segments });
+  }
+  return result;
+}
