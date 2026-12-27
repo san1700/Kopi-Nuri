@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { AppToaster } from "@/components/ui/appearance";
 import { buildShareMetadata } from "@/lib/metadata";
 
 export const metadata: Metadata = buildShareMetadata({
@@ -11,6 +12,11 @@ export default function LoginLayout({
 }: {
   children: React.ReactNode;
 }) {
-  return <>{children}</>;
+  return (
+    <>
+      {children}
+      <AppToaster position="top-right" />
+    </>
+  );
 }
 

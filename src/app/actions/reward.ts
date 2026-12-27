@@ -1,10 +1,8 @@
 "use server";
 
-import prisma from "@/lib/prisma";
 import {
   requireStaff,
   requireManager,
-  requireSM,
   requireGM,
 } from "@/lib/auth-guard";
 import {
@@ -12,8 +10,6 @@ import {
   deleteRewardForActor,
   getOutletMerchStocksForStaff,
   listRewardsForStaff,
-  toggleRewardActiveForActor,
-  updateOutletMerchStockForActor,
   updateRewardForActor,
   type RewardFormData,
   type RewardTierFilter,
@@ -37,17 +33,6 @@ export async function getRewardsList(
     onlyActive,
     requestedBrandId,
     pointTier,
-  });
-}
-
-/**
- * Ambil daftar Brand untuk halaman katalog reward GM
- */
-export async function getBrandsForCatalog() {
-  await requireGM();
-  return prisma.brand.findMany({
-    orderBy: [{ isActive: "desc" }, { name: "asc" }],
-    select: { id: true, slug: true, name: true, isActive: true },
   });
 }
 
@@ -80,20 +65,6 @@ export async function updateReward(id: string, data: RewardFormData) {
 }
 
 /**
- * Toggle Status Aktif / Nonaktif Reward (KHUSUS GM)
- */
-export async function toggleRewardActive(id: string) {
-  const user = await requireGM();
-  const updated = await toggleRewardActiveForActor(user.id, id);
-
-  revalidatePath("/admin/reward");
-  revalidatePath("/admin/stok-merch");
-  revalidatePath("/kasir/tukar");
-  revalidatePath("/member/reward");
-  return { success: true, isActive: updated.isActive };
-}
-
-/**
  * Hapus Reward (KHUSUS GM)
  */
 export async function deleteReward(id: string) {
@@ -113,21 +84,4 @@ export async function deleteReward(id: string) {
 export async function getOutletMerchStocks(requestedBranchId?: string) {
   const user = await requireManager();
   return getOutletMerchStocksForStaff(user, requestedBranchId);
-}
-
-/**
- * Perbarui stok merchandise outlet (hanya SM untuk outletnya sendiri; GM bersifat lihat saja)
- */
-export async function updateOutletMerchStock(input: {
-  rewardId: string;
-  branchId?: string;
-  stock: number;
-}) {
-  const user = await requireSM();
-  const result = await updateOutletMerchStockForActor(user, input);
-
-  revalidatePath("/admin/stok-merch");
-  revalidatePath("/kasir/tukar");
-  revalidatePath("/member/reward");
-  return result;
 }

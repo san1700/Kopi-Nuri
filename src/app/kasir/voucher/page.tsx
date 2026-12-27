@@ -2,11 +2,9 @@
 
 import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import {
   TicketCheck,
-  Camera,
-  Search,
   CheckCircle2,
   XCircle,
   Loader2,
@@ -22,16 +20,25 @@ import {
   getVoucherDetail,
   validateAndUseVoucher,
 } from "@/app/actions/redemption";
-import { CameraScannerModal } from "@/components/camera-scanner-modal";
+import { getWaitingVouchers } from "@/app/actions/cashier";
+import {
+  ScanBox,
+  ShiftPicker,
+  card,
+  cardTitle,
+  useShift,
+} from "@/components/kasir/parts";
+import { ConfirmDialog } from "@/components/ui/overlay";
+import type { WaitingVoucher } from "@/lib/cashier";
 import { VoucherCardModal } from "@/components/voucher-card-modal";
-import { formatTanggalWaktu, getDefaultWibShift } from "@/lib/format";
+import { formatTanggalWaktu } from "@/lib/format";
 import { formatPhoneDisplay } from "@/lib/phone";
 import { BUNDLE_SLOT_LABELS } from "@/lib/reward-tiers";
+import { ListSkeleton } from "@/components/ui/skeleton";
 import { toast } from "sonner";
 import {
   PageHeader,
   StatusPill,
-  SegmentedControl,
   EmptyState,
 } from "@/components/ui/kopi-ui";
 
@@ -93,6 +100,8 @@ interface VoucherDetailData {
   } | null;
 }
 
+const SHIFT_LABEL: Record<Shift, string> = { PAGI: "Pagi", SIANG: "Siang", MALAM: "Malam" };
+
 function normalizeScannedVoucherCode(raw: string): string {
   return raw.trim().toUpperCase().replace(/\s+/g, "");
 }
@@ -104,95 +113,70 @@ function KasirScanVoucherContent() {
     ? normalizeScannedVoucherCode(initialQueryCode)
     : "";
 
-  const [shift, setShift] = useState<Shift>(getDefaultWibShift);
-  const [codeInput, setCodeInput] = useState(normalizedInitialCode);
-  const [searching, setSearching] = useState(false);
+  const router = useRouter();
+  const [shift, setShift] = useShift();
   const [searchError, setSearchError] = useState<string | null>(null);
   const [voucher, setVoucher] = useState<VoucherDetailData | null>(null);
   const [validating, setValidating] = useState(false);
+  const [confirmOpen, setConfirmOpen] = useState(false);
   const [justApproved, setJustApproved] = useState(false);
-  const [cameraModalOpen, setCameraModalOpen] = useState(false);
   const [showReceiptModal, setShowReceiptModal] = useState(false);
+  // Naik = kolom scan dipasang ulang dan fokus lagi, siap untuk alat scan
+  const [scanRound, setScanRound] = useState(0);
+  const [waiting, setWaiting] = useState<{ total: number; items: WaitingVoucher[] } | null>(null);
+  const [waitingFailed, setWaitingFailed] = useState(false);
 
-  const inputRef = useRef<HTMLInputElement>(null);
-  const initialQueryHandledRef = useRef(false);
-
-  useEffect(() => {
-    inputRef.current?.focus();
+  const loadWaiting = useCallback(() => {
+    getWaitingVouchers()
+      .then((res) => {
+        setWaiting(res);
+        setWaitingFailed(false);
+      })
+      .catch(() => setWaitingFailed(true));
   }, []);
 
+  useEffect(() => {
+    loadWaiting();
+  }, [loadWaiting]);
+
   const handleCheckVoucher = useCallback(
-    async (codeToCheck?: string) => {
-      const normalized = normalizeScannedVoucherCode(codeToCheck ?? codeInput);
-      if (!normalized) {
-        toast.error("Masukkan kode voucher atau scan QR voucher");
-        inputRef.current?.focus();
-        return;
+    async (raw: string): Promise<boolean> => {
+      const code = normalizeScannedVoucherCode(raw);
+      if (code.startsWith("MBR-")) {
+        toast.info("Ini kode member. Membuka Kasir transaksi.");
+        router.push(`/kasir?member=${encodeURIComponent(code)}`);
+        return true;
       }
-
-      if (normalized.startsWith("MBR-")) {
-        const msg =
-          "Kode yang dipindai adalah kode Member (MBR-...), bukan kode Voucher (VCR-...). Gunakan menu Kasir transaksi atau Tukar reward.";
-        setSearchError(msg);
-        setVoucher(null);
-        setJustApproved(false);
-        toast.error(msg);
-        inputRef.current?.focus();
-        return;
-      }
-
-      setSearching(true);
-      setSearchError(null);
       setJustApproved(false);
-
       try {
-        const res = await getVoucherDetail(normalized);
+        const res = await getVoucherDetail(code);
         if (res.success && res.voucher) {
+          setSearchError(null);
           setVoucher(res.voucher as VoucherDetailData);
-          setCodeInput("");
-          toast.success(`Voucher "${res.voucher.voucherCode}" ditemukan`);
-        } else {
-          const errMsg = res.error || "Voucher tidak ditemukan";
-          setSearchError(errMsg);
-          setVoucher(null);
-          toast.error(errMsg);
-          inputRef.current?.focus();
+          return true;
         }
-      } catch (err: unknown) {
-        const errMsg =
-          err instanceof Error ? err.message : "Terjadi kesalahan sistem";
-        setSearchError(errMsg);
-        setVoucher(null);
-        toast.error(errMsg);
-      } finally {
-        setSearching(false);
+        setSearchError(res.error || "Voucher tidak ditemukan");
+      } catch {
+        setSearchError("Gagal memeriksa voucher. Periksa koneksi, lalu coba lagi.");
       }
+      setVoucher(null);
+      return false;
     },
-    [codeInput]
+    [router]
   );
 
+  const handledCode = useRef<string | null>(null);
   useEffect(() => {
-    if (initialQueryHandledRef.current || !normalizedInitialCode) return;
-    initialQueryHandledRef.current = true;
-    const raf = requestAnimationFrame(() => {
-      void handleCheckVoucher(normalizedInitialCode);
-    });
-    return () => cancelAnimationFrame(raf);
+    if (!normalizedInitialCode || handledCode.current === normalizedInitialCode) return;
+    handledCode.current = normalizedInitialCode;
+    void handleCheckVoucher(normalizedInitialCode);
   }, [normalizedInitialCode, handleCheckVoucher]);
-
-  function handleCameraScanSuccess(decodedText: string) {
-    setCameraModalOpen(false);
-    const normalized = normalizeScannedVoucherCode(decodedText);
-    setCodeInput(normalized);
-    void handleCheckVoucher(normalized);
-  }
 
   function handleReset() {
     setVoucher(null);
     setSearchError(null);
     setJustApproved(false);
-    setCodeInput("");
-    setTimeout(() => inputRef.current?.focus(), 50);
+    setScanRound((n) => n + 1);
   }
 
   async function handleApproveVoucher() {
@@ -222,8 +206,9 @@ function KasirScanVoucherContent() {
 
       if (res.success && res.voucher) {
         toast.success(
-          `ACC Penukaran berhasil! Voucher "${voucher.voucherCode}" (${voucher.reward.name}) ditandai USED.`
+          `Penukaran ${voucher.reward.name} untuk ${voucher.member.name} di-ACC.`
         );
+        loadWaiting();
         setJustApproved(true);
         setVoucher((prev) =>
           prev
@@ -256,6 +241,9 @@ function KasirScanVoucherContent() {
       void handleCheckVoucher(voucher.voucherCode);
     } finally {
       setValidating(false);
+      setConfirmOpen(false);
+      // Setelah animasi tutup dialog selesai mengembalikan fokus
+      setTimeout(() => setScanRound((n) => n + 1), 300);
     }
   }
 
@@ -267,79 +255,22 @@ function KasirScanVoucherContent() {
     <div>
       <PageHeader
         title="Scan Voucher"
-        subtitle="Validasi QR Voucher member dan ACC penukaran di outlet"
+        subtitle="Cek voucher member, lalu ACC penukarannya"
         actions={
-          <SegmentedControl
-            value={shift}
-            onChange={setShift}
-            options={[
-              { label: "Shift Pagi", value: "PAGI" },
-              { label: "Shift Siang", value: "SIANG" },
-              { label: "Shift Malam", value: "MALAM" },
-            ]}
-          />
+          <ShiftPicker value={shift} onChange={setShift} />
         }
       />
 
-      {/* Panel Scan / Input Kode Voucher */}
-      <div
-        className="bg-[var(--card)] border border-[var(--line)] rounded-[20px] p-4 sm:p-5 max-w-[900px] min-w-0"
-        style={{ boxShadow: "var(--sh)" }}
+      <div className="grid grid-cols-1 items-start gap-4 xl:grid-cols-[minmax(0,1.6fr)_minmax(280px,1fr)]">
+      <ScanBox
+        key={scanRound}
+        title="Scan QR voucher"
+        placeholder="Scan QR, atau ketik kode VCR-..."
+        cameraHint="Arahkan kamera ke QR voucher member."
+        onCode={handleCheckVoucher}
+        error={searchError}
+        onError={setSearchError}
       >
-        <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
-          <h2 className="text-[16px] font-bold tracking-[-0.02em] text-[var(--ink)]">
-            Pindai atau masukkan kode voucher
-          </h2>
-          <StatusPill variant="neutral">Scanner 2D siap (VCR-...)</StatusPill>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2.5">
-          <input
-            ref={inputRef}
-            type="text"
-            value={codeInput}
-            onChange={(e) => setCodeInput(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === "Enter") {
-                e.preventDefault();
-                void handleCheckVoucher();
-              }
-            }}
-            disabled={searching}
-            placeholder="Scan QR Voucher atau ketik kode (mis. VCR-XXXXXX), lalu tekan Enter"
-            className="w-full min-w-0 sm:w-auto sm:flex-1 sm:min-w-[240px] border-2 border-[var(--brand)] bg-[var(--in)] text-[var(--ink)] rounded-[14px] px-3.5 sm:px-4 py-3 text-[14px] sm:text-[15px] font-mono font-semibold focus:outline-none focus:ring-3 focus:ring-[var(--mint)]"
-          />
-          <button
-            type="button"
-            onClick={() => void handleCheckVoucher()}
-            disabled={searching}
-            className="min-h-[44px] flex-1 sm:flex-initial inline-flex items-center justify-center gap-2 bg-[var(--btn)] text-white rounded-[12px] px-4 py-2.5 text-[14px] font-semibold cursor-pointer disabled:opacity-50"
-          >
-            {searching ? (
-              <Loader2 size={16} className="animate-spin" />
-            ) : (
-              <Search size={16} />
-            )}
-            Cek voucher
-          </button>
-          <button
-            type="button"
-            onClick={() => setCameraModalOpen(true)}
-            className="min-h-[44px] flex-1 sm:flex-initial inline-flex items-center justify-center gap-2 border border-[var(--line)] bg-[var(--card)] text-[var(--ink)] rounded-[12px] px-4 py-2.5 text-[14px] font-semibold cursor-pointer hover:bg-[var(--in)]"
-            style={{ boxShadow: "var(--sh)" }}
-          >
-            <Camera size={16} />
-            Kamera
-          </button>
-        </div>
-
-        {searchError && (
-          <div className="mt-3.5 px-4 py-3 rounded-[12px] bg-[var(--badbg)] border border-[var(--bad)]/20 text-[var(--bad)] text-[13px] font-semibold flex items-start sm:items-center gap-2">
-            <AlertTriangle size={16} className="shrink-0 mt-0.5 sm:mt-0" />
-            <span className="min-w-0">{searchError}</span>
-          </div>
-        )}
-
         {/* Banner sukses setelah ACC */}
         {justApproved && voucher && (
           <div className="mt-4 px-4 py-3 rounded-[14px] bg-[var(--mint)] border border-[var(--brand)]/30 text-[var(--brand)] flex flex-wrap items-center justify-between gap-3">
@@ -354,7 +285,7 @@ function KasirScanVoucherContent() {
               <button
                 type="button"
                 onClick={() => setShowReceiptModal(true)}
-                className="min-h-[44px] sm:min-h-[36px] flex-1 sm:flex-initial inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-[10px] bg-white border border-[var(--brand)]/25 text-[var(--brand)] text-[12.5px] font-bold cursor-pointer"
+                className="min-h-[44px] sm:min-h-[36px] flex-1 sm:flex-initial inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-[10px] bg-[var(--card)] border border-[var(--brand)]/25 text-[var(--brand)] text-[12.5px] font-bold cursor-pointer"
               >
                 <Printer size={14} />
                 Struk / Cetak
@@ -362,7 +293,7 @@ function KasirScanVoucherContent() {
               <button
                 type="button"
                 onClick={handleReset}
-                className="min-h-[44px] sm:min-h-[36px] flex-1 sm:flex-initial inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-[10px] bg-[var(--brand)] text-white text-[12.5px] font-bold cursor-pointer"
+                className="min-h-[44px] sm:min-h-[36px] flex-1 sm:flex-initial inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-[10px] bg-[var(--btn)] text-white text-[12.5px] font-bold cursor-pointer"
               >
                 <RotateCcw size={14} />
                 Scan berikutnya
@@ -377,7 +308,7 @@ function KasirScanVoucherContent() {
             <EmptyState
               icon={<TicketCheck size={24} />}
               title="Belum ada voucher dipindai"
-              description="Minta member menunjukkan QR Code Voucher (VCR-...) dari menu Voucher di portal Member, lalu pindai atau ketik kodenya di atas."
+              description="Minta member membuka menu Voucher di portal Member, lalu scan QR-nya."
             />
           </div>
         ) : (
@@ -399,15 +330,15 @@ function KasirScanVoucherContent() {
                   </span>
                   {voucher.status === "UNUSED" ? (
                     <StatusPill variant="success">
-                      <CheckCircle2 size={13} /> Siap Ditukar (UNUSED)
+                      <CheckCircle2 size={13} /> Siap ditukar
                     </StatusPill>
                   ) : voucher.status === "CANCELLED" ? (
                     <StatusPill variant="danger">
-                      <XCircle size={13} /> Dibatalkan (CANCELLED)
+                      <XCircle size={13} /> Dibatalkan
                     </StatusPill>
                   ) : (
                     <StatusPill variant="neutral">
-                      <CheckCircle2 size={13} /> Sudah Dipakai (USED)
+                      <CheckCircle2 size={13} /> Sudah dipakai
                     </StatusPill>
                   )}
                 </div>
@@ -418,7 +349,7 @@ function KasirScanVoucherContent() {
                   className="min-h-[44px] sm:min-h-[36px] inline-flex items-center justify-center gap-1.5 px-3.5 py-2 sm:py-1.5 rounded-[10px] border border-[var(--line)] bg-[var(--card)] text-[var(--ink)] text-[12.5px] font-semibold cursor-pointer hover:bg-[var(--in)]"
                 >
                   <RotateCcw size={13} />
-                  Reset
+                  Tutup
                 </button>
               </div>
 
@@ -519,7 +450,7 @@ function KasirScanVoucherContent() {
                   <div className="pt-1 flex flex-wrap items-center gap-2.5">
                     <button
                       type="button"
-                      onClick={() => void handleApproveVoucher()}
+                      onClick={() => setConfirmOpen(true)}
                       disabled={validating || !canApprove}
                       className="min-h-[44px] w-full sm:w-auto inline-flex items-center justify-center gap-2 bg-[var(--btn)] text-white rounded-[12px] px-5 py-3 text-[14px] font-bold cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed hover:opacity-95"
                     >
@@ -531,7 +462,7 @@ function KasirScanVoucherContent() {
                       ACC Penukaran
                     </button>
                     <span className="text-[12px] text-[var(--mut)]">
-                      Shift tercatat: <b className="text-[var(--ink)]">{shift}</b>
+                      Dicatat di shift <b className="text-[var(--ink)]">{SHIFT_LABEL[shift]}</b>
                     </span>
                   </div>
                 </>
@@ -539,29 +470,96 @@ function KasirScanVoucherContent() {
             </div>
           </div>
         )}
+      </ScanBox>
+
+      <section className={card}>
+        <div className="flex items-center justify-between gap-2">
+          <h2 className={cardTitle}>Voucher menunggu</h2>
+          {waiting && waiting.total > 0 && (
+            <StatusPill variant="warn">{waiting.total.toLocaleString("id-ID")}</StatusPill>
+          )}
+        </div>
+        {waitingFailed && !waiting ? (
+          <p className="mt-3 text-[13px] text-[var(--mut)]">
+            Gagal memuat daftar.{" "}
+            <button
+              type="button"
+              onClick={loadWaiting}
+              className="font-semibold text-[var(--brand)] underline cursor-pointer"
+            >
+              Coba lagi
+            </button>
+          </p>
+        ) : !waiting ? (
+          <ListSkeleton />
+        ) : waiting.items.length === 0 ? (
+          <p className="mt-3 text-[13px] text-[var(--mut)]">
+            Tidak ada voucher member outlet ini yang menunggu.
+          </p>
+        ) : (
+          <>
+            <ul className="mt-2 divide-y divide-[var(--line)]">
+              {waiting.items.map((v) => (
+                <li key={v.voucherCode}>
+                  <button
+                    type="button"
+                    onClick={() => void handleCheckVoucher(v.voucherCode)}
+                    className="-mx-2 flex w-[calc(100%+16px)] min-h-[52px] items-center gap-3 rounded-[12px] px-2 py-2 text-left cursor-pointer hover:bg-[var(--in)]"
+                  >
+                    <TicketCheck size={18} className="shrink-0 text-[var(--brand)]" />
+                    <span className="min-w-0 flex-1">
+                      <b className="block truncate text-[13.5px]">{v.rewardName}</b>
+                      <span className="block truncate text-[12px] text-[var(--mut)]">
+                        {v.memberName} · {v.voucherCode}
+                      </span>
+                    </span>
+                    <ArrowRight size={15} className="shrink-0 text-[var(--mut)]" />
+                  </button>
+                </li>
+              ))}
+            </ul>
+            {waiting.total > waiting.items.length && (
+              <p className="mt-2 text-[12px] text-[var(--mut)]">
+                {waiting.items.length} terbaru dari {waiting.total.toLocaleString("id-ID")}. Yang
+                lain bisa dibuka dengan scan.
+              </p>
+            )}
+          </>
+        )}
+      </section>
       </div>
 
       {/* Tautan jalur cadangan tukar langsung 1 langkah */}
-      <div className="mt-4 max-w-[900px] flex flex-wrap items-center justify-between gap-2.5 px-4 py-3 rounded-[14px] bg-[var(--in)] border border-[var(--line)] text-[13px] text-[var(--mut)]">
+      <div className="mt-4 flex flex-wrap items-center justify-between gap-2.5 px-4 py-3 rounded-[14px] bg-[var(--in)] border border-[var(--line)] text-[13px] text-[var(--mut)]">
         <span className="min-w-0">
-          Member belum menyiapkan Voucher di portal Member? Gunakan jalur cadangan penukaran langsung di kasir.
+          Member belum membuat voucher? Tukarkan langsung di sini.
         </span>
         <Link
           href="/kasir/tukar"
           className="min-h-[40px] inline-flex items-center gap-1 font-bold text-[var(--brand)] hover:underline shrink-0"
         >
-          Tukar reward (1 langkah)
+          Tukar reward
           <ArrowRight size={14} />
         </Link>
       </div>
 
-      {cameraModalOpen && (
-        <CameraScannerModal
-          hint="Arahkan kamera ke QR Code pada Voucher Member."
-          onScan={handleCameraScanSuccess}
-          onClose={() => setCameraModalOpen(false)}
-        />
-      )}
+      <ConfirmDialog
+        open={confirmOpen && Boolean(voucher)}
+        onClose={() => setConfirmOpen(false)}
+        onConfirm={() => void handleApproveVoucher()}
+        busy={validating}
+        title="ACC penukaran ini?"
+        description={
+          voucher && (
+            <>
+              Serahkan <b className="text-[var(--ink)]">{voucher.reward.name}</b> kepada{" "}
+              <b className="text-[var(--ink)]">{voucher.member.name}</b>. Voucher tidak bisa dipakai
+              lagi setelah di-ACC.
+            </>
+          )
+        }
+        confirmLabel="Ya, ACC penukaran"
+      />
 
       {showReceiptModal && voucher && (
         <VoucherCardModal
@@ -591,9 +589,7 @@ export default function KasirVoucherPage() {
   return (
     <Suspense
       fallback={
-        <div className="p-8 text-center text-[var(--mut)]">
-          Memuat halaman Scan Voucher...
-        </div>
+        <ListSkeleton />
       }
     >
       <KasirScanVoucherContent />

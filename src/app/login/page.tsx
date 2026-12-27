@@ -1,10 +1,11 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { toast } from "sonner";
 import { getSession, signIn } from "next-auth/react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { Eye, EyeOff, Loader2, Store, UserPlus } from "lucide-react";
+import { Eye, EyeOff, Loader2, Store } from "lucide-react";
 import { AuthSplitShell } from "@/components/auth/auth-split-shell";
 
 const INPUT_CLASS =
@@ -17,6 +18,18 @@ export default function LoginPage() {
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
+
+  useEffect(() => {
+    const url = new URL(window.location.href);
+    if (!url.searchParams.has("keluar")) return;
+    // Ditunda sesaat supaya Toaster sudah terpasang; dibersihkan agar tidak muncul lagi saat refresh
+    const timer = setTimeout(() => {
+      toast.success("Anda sudah keluar dari akun.", { id: "keluar" });
+      url.searchParams.delete("keluar");
+      window.history.replaceState(null, "", url.pathname + url.search);
+    }, 0);
+    return () => clearTimeout(timer);
+  }, []);
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -69,22 +82,13 @@ export default function LoginPage() {
             </span>
             <span className="w-full border-t border-[var(--line)]" />
           </div>
-          <div className="grid grid-cols-1 min-[360px]:grid-cols-2 gap-2.5">
-            <Link
-              href="/member/login"
-              className="inline-flex items-center justify-center gap-2 min-h-[44px] border border-[var(--line)] bg-[var(--card)] hover:bg-[var(--in)] text-[var(--ink)] rounded-[12px] px-3 py-2.5 text-[13px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand)]/25"
-            >
-              <Store size={15} className="text-[var(--brand)] shrink-0" />
-              <span>Portal Member</span>
-            </Link>
-            <Link
-              href="/member/daftar"
-              className="inline-flex items-center justify-center gap-2 min-h-[44px] border border-[var(--line)] bg-[var(--card)] hover:bg-[var(--in)] text-[var(--ink)] rounded-[12px] px-3 py-2.5 text-[13px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand)]/25"
-            >
-              <UserPlus size={15} className="text-[var(--brand)] shrink-0" />
-              <span>Daftar Member</span>
-            </Link>
-          </div>
+          <Link
+            href="/member/login"
+            className="w-full min-h-[44px] inline-flex items-center justify-center gap-2 border border-[var(--line)] bg-[var(--card)] hover:bg-[var(--in)] text-[var(--ink)] rounded-[12px] px-3 py-3 text-[13.5px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand)]/25"
+          >
+            <Store size={16} className="text-[var(--brand)] shrink-0" />
+            <span>Masuk atau Daftar Member</span>
+          </Link>
         </div>
       }
     >

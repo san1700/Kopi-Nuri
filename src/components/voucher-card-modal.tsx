@@ -1,10 +1,11 @@
 "use client";
 
 import Image from "next/image";
-import { X, Printer, Copy, Check, Ticket, QrCode } from "lucide-react";
+import { Printer, Copy, Check, QrCode } from "lucide-react";
 import { formatTanggalWaktu } from "@/lib/format";
 import { BUNDLE_SLOT_LABELS } from "@/lib/reward-tiers";
 import { useState } from "react";
+import { Overlay, btnPrimary, btnSecondary, useMountedOverlay } from "@/components/ui/overlay";
 import { toast } from "sonner";
 
 interface VoucherCardModalProps {
@@ -25,6 +26,7 @@ interface VoucherCardModalProps {
 }
 
 export function VoucherCardModal({ voucher, onClose }: VoucherCardModalProps) {
+  const overlay = useMountedOverlay(onClose);
   const [copied, setCopied] = useState(false);
 
   if (!voucher) return null;
@@ -42,28 +44,26 @@ export function VoucherCardModal({ voucher, onClose }: VoucherCardModalProps) {
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 min-[380px]:p-4 bg-black/65 backdrop-blur-xs animate-in fade-in duration-150">
-      <div className="bg-white rounded-2xl max-w-sm w-full shadow-2xl border border-gray-100 max-h-[92dvh] overflow-y-auto print:max-h-none print:overflow-visible print:shadow-none print:border-none print:p-0">
-        {/* Header Modal - Hidden when print */}
-        <div className="flex items-center justify-between gap-2 px-4 min-[380px]:px-5 py-3.5 border-b border-gray-100 sticky top-0 bg-white z-10 print:hidden">
-          <div className="flex items-center gap-2 min-w-0">
-            <Ticket className="text-kopi-green shrink-0" size={20} />
-            <h2 className="font-semibold text-gray-900 text-sm truncate">
-              Voucher Penukaran Reward
-            </h2>
-          </div>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Tutup detail voucher"
-            className="w-10 h-10 min-w-[40px] min-h-[40px] flex items-center justify-center text-gray-500 hover:text-gray-700 hover:bg-gray-100 rounded-lg cursor-pointer shrink-0"
-          >
-            <X size={18} />
+    <Overlay
+      {...overlay}
+      title="Voucher penukaran"
+      footer={
+        <>
+          <button type="button" className={`${btnSecondary} mr-auto`} onClick={handleCopy}>
+            {copied ? <Check size={16} /> : <Copy size={16} />}
+            {copied ? "Tersalin" : "Salin kode"}
           </button>
-        </div>
-
-        {/* Voucher Ticket Body */}
-        <div className="p-4 min-[380px]:p-6 flex flex-col items-center text-center print:p-0">
+          <button type="button" className={btnSecondary} onClick={handlePrint}>
+            <Printer size={16} />
+            Cetak
+          </button>
+          <button type="button" className={btnPrimary} onClick={overlay.onClose}>
+            Selesai
+          </button>
+        </>
+      }
+    >
+      <div className="flex justify-center text-center">
           <div
             id="printable-loyalty-card"
             className="w-full rounded-2xl bg-gradient-to-br from-[#1F5C2E] to-stone-900 text-white p-4 min-[380px]:p-6 shadow-xl relative overflow-hidden border border-emerald-500/40 print:w-[80mm] print:rounded-none print:border print:border-black print:text-black print:bg-white"
@@ -169,39 +169,7 @@ export function VoucherCardModal({ voucher, onClose }: VoucherCardModalProps) {
               </div>
             )}
           </div>
-        </div>
-
-        {/* Action Buttons - Hidden when print */}
-        <div className="px-4 min-[380px]:px-5 py-3.5 bg-gray-50 border-t border-gray-100 flex flex-wrap items-center justify-between gap-2 print:hidden">
-          <button
-            type="button"
-            onClick={handleCopy}
-            className="min-h-[40px] flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-gray-700 hover:bg-gray-200 rounded-lg transition-colors cursor-pointer"
-          >
-            {copied ? <Check size={14} className="text-emerald-500" /> : <Copy size={14} />}
-            {copied ? "Tersalin" : "Salin Kode"}
-          </button>
-
-          <div className="flex flex-wrap gap-2">
-            <button
-              type="button"
-              onClick={handlePrint}
-              className="min-h-[40px] flex items-center gap-1.5 px-3 py-1.5 bg-gray-200 hover:bg-gray-300 text-gray-800 text-xs font-semibold rounded-lg transition-colors cursor-pointer"
-            >
-              <Printer size={14} />
-              Cetak
-            </button>
-            <button
-              type="button"
-              onClick={onClose}
-              className="min-h-[40px] px-3.5 py-1.5 bg-kopi-green hover:bg-kopi-green/90 text-white text-xs font-semibold rounded-lg transition-colors cursor-pointer"
-            >
-              Selesai
-            </button>
-          </div>
-        </div>
       </div>
-    </div>
+    </Overlay>
   );
 }
-

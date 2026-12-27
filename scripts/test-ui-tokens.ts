@@ -103,9 +103,9 @@ function runTests() {
   // 1. Verifikasi token CSS di src/app/globals.css
   const globalsCss = read("src/app/globals.css");
   const rootTokens = extractCssBlockTokens(globalsCss, ":root");
-  const memberTokens = extractCssBlockTokens(
+  const darkTokens = extractCssBlockTokens(
     globalsCss,
-    ":root:has(.member-shell)"
+    ':root[data-theme="dark"]'
   );
   const loginTokens = extractCssBlockTokens(
     globalsCss,
@@ -114,7 +114,7 @@ function runTests() {
 
   for (const [scopeName, tokens] of [
     [":root", rootTokens],
-    [":root:has(.member-shell)", memberTokens],
+    [':root[data-theme="dark"]', darkTokens],
   ] as const) {
     const card = parseColor(tokens["--card"]).rgb;
     const bg = parseColor(tokens["--bg"]).rgb;
@@ -128,6 +128,9 @@ function runTests() {
     const warnbg = parseColor(tokens["--warnbg"]);
     const bad = parseColor(tokens["--bad"]).rgb;
     const badbg = parseColor(tokens["--badbg"]);
+    const danger = parseColor(tokens["--danger"]).rgb;
+    const side2 = parseColor(tokens["--side2"]).rgb;
+    const sand = parseColor(tokens["--sand"]).rgb;
     const white: RGB = [255, 255, 255];
 
     assertContrast(`${scopeName} --ink on --card`, ink, card, 4.5);
@@ -139,7 +142,13 @@ function runTests() {
     assertContrast(`${scopeName} --brand on --mint`, brand, mint, 4.5);
     assertContrast(`${scopeName} --brand on --card`, brand, card, 4.5);
     assertContrast(`${scopeName} white on --btn`, white, btn, 4.5);
-    assertContrast(`${scopeName} white on --bad`, white, bad, 4.5);
+    assertContrast(`${scopeName} white on --danger`, white, danger, 4.5);
+    assertContrast(`${scopeName} white on --side2`, white, side2, 4.5);
+    assertContrast(`${scopeName} --ink on --sand`, ink, sand, 4.5);
+    assertContrast(`${scopeName} --warn on --sand`, warn, sand, 4.5);
+    // Batang skor outlet (WCAG 1.4.11 non-teks)
+    assertContrast(`${scopeName} --brand fill on --in`, brand, inn, 3.5);
+    assertContrast(`${scopeName} --warn fill on --in`, warn, inn, 3.5);
 
     assertContrast(`${scopeName} --warn on --card`, warn, card, 4.5);
     assertContrast(
@@ -205,26 +214,28 @@ function runTests() {
     4.5
   );
 
-  // WCAG 1.4.11 (non-text >= 3:1, target >= 3.5:1) for olive progress-bar fill
-  const oliveBarFill = parseColor("#727912").rgb;
-  assertContrast(
-    "Olive progress fill #727912 on --in",
-    oliveBarFill,
-    parseColor(rootTokens["--in"]).rgb,
-    3.5
-  );
-  assertContrast(
-    "Olive progress fill #727912 on --bg",
-    oliveBarFill,
-    parseColor(rootTokens["--bg"]).rgb,
-    3.5
-  );
+  // Tema gelap harus mengganti semua token warna terang
+  const shared = new Set(["--radius"]);
+  for (const [name, value] of Object.entries(rootTokens)) {
+    if (value.includes("var(") || shared.has(name) || name === "--primary-foreground") continue;
+    assert.ok(name in darkTokens, `Dark theme is missing ${name}`);
+  }
 
-  // 2. Verifikasi tidak ada dark: mati pada file UI target Light Mode
+  // Teks putih di atas --brand/--bad tidak terbaca di tema gelap: pakai --btn/--danger
+  for (const rel of fs.readdirSync(path.join(rootDir, "src"), { recursive: true }) as string[]) {
+    if (!rel.endsWith(".tsx")) continue;
+    assert.doesNotMatch(
+      read(path.join("src", rel)),
+      /bg-\[var\(--(brand|bad)\)\](?!\/)[^"`\n]*text-white/,
+      `${rel} puts white text on --brand/--bad; use --btn/--danger`
+    );
+  }
+
+  // 2. File ini memakai token, jadi tidak perlu varian dark:
   const lightModeFiles = [
     "src/components/ui/kopi-ui.tsx",
     "src/components/admin/outlet-ranking-cards.tsx",
-    "src/components/admin/dashboard-comparisons.tsx",
+    "src/components/admin/gm-comparison.tsx",
     "src/components/admin/top-members-card.tsx",
     "src/components/admin/dashboard-client.tsx",
     "src/components/admin/dashboard-charts.tsx",
@@ -245,13 +256,13 @@ function runTests() {
   assert.match(
     kopiUi,
     /aria-pressed=\{active\}/,
-    "SegmentedControl, FilterChips, and PreviewSimToggle must expose aria-pressed={active}"
+    "SegmentedControl and FilterChips must expose aria-pressed={active}"
   );
   const ariaPressedMatches = kopiUi.match(/aria-pressed=\{active\}/g) ?? [];
   assert.equal(
     ariaPressedMatches.length,
-    3,
-    "SegmentedControl, FilterChips, and PreviewSimToggle must each set aria-pressed={active}"
+    2,
+    "SegmentedControl and FilterChips must each set aria-pressed={active}"
   );
   assert.match(
     kopiUi,
@@ -303,11 +314,6 @@ function runTests() {
   );
   assert.match(
     rankingCards,
-    /SwitchToggle/,
-    "outlet-ranking-cards must reuse shared SwitchToggle"
-  );
-  assert.match(
-    rankingCards,
     /aria-hidden="true"/,
     "Decorative dots/icons in outlet-ranking-cards must carry aria-hidden='true'"
   );
@@ -321,11 +327,6 @@ function runTests() {
     /title="Member Baru Bulan Ini"/,
     "Truncated Member Baru label must expose title attribute"
   );
-  assert.match(
-    rankingCards,
-    /kunjungan ulang\/hari/,
-    "Outlet ranking cards must use canonical Indonesian 'kunjungan ulang/hari'"
-  );
   assert.equal(
     rankingCards.includes("repeat/hari"),
     false,
@@ -337,73 +338,18 @@ function runTests() {
     "Outlet ranking cards must not nest link/button triggers inside clickable divs"
   );
 
-  // 5. Verifikasi perbaikan kontras heatmap, badge, & switch di dashboard-comparisons.tsx
-  const comparisons = read("src/components/admin/dashboard-comparisons.tsx");
-  assert.equal(
-    comparisons.includes("opacity-80"),
-    false,
-    "Heatmap labels must not apply opacity-80 over --mut (drops below 4.5:1)"
-  );
+  // 5. Tabel perbandingan GM
+  const comparisons = read("src/components/admin/gm-comparison.tsx");
+  assert.match(comparisons, /SwitchToggle/, "gm-comparison must reuse shared SwitchToggle");
+  assert.match(comparisons, /SortHeader/, "gm-comparison must reuse shared SortHeader");
   assert.match(
     comparisons,
-    /SwitchToggle/,
-    "dashboard-comparisons must reuse shared SwitchToggle"
-  );
-  assert.match(
-    comparisons,
-    /PreviewSimToggle/,
-    "dashboard-comparisons must reuse shared PreviewSimToggle"
-  );
-  assert.match(
-    comparisons,
-    /5 Teratas/,
-    "OutletComparisonCard must use Indonesian label '5 Teratas'"
-  );
-  assert.match(
-    comparisons,
-    /5 Terbawah/,
-    "OutletComparisonCard must use Indonesian label '5 Terbawah'"
-  );
-  assert.match(
-    comparisons,
-    /Poin Terbit/,
-    "BrandComparisonCard 1-brand fallback must include Poin Terbit metric"
-  );
-  assert.equal(
-    comparisons.includes("+12,4% vs mgg lalu"),
-    false,
-    "BrandComparisonCard must not render hardcoded '+12,4% vs mgg lalu' comparison figure"
-  );
-  assert.equal(
-    comparisons.includes("Pilot Spotlight"),
-    false,
-    "dashboard-comparisons must not show English 'Pilot Spotlight' badge"
-  );
-  assert.match(
-    comparisons,
-    /Hanya brand aktif/,
-    "dashboard-comparisons must use concise 'Hanya brand aktif' toggle label"
-  );
-  assert.match(
-    comparisons,
-    /aria-hidden="true"/,
-    "Decorative icons in dashboard-comparisons must carry aria-hidden='true'"
+    /aria-label=\{`Buka dashboard \$\{name\(o\)\}`\}/,
+    "Comparison rows must be reachable by keyboard"
   );
 
-  // 6. Verifikasi kontrak aksesibilitas & kontras di dashboard-client.tsx, top-members-card.tsx, top-rotating-cards.tsx
-  assertContrast(
-    "WhatsApp highlight sublabel #425548 on #E8F3EB",
-    parseColor("#425548").rgb,
-    parseColor("#E8F3EB").rgb,
-    4.5
-  );
-
+  // 6. Verifikasi kontrak aksesibilitas & kontras di dashboard-client.tsx dan top-members-card.tsx
   const dashboardClient = read("src/components/admin/dashboard-client.tsx");
-  assert.match(
-    dashboardClient,
-    /bg-\[#E8F3EB\][\s\S]*text-\[#425548\]/,
-    "WhatsApp highlight card must use dark sage text-[#425548] for >= 4.5:1 contrast"
-  );
   assert.equal(
     dashboardClient.includes("Redemption rate"),
     false,
@@ -414,12 +360,6 @@ function runTests() {
     /aria-hidden="true"/,
     "Decorative legend dots in dashboard-client must carry aria-hidden='true'"
   );
-  assert.match(
-    dashboardClient,
-    /title=\{s\.label\}/,
-    "Shift legend truncated label in dashboard-client must provide title={s.label}"
-  );
-
   const topMembersCard = read("src/components/admin/top-members-card.tsx");
   assert.match(
     topMembersCard,
@@ -445,28 +385,6 @@ function runTests() {
     topMembersCard,
     /aria-hidden="true"/,
     "Decorative avatar/icons in TopMembersCard must carry aria-hidden='true'"
-  );
-
-  const topRotatingCards = read("src/components/admin/top-rotating-cards.tsx");
-  assert.match(
-    topRotatingCards,
-    /LevelMemberBadge/,
-    "top-rotating-cards must reuse shared LevelMemberBadge"
-  );
-  assert.match(
-    topRotatingCards,
-    /PreviewSimToggle/,
-    "top-rotating-cards must reuse shared PreviewSimToggle"
-  );
-  assert.match(
-    topRotatingCards,
-    /5 SM Teratas/,
-    "RotatingTopSmCard must use Indonesian heading '5 SM Teratas'"
-  );
-  assert.match(
-    topRotatingCards,
-    /5 Member Teratas/,
-    "RotatingTopMemberCard must use Indonesian heading '5 Member Teratas'"
   );
 
   console.log("Semua token kontras WCAG & semantik aksesibilitas LULUS!");

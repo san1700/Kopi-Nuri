@@ -1,6 +1,7 @@
 "use client";
 
 import { AlertTriangle, RotateCcw } from "lucide-react";
+import { PageHeader } from "@/components/ui/kopi-ui";
 
 export default function AdminError({
   error,
@@ -14,6 +15,7 @@ export default function AdminError({
       className="bg-[var(--card)] rounded-[20px] border border-[var(--line)] p-8 max-w-lg mx-auto mt-10 text-center space-y-4"
       style={{ boxShadow: "var(--sh)" }}
     >
+      <PageHeader title="Gagal dimuat" />
       <div className="w-12 h-12 rounded-full bg-[var(--badbg)] flex items-center justify-center mx-auto">
         <AlertTriangle className="w-6 h-6 text-[var(--bad)]" />
       </div>
