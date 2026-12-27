@@ -120,6 +120,61 @@
 .page-enter {
   animation: page-enter 360ms cubic-bezier(0.22, 1, 0.36, 1);
 }
+/* Chat Member: titik dan tulisan selagi balasan disiapkan, lalu kursor selagi balasan diketik */
+@keyframes chat-dot {
+  0%,
+  60%,
+  100% {
+    opacity: 0.35;
+    transform: none;
+  }
+  30% {
+    opacity: 1;
+    transform: translateY(-5px);
+  }
+}
+@keyframes chat-shimmer {
+  from {
+    background-position: 100% 0;
+  }
+  to {
+    background-position: -100% 0;
+  }
+}
+@keyframes chat-caret {
+  50% {
+    opacity: 0;
+  }
+}
+.chat-dot {
+  animation: chat-dot 1.2s ease-in-out infinite;
+}
+.chat-shimmer {
+  background: linear-gradient(90deg, var(--mut) 35%, var(--brand) 50%, var(--mut) 65%) 0 0 / 200% 100%;
+  background-clip: text;
+  color: transparent;
+  animation: chat-shimmer 1.8s linear infinite;
+}
+.chat-caret {
+  display: inline-block;
+  width: 2px;
+  height: 1em;
+  margin-left: 2px;
+  vertical-align: -0.15em;
+  background: var(--brand);
+  animation: chat-caret 0.9s steps(1) infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .chat-dot,
+  .chat-shimmer,
+  .chat-caret {
+    animation: none;
+  }
+  .chat-shimmer {
+    background: none;
+    color: var(--mut);
+  }
+}
 /* Slide member teratas di Beranda Member */
 @keyframes slide-in {
   from {

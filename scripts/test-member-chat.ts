@@ -25,7 +25,11 @@ import {
   type MemberChatAiResponder,
   type MemberChatContext,
 } from "../src/lib/member-chat";
-import { parseFormattedChatLines } from "../src/lib/member-chat-format";
+import {
+  chatTextLength,
+  clipChatLines,
+  parseFormattedChatLines,
+} from "../src/lib/member-chat-format";
 import type { SendTemplateOptions, SendTemplateResult } from "../src/lib/whatsapp";
 
 async function runPureSeamTests() {
@@ -250,6 +254,12 @@ async function runPureSeamTests() {
       numberedLine.segments.some((s) => s.bold && s.text === "QR Kartu Member"),
     "Formatter UI harus mengubah **...** menjadi segmen tebal tanpa tanda bintang"
   );
+  // Efek mengetik: tiap langkah menampilkan tepat N huruf, langkah terakhir sama dengan aslinya
+  const uiTotal = chatTextLength(uiLines);
+  for (let n = 1; n <= uiTotal; n++) {
+    assert.equal(chatTextLength(clipChatLines(uiLines, n)), n);
+  }
+  assert.deepEqual(clipChatLines(uiLines, uiTotal), uiLines);
   const bulletLine = uiLines.find((l) => l.kind === "bullet");
   assert.ok(bulletLine && bulletLine.kind === "bullet");
   assert.ok(
