@@ -7,7 +7,7 @@ export default function KebijakanPage() {
     <div className="min-h-screen px-4 sm:px-5 py-6 sm:py-7 pb-14">
       <div className="mb-5 flex flex-wrap items-center justify-between gap-2">
         <Link
-          href="/member/daftar"
+          href="/member/profil"
           className="inline-flex items-center gap-1.5 min-h-[40px] px-1.5 text-[13px] font-bold text-[var(--brand)] hover:underline"
         >
           <ArrowLeft className="w-4 h-4" />

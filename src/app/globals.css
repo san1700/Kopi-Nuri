@@ -2,10 +2,18 @@
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
 @source "../";
-@custom-variant dark (&:is(.dark *));
+@custom-variant dark (&:is([data-theme="dark"] *));
+/* Sidebar staf yang dilipat; hanya berlaku di desktop */
+@custom-variant mini {
+  @media (min-width: 1024px) {
+    &:is([data-nav="mini"] *) {
+      @slot;
+    }
+  }
+}
 
 /*
- * Kopi Nuri — Sistem Poin Member Design Tokens (Light Mode)
+ * Kopi Nuri — Sistem Poin Member Design Tokens (tema terang; tema gelap ada di bawah)
  */
 :root {
   --bg: #F3F5F1;
@@ -26,6 +34,9 @@
   --warnbg: rgba(159, 166, 49, 0.14);
   --bad: #B81F3D;
   --badbg: rgba(242, 73, 90, 0.11);
+  --danger: #B81F3D; /* latar tombol bahaya dengan teks putih */
+  --sand: #F3F3D3; /* latar kuning lembut */
+  --thumb: #B4C2B7; /* pegangan scrollbar */
   --sh: 0 1px 2px rgba(16, 51, 31, 0.05), 0 8px 24px -12px rgba(16, 51, 31, 0.14);
   color-scheme: light;
 
@@ -58,7 +69,7 @@
   }
   /* scrollbar-color diwariskan: panel di dalam halaman kembali memakai warna terang */
   html:has([data-app-shell]) body {
-    scrollbar-color: #C3CFC5 transparent;
+    scrollbar-color: var(--thumb) transparent;
     scrollbar-width: thin;
   }
 }
@@ -77,7 +88,7 @@
   background: transparent content-box;
 }
 .ghost-scroll:is(:hover, :focus-within)::-webkit-scrollbar-thumb {
-  background-color: #B4C2B7;
+  background-color: var(--thumb);
 }
 @supports not selector(::-webkit-scrollbar) {
   .ghost-scroll {
@@ -85,7 +96,7 @@
     scrollbar-color: transparent transparent;
   }
   .ghost-scroll:is(:hover, :focus-within) {
-    scrollbar-color: #B4C2B7 transparent;
+    scrollbar-color: var(--thumb) transparent;
   }
 }
 
@@ -106,6 +117,24 @@
 .page-enter {
   animation: page-enter 360ms cubic-bezier(0.22, 1, 0.36, 1);
 }
+/* Portal Member: gerak pendek supaya pergantian menu terasa ringan */
+@keyframes member-enter {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+@keyframes content-enter {
+  from {
+    opacity: 0;
+  }
+}
+.member-enter {
+  animation: member-enter 300ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.content-enter {
+  animation: content-enter 240ms ease-out;
+}
 .title-enter {
   animation: title-enter 360ms cubic-bezier(0.22, 1, 0.36, 1);
 }
@@ -120,37 +149,15 @@
 }
 @media (prefers-reduced-motion: reduce) {
   .page-enter,
+  .member-enter,
+  .content-enter,
   .title-enter,
   .bulk-enter {
     animation: none;
   }
 }
 
-/* Portal Member (/member/* termasuk /member/login) selalu memakai UI Light Mode yang bersih di desktop maupun HP */
-:root:has(.member-shell) {
-  --bg: #F3F5F1;
-  --card: #FFFFFF;
-  --in: #EFF3EE;
-  --ink: #12261A;
-  --mut: #5E7064;
-  --line: #DCE4DC;
-  --side: #10331F;
-  --side2: #174A2E;
-  --brand: #1E6B35;
-  --btn: #1E6B35;
-  --chart: #2E9150;
-  --mint: #E2F2E7;
-  --olive: #9FA631;
-  --coral: #F2495A;
-  --warn: #626311;
-  --warnbg: rgba(159, 166, 49, 0.14);
-  --bad: #B81F3D;
-  --badbg: rgba(242, 73, 90, 0.11);
-  --sh: 0 1px 2px rgba(16, 51, 31, 0.05), 0 8px 24px -12px rgba(16, 51, 31, 0.14);
-  color-scheme: light;
-}
-
-/* Samakan palet halaman portal login (/member/login) di mode terang maupun gelap perangkat */
+/* Palet halaman portal login (/member/login) di tema terang */
 :root:has([data-portal-login="true"]) {
   --bg: #EEF3EE;
   --card: #FFFFFF;
@@ -164,6 +171,63 @@
   --bad: #B81F3D;
   --badbg: rgba(242, 80, 106, 0.12);
   color-scheme: light;
+}
+
+/* Tema gelap. Harus setelah blok login supaya menang di kekhususan yang sama. */
+:root[data-theme="dark"] {
+  --bg: #0F1713;
+  --card: #18231D;
+  --in: #202E26;
+  --ink: #E8F0EA;
+  --mut: #A3B5A9;
+  --line: #2C3D33;
+  --side: #0B2A19;
+  --side2: #1F5A38;
+  --brand: #7FCF98;
+  --btn: #287A42;
+  --chart: #4DB873;
+  --mint: #1B3B29;
+  --olive: #B9C04A;
+  --coral: #FF6B7A;
+  --warn: #D9DB70;
+  --warnbg: rgba(200, 205, 80, 0.14);
+  --bad: #FF93A2;
+  --badbg: rgba(242, 73, 90, 0.16);
+  --danger: #C22A48;
+  --sand: #34361C;
+  --thumb: #4A5F52;
+  --sh: 0 1px 2px rgba(0, 0, 0, 0.3), 0 8px 24px -12px rgba(0, 0, 0, 0.5);
+  color-scheme: dark;
+}
+
+/* --nav: lebar kolom sidebar staf. --panel: tepi kiri panel konten. Dianimasikan sebagai angka,
+   jadi bingkai dan isi bergerak bersama. Saat dilipat, panel melebar ke belakang menu dan hijau
+   tersisa sebagai tonjolan melengkung di sekitar ikon. */
+@property --nav {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 260px;
+}
+@property --panel {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 260px;
+}
+[data-app-shell] {
+  --nav: 260px;
+  --panel: 260px;
+  transition:
+    --nav 320ms cubic-bezier(0.22, 1, 0.36, 1),
+    --panel 320ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+[data-nav="mini"] [data-app-shell] {
+  --nav: 98px;
+  --panel: 12px;
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-app-shell] {
+    transition: none;
+  }
 }
 
 @theme inline {

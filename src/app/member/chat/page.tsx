@@ -1,27 +1,30 @@
 "use client";
 
 import { useEffect, useRef, useState, useTransition } from "react";
+import Image from "next/image";
+import Link from "next/link";
 import {
   escalateMemberChatAction,
   getMemberChatDataAction,
   sendMemberChatAction,
   startNewMemberChatAction,
 } from "@/app/actions/member-chat";
-import { BottomNav } from "@/components/member/bottom-nav";
+import { useCached } from "@/components/member/use-cached";
+import { ConfirmDialog, btnPrimary, btnSecondary } from "@/components/ui/overlay";
+import { ListSkeleton } from "@/components/ui/skeleton";
 import {
   parseFormattedChatLines,
   type ChatInlineSegment,
 } from "@/lib/member-chat-format";
 import { toast } from "sonner";
 import {
-  Bot,
+  ArrowLeft,
   CheckCircle2,
+  ChevronRight,
   Loader2,
-  MessageCircle,
   PhoneCall,
   Plus,
   Send,
-  Sparkles,
 } from "lucide-react";
 
 type ChatSender = "MEMBER" | "AI" | "SYSTEM";
@@ -82,7 +85,7 @@ function formatChatTime(d: string | Date): string {
 function renderInlineSegments(segments: ChatInlineSegment[]) {
   return segments.map((seg, idx) =>
     seg.bold ? (
-      <strong key={idx} className="font-semibold text-[var(--ink)]">
+      <strong key={idx} className="font-semibold">
         {seg.text}
       </strong>
     ) : (
@@ -95,7 +98,7 @@ function FormattedAiMessage({ content }: { content: string }) {
   const lines = parseFormattedChatLines(content);
 
   return (
-    <div className="space-y-1 text-[13px] leading-relaxed text-[var(--ink)] break-words">
+    <div className="space-y-1 text-[15px] leading-relaxed break-words">
       {lines.map((line, idx) => {
         if (line.kind === "spacer") {
           return <div key={idx} className="h-1.5" aria-hidden="true" />;
@@ -133,30 +136,42 @@ function FormattedAiMessage({ content }: { content: string }) {
   );
 }
 
+const memberBubble =
+  "max-w-[82%] self-end rounded-[16px] rounded-br-[5px] bg-[var(--btn)] px-3.5 py-2.5 text-[15px] leading-relaxed whitespace-pre-wrap break-words text-white";
+
 export default function MemberChatPage() {
-  const [data, setData] = useState<MemberChatData | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [data, setData] = useCached<MemberChatData | null>("chat", null);
+  const [loading, setLoading] = useState(!data);
   const [input, setInput] = useState("");
+  const [sending, setSending] = useState<string | null>(null);
+  const [confirming, setConfirming] = useState(false);
   const [isPending, startTransition] = useTransition();
   const bottomRef = useRef<HTMLDivElement | null>(null);
+  const scrolled = useRef(false);
 
   useEffect(() => {
     let cancelled = false;
-    getMemberChatDataAction().then((res) => {
-      if (cancelled) return;
-      if (res.success && res.data) {
-        setData(res.data as MemberChatData);
-      }
-      setLoading(false);
-    });
+    getMemberChatDataAction()
+      .catch(() => null)
+      .then((res) => {
+        if (cancelled) return;
+        if (res?.success && res.data) {
+          setData(res.data as MemberChatData);
+        }
+        setLoading(false);
+      });
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [setData]);
 
+  const messageCount = data?.session?.messages.length ?? 0;
   useEffect(() => {
-    bottomRef.current?.scrollIntoView({ behavior: "smooth" });
-  }, [data?.session?.messages.length]);
+    if (!messageCount && !sending) return;
+    // Percakapan lama langsung di posisi terakhir, hanya pesan baru yang digulir halus
+    bottomRef.current?.scrollIntoView({ behavior: scrolled.current ? "smooth" : "instant" });
+    scrolled.current = true;
+  }, [messageCount, sending]);
 
   function handleSend(textOverride?: string) {
     const message = (textOverride ?? input).trim();
@@ -165,6 +180,7 @@ export default function MemberChatPage() {
     if (!textOverride) {
       setInput("");
     }
+    setSending(message);
 
     startTransition(async () => {
       const activeSessionId =
@@ -173,11 +189,12 @@ export default function MemberChatPage() {
       const res = await sendMemberChatAction({
         message,
         sessionId: activeSessionId,
-      });
+      }).catch(() => null);
+      setSending(null);
 
-      if (!res.success || !res.data) {
-        toast.error(res.error || "Gagal mengirim pesan");
-        if (!textOverride) setInput(message);
+      if (!res?.success || !res.data) {
+        toast.error(res?.error || "Pesan belum terkirim. Periksa koneksi, lalu coba lagi.");
+        setInput(message);
         return;
       }
 
@@ -202,6 +219,7 @@ export default function MemberChatPage() {
 
   function handleEscalateToSm() {
     if (isPending) return;
+    setConfirming(false);
     startTransition(async () => {
       const res = await escalateMemberChatAction({
         sessionId: data?.session?.id,
@@ -252,248 +270,233 @@ export default function MemberChatPage() {
     });
   }
 
-  if (loading) {
-    return (
-      <>
-        <div className="flex-1 flex flex-col items-center justify-center min-h-[55vh] gap-3">
-          <Loader2 className="w-7 h-7 animate-spin text-[var(--brand)]" />
-          <span className="text-[12.5px] text-[var(--mut)]">Memuat Chat &amp; Masukan...</span>
-        </div>
-        <BottomNav />
-      </>
-    );
-  }
-
   const messages = data?.session?.messages ?? [];
   const isEscalated = data?.session?.status === "ESCALATED";
+  const firstName = data?.member.name.replace(/_/g, " ").trim().split(" ")[0] ?? "";
+  const brandLogo = data?.brand.logoUrl;
+  const asked = new Set(messages.map((m) => m.content));
+  const suggestions =
+    !isPending && !isEscalated && messages.at(-1)?.sender === "AI"
+      ? QUICK_PROMPTS.filter((q) => !asked.has(q))
+      : [];
 
   return (
     <>
-      <div
-        className="flex flex-col min-h-screen"
-        style={{
-          paddingBottom: "calc(11.5rem + env(safe-area-inset-bottom, 1rem))",
-        }}
-      >
-        {/* Sticky Header */}
-        <header className="sticky top-0 bg-[var(--bg)]/95 backdrop-blur-md z-20 px-4 pt-4 pb-3 border-b border-[var(--line)]">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="min-w-0 flex-1">
-              <h1 className="text-[16.5px] min-[360px]:text-[18px] font-extrabold text-[var(--ink)] tracking-tight flex items-center gap-1.5">
-                <MessageCircle className="w-4 h-4 text-[var(--brand)] shrink-0" />
-                <span className="truncate">Chat &amp; Masukan</span>
-              </h1>
-              {data && (
-                <p className="text-[11.5px] font-semibold text-[var(--mut)] truncate">
-                  {data.brand.name} · {data.branch.name}
-                </p>
-              )}
-            </div>
+      <header className="sticky top-0 z-20 flex items-center gap-2 border-b border-[var(--line)] bg-[var(--card)] px-2 py-2.5">
+        <Link
+          href="/member/beranda"
+          aria-label="Kembali ke Beranda"
+          className="grid size-11 shrink-0 place-items-center rounded-[12px] hover:bg-[var(--in)]"
+        >
+          <ArrowLeft size={20} aria-hidden="true" />
+        </Link>
+        <div className="min-w-0 flex-1">
+          <h1 className="truncate text-[18px] font-bold leading-tight tracking-[-0.02em]">
+            Chat &amp; Masukan
+          </h1>
+          <p className="truncate text-[13px] text-[var(--mut)]">
+            {data ? `Asisten AI, ${data.branch.name}` : "Memuat percakapan"}
+          </p>
+        </div>
+        {isEscalated ? (
+          <button
+            type="button"
+            onClick={handleStartNewSession}
+            disabled={isPending}
+            className={`${btnSecondary} mr-1 px-3!`}
+          >
+            <Plus size={16} aria-hidden="true" />
+            Topik baru
+          </button>
+        ) : (
+          <button
+            type="button"
+            onClick={() => setConfirming(true)}
+            disabled={isPending || !data}
+            className={`${btnSecondary} mr-1 px-3!`}
+          >
+            <PhoneCall size={16} aria-hidden="true" />
+            Hubungi SM
+          </button>
+        )}
+      </header>
 
-            {isEscalated ? (
-              <button
-                type="button"
-                onClick={handleStartNewSession}
-                disabled={isPending}
-                className="inline-flex items-center gap-1 min-h-[38px] text-[11.5px] font-bold bg-[var(--mint)] text-[var(--brand)] px-3 py-1.5 rounded-full cursor-pointer disabled:opacity-50 shrink-0 whitespace-nowrap"
-              >
-                <Plus className="w-3.5 h-3.5 shrink-0" />
-                <span>Topik Baru</span>
-              </button>
-            ) : (
-              <button
-                type="button"
-                onClick={handleEscalateToSm}
-                disabled={isPending}
-                className="inline-flex items-center gap-1 min-h-[38px] text-[11.5px] font-bold bg-[var(--card)] border border-[var(--line)] text-[var(--brand)] px-2.5 min-[360px]:px-3 py-1.5 rounded-full shadow-2xs cursor-pointer disabled:opacity-50 shrink-0 whitespace-nowrap"
-              >
-                <PhoneCall className="w-3.5 h-3.5 shrink-0" />
-                <span>Hubungi SM Outlet</span>
-              </button>
+      <section aria-label="Percakapan" className="flex flex-1 flex-col gap-3 px-4 py-4">
+        {loading ? (
+          <ListSkeleton rows={5} />
+        ) : !data ? (
+          <p className="m-auto text-center text-[15px]">
+            Percakapan belum bisa dimuat. Periksa koneksi, lalu buka lagi halaman ini.
+          </p>
+        ) : messages.length === 0 && !sending ? (
+          <div className="my-auto">
+            {brandLogo && (
+              <Image
+                src={brandLogo}
+                alt=""
+                width={64}
+                height={64}
+                className="size-16 rounded-[16px] bg-white object-contain"
+              />
             )}
-          </div>
-        </header>
-
-        {/* Chat Feed */}
-        <div className="flex-1 px-4 pt-4 space-y-3">
-          {messages.length === 0 ? (
-            <div className="bg-[var(--card)] border border-[var(--line)] rounded-[20px] p-4 shadow-xs space-y-3">
-              <div className="flex items-start gap-3">
-                <div className="w-9 h-9 rounded-[12px] bg-[var(--mint)] text-[var(--brand)] flex items-center justify-center flex-shrink-0">
-                  <Bot className="w-5 h-5" />
-                </div>
-                <div className="min-w-0 space-y-1">
-                  <h2 className="text-[14px] font-extrabold text-[var(--ink)]">
-                    Halo, {data?.member.name}!
-                  </h2>
-                  <p className="text-[12.5px] text-[var(--mut)] leading-relaxed">
-                    Asisten AI <b>{data?.brand.name}</b> siap menjawab instan seputar cara kumpul
-                    poin, alur <b>Voucher</b>, syarat <b>Level Member</b>, daftar <b>Reward</b>{" "}
-                    &amp; stok <b>Outlet</b>, hingga menerima saran atau masukan untuk{" "}
-                    <b>{data?.branch.name}</b>. Butuh bantuan langsung? Tekan{" "}
-                    <b>Hubungi SM Outlet</b> untuk terhubung ke WhatsApp Store Manager.
-                  </p>
-                </div>
-              </div>
-
-              <div className="flex flex-wrap gap-2 pt-1">
-                {QUICK_PROMPTS.map((q) => (
+            <h2 className="mt-3.5 text-[22px] font-bold leading-tight tracking-[-0.02em]">
+              Halo {firstName}, ada yang bisa dibantu?
+            </h2>
+            <p className="mt-1.5 text-[15px] leading-relaxed text-[var(--mut)]">
+              Tanya soal poin, reward, voucher, atau level. Saran dan keluhan juga boleh. Kalau
+              perlu orang, Store Manager siap dihubungi.
+            </p>
+            <ul className="mt-4 divide-y divide-[var(--line)] border-y border-[var(--line)]">
+              {QUICK_PROMPTS.map((q) => (
+                <li key={q}>
                   <button
-                    key={q}
                     type="button"
                     onClick={() => handleSend(q)}
                     disabled={isPending}
-                    className="max-w-full text-left text-[12px] font-medium leading-snug bg-[var(--in)] hover:bg-[var(--mint)]/60 border border-[var(--line)] text-[var(--ink)] rounded-[12px] px-3 py-2.5 min-h-[42px] transition-colors cursor-pointer disabled:opacity-50 break-words"
+                    className="flex min-h-[50px] w-full items-center justify-between gap-3 px-1 py-1.5 text-left text-[15px] font-semibold cursor-pointer hover:text-[var(--brand)] disabled:opacity-50"
                   >
                     {q}
+                    <ChevronRight
+                      size={18}
+                      aria-hidden="true"
+                      className="shrink-0 text-[var(--mut)]"
+                    />
                   </button>
-                ))}
-              </div>
-            </div>
-          ) : (
-            messages.map((msg) => {
-              if (msg.sender === "SYSTEM") {
-                return (
-                  <div
-                    key={msg.id}
-                    className="bg-[var(--warnbg)] border border-[var(--warn)]/25 rounded-[14px] px-3.5 py-2.5 flex items-start gap-2"
-                  >
-                    <CheckCircle2 className="w-4 h-4 text-[var(--warn)] flex-shrink-0 mt-0.5" />
-                    <div className="space-y-0.5">
-                      <p className="text-[12px] font-medium text-[var(--ink)] leading-relaxed">
-                        {msg.content}
-                      </p>
-                      <span className="block text-[10px] text-[var(--mut)]">
-                        {formatChatTime(msg.createdAt)} WIB
-                      </span>
-                    </div>
-                  </div>
-                );
-              }
-
-              if (msg.sender === "MEMBER") {
-                return (
-                  <div key={msg.id} className="flex justify-end">
-                    <div className="max-w-[82%] bg-[var(--brand)] text-white rounded-[18px] rounded-br-[6px] px-3.5 py-2.5 shadow-xs">
-                      <p className="text-[13px] leading-relaxed whitespace-pre-wrap break-words">
-                        {msg.content}
-                      </p>
-                      <span className="block text-[10px] text-white/75 text-right mt-1">
-                        {formatChatTime(msg.createdAt)}
-                      </span>
-                    </div>
-                  </div>
-                );
-              }
-
+                </li>
+              ))}
+            </ul>
+          </div>
+        ) : (
+          messages.map((msg) => {
+            const time = (
+              <time className="mt-1 block text-[12px] opacity-75">
+                {formatChatTime(msg.createdAt)}
+              </time>
+            );
+            if (msg.sender === "SYSTEM") {
               return (
-                <div key={msg.id} className="flex justify-start">
-                  <div className="max-w-[86%] bg-[var(--card)] border border-[var(--line)] text-[var(--ink)] rounded-[18px] rounded-bl-[6px] px-3.5 py-2.5 shadow-xs space-y-1">
-                    <div className="flex items-center gap-1.5 text-[10.5px] font-bold text-[var(--brand)]">
-                      <Sparkles className="w-3 h-3" />
-                      Asisten AI {data?.brand.name}
-                    </div>
-                    <FormattedAiMessage content={msg.content} />
-                    <span className="block text-[10px] text-[var(--mut)]">
-                      {formatChatTime(msg.createdAt)}
-                    </span>
+                <div key={msg.id} className="flex gap-3 rounded-[14px] bg-[var(--mint)] p-3.5">
+                  <CheckCircle2
+                    size={20}
+                    aria-hidden="true"
+                    className="mt-0.5 shrink-0 text-[var(--brand)]"
+                  />
+                  <div className="min-w-0 text-[15px] leading-relaxed break-words">
+                    {msg.content}
+                    {time}
                   </div>
                 </div>
               );
-            })
-          )}
-
-          {isPending && (
-            <div className="flex justify-start">
-              <div className="bg-[var(--card)] border border-[var(--line)] rounded-[16px] px-3.5 py-2.5 flex items-center gap-2 text-[12px] text-[var(--mut)]">
-                <Loader2 className="w-3.5 h-3.5 animate-spin text-[var(--brand)]" />
-                Menyiapkan balasan...
-              </div>
-            </div>
-          )}
-
-          {isEscalated && (
-            <div className="bg-[var(--card)] border border-[var(--line)] rounded-[16px] p-3.5 text-center space-y-2">
-              <p className="text-[12px] text-[var(--mut)]">
-                Status: <b className="text-[var(--brand)]">Diteruskan ke SM Outlet</b>. Punya pertanyaan
-                atau masukan lain?
-              </p>
-              <button
-                type="button"
-                onClick={handleStartNewSession}
-                disabled={isPending}
-                className="inline-flex items-center gap-1.5 bg-[var(--btn)] text-white rounded-[12px] px-4 py-2 text-[12.5px] font-bold cursor-pointer disabled:opacity-50"
+            }
+            if (msg.sender === "MEMBER") {
+              return (
+                <div key={msg.id} className={memberBubble}>
+                  <span className="sr-only">Kamu: </span>
+                  {msg.content}
+                  {time}
+                </div>
+              );
+            }
+            return (
+              <div
+                key={msg.id}
+                className="max-w-[88%] self-start rounded-[16px] rounded-bl-[5px] border border-[var(--line)] bg-[var(--card)] px-3.5 py-2.5"
               >
-                <Plus className="w-3.5 h-3.5" />
-                Mulai Percakapan Baru
+                <span className="sr-only">Asisten: </span>
+                <FormattedAiMessage content={msg.content} />
+                {time}
+              </div>
+            );
+          })
+        )}
+
+        {sending && <div className={memberBubble}>{sending}</div>}
+        {isPending && (
+          <div
+            role="status"
+            className="flex items-center gap-1.5 self-start rounded-[16px] rounded-bl-[5px] border border-[var(--line)] bg-[var(--card)] px-4 py-4"
+          >
+            <span className="sr-only">Menyiapkan balasan</span>
+            {[0, 150, 300].map((delay) => (
+              <span
+                key={delay}
+                aria-hidden="true"
+                className="size-2 animate-bounce rounded-full bg-[var(--mut)] motion-reduce:animate-none"
+                style={{ animationDelay: `${delay}ms` }}
+              />
+            ))}
+          </div>
+        )}
+        <div ref={bottomRef} className="scroll-mb-40" />
+      </section>
+
+      <footer className="sticky bottom-0 z-20 border-t border-[var(--line)] bg-[var(--card)] px-3 pt-2.5 pb-[max(0.625rem,env(safe-area-inset-bottom))]">
+        {isEscalated && (
+          <p className="mb-2 text-center text-[14px] text-[var(--mut)]">
+            Topik ini sudah dicatat untuk Store Manager. Pesan baru membuka topik baru.
+          </p>
+        )}
+        {suggestions.length > 0 && (
+          <div className="-mx-3 mb-2.5 flex gap-2 overflow-x-auto px-3 [scrollbar-width:none]">
+            {suggestions.map((q) => (
+              <button
+                key={q}
+                type="button"
+                onClick={() => handleSend(q)}
+                className="min-h-[40px] shrink-0 rounded-full border border-[var(--line)] px-3.5 text-[14px] font-semibold whitespace-nowrap cursor-pointer hover:bg-[var(--in)]"
+              >
+                {q}
               </button>
-            </div>
-          )}
-
-          <div ref={bottomRef} />
-        </div>
-      </div>
-
-      {/* Composer Fixed Above BottomNav */}
-      <div
-        className="fixed left-1/2 -translate-x-1/2 w-full sm:max-w-md z-30 px-2.5 min-[360px]:px-3"
-        style={{
-          bottom: "calc(4.9rem + env(safe-area-inset-bottom, 0.5rem))",
-        }}
-      >
+            ))}
+          </div>
+        )}
         <form
           onSubmit={(e) => {
             e.preventDefault();
             handleSend();
           }}
-          className="bg-[var(--card)]/95 backdrop-blur-md border border-[var(--line)] rounded-[20px] p-2 shadow-md space-y-1.5"
+          className="flex items-end gap-2"
         >
-          {!isEscalated && (
-            <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5 px-2 pt-0.5">
-              <span className="text-[11px] text-[var(--mut)]">
-                Butuh bantuan langsung outlet?
-              </span>
-              <button
-                type="button"
-                onClick={handleEscalateToSm}
-                disabled={isPending}
-                className="text-[11px] font-bold text-[var(--brand)] hover:underline py-0.5 cursor-pointer disabled:opacity-50 whitespace-nowrap"
-              >
-                Hubungi SM Outlet →
-              </button>
-            </div>
-          )}
-          <div className="flex items-center gap-2">
-            <input
-              type="text"
-              value={input}
-              onChange={(e) => setInput(e.target.value)}
-              disabled={isPending}
-              maxLength={2000}
-              placeholder={
-                isEscalated
-                  ? "Tulis pesan untuk memulai topik baru..."
-                  : "Tulis saran, kritik, atau pertanyaan..."
+          <textarea
+            rows={1}
+            value={input}
+            onChange={(e) => setInput(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
+                e.preventDefault();
+                handleSend();
               }
-              className="flex-1 min-w-0 bg-[var(--in)] border border-[var(--line)] text-[var(--ink)] rounded-[14px] px-3.5 py-2.5 min-h-[44px] text-[13.5px] focus:outline-none focus:border-[var(--brand)]"
-            />
-            <button
-              type="submit"
-              disabled={isPending || !input.trim()}
-              aria-label="Kirim pesan"
-              className="w-11 h-11 rounded-[14px] bg-[var(--btn)] text-white flex items-center justify-center flex-shrink-0 cursor-pointer disabled:opacity-45"
-            >
-              {isPending ? (
-                <Loader2 className="w-4 h-4 animate-spin" />
-              ) : (
-                <Send className="w-4 h-4" />
-              )}
-            </button>
-          </div>
+            }}
+            disabled={!data}
+            maxLength={2000}
+            aria-label="Tulis pesan"
+            placeholder="Tulis pertanyaan atau saran"
+            enterKeyHint="send"
+            className="field-sizing-content max-h-[132px] min-h-[46px] min-w-0 flex-1 resize-none rounded-[14px] border border-[var(--mut)]/40 bg-[var(--bg)] px-3.5 py-2.5 text-[16px] leading-[1.4] outline-none focus-visible:border-[var(--brand)]"
+          />
+          <button
+            type="submit"
+            disabled={isPending || !input.trim()}
+            aria-label="Kirim pesan"
+            className={`${btnPrimary} size-[46px] shrink-0 px-0!`}
+          >
+            {isPending ? <Loader2 size={18} className="animate-spin" /> : <Send size={18} />}
+          </button>
         </form>
-      </div>
+      </footer>
 
-      <BottomNav />
+      <ConfirmDialog
+        open={confirming}
+        onClose={() => setConfirming(false)}
+        onConfirm={handleEscalateToSm}
+        title="Hubungi Store Manager?"
+        description={
+          data?.branch.hasSmPhone
+            ? `SM ${data.branch.name} menerima ringkasan chat ini, lalu menghubungimu lewat WhatsApp di nomor yang ada di Profil.`
+            : `Nomor WhatsApp SM ${data?.branch.name ?? "outlet"} belum diatur, jadi pesan hanya tercatat. Untuk hal mendesak, sampaikan langsung ke kasir.`
+        }
+        confirmLabel="Kirim ke SM"
+      />
     </>
   );
 }

@@ -285,7 +285,7 @@ function KasirScanVoucherContent() {
               <button
                 type="button"
                 onClick={() => setShowReceiptModal(true)}
-                className="min-h-[44px] sm:min-h-[36px] flex-1 sm:flex-initial inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-[10px] bg-white border border-[var(--brand)]/25 text-[var(--brand)] text-[12.5px] font-bold cursor-pointer"
+                className="min-h-[44px] sm:min-h-[36px] flex-1 sm:flex-initial inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-[10px] bg-[var(--card)] border border-[var(--brand)]/25 text-[var(--brand)] text-[12.5px] font-bold cursor-pointer"
               >
                 <Printer size={14} />
                 Struk / Cetak
@@ -293,7 +293,7 @@ function KasirScanVoucherContent() {
               <button
                 type="button"
                 onClick={handleReset}
-                className="min-h-[44px] sm:min-h-[36px] flex-1 sm:flex-initial inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-[10px] bg-[var(--brand)] text-white text-[12.5px] font-bold cursor-pointer"
+                className="min-h-[44px] sm:min-h-[36px] flex-1 sm:flex-initial inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-[10px] bg-[var(--btn)] text-white text-[12.5px] font-bold cursor-pointer"
               >
                 <RotateCcw size={14} />
                 Scan berikutnya

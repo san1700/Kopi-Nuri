@@ -4,6 +4,7 @@ import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { usePathname } from "next/navigation";
+import { Tooltip } from "@base-ui/react/tooltip";
 import { signOut, useSession } from "next-auth/react";
 import { toast } from "sonner";
 import type { StaffRole } from "@/types/next-auth";
@@ -13,8 +14,10 @@ import {
   useGmScope,
   type GmScopeData,
 } from "@/components/admin/gm-scope";
+import { AccountMenu } from "@/components/account-menu";
 import { GuideDialog } from "@/components/kasir/guide-dialog";
 import { TargetAlert } from "@/components/target-alert";
+import { setNav, useNav } from "@/components/ui/appearance";
 import { ConfirmDialog } from "@/components/ui/overlay";
 import { PageHeaderProvider, usePageHeader } from "@/components/page-header-context";
 import {
@@ -29,8 +32,9 @@ import {
   MessageCircle,
   Settings,
   Menu,
+  PanelLeftClose,
+  PanelLeftOpen,
   X,
-  LogOut,
   CircleHelp,
   PackageCheck,
   UserCog,
@@ -114,6 +118,55 @@ function getNavGroups(role: StaffRole): NavGroup[] {
   ];
 }
 
+/** Teks menu memudar di tempat saat sidebar dilipat, jadi ikon dan penanda aktif tidak bergeser. */
+const FADE = "transition-opacity duration-200 mini:opacity-0";
+
+/** Nama menu di samping ikon, hanya saat sidebar dilipat. */
+function NavTip({
+  label,
+  mini,
+  children,
+}: {
+  label: string;
+  mini: boolean;
+  children: React.ReactElement;
+}) {
+  return (
+    <Tooltip.Root disabled={!mini}>
+      <Tooltip.Trigger delay={80} closeDelay={0} render={children} />
+      <Tooltip.Portal>
+        <Tooltip.Positioner side="right" sideOffset={14} className="z-[60]">
+          <Tooltip.Popup className="hidden lg:block rounded-[10px] border border-white/10 bg-[var(--side2)] px-3 py-1.5 text-[13px] font-medium text-white shadow-lg transition duration-150 data-starting-style:-translate-x-1 data-starting-style:opacity-0 data-ending-style:opacity-0 motion-reduce:transition-none">
+            {label}
+          </Tooltip.Popup>
+        </Tooltip.Positioner>
+      </Tooltip.Portal>
+    </Tooltip.Root>
+  );
+}
+
+/**
+ * Tonjolan hijau di sekitar menu saat sidebar dilipat; menyatu dengan bingkai di kiri.
+ * Lebarnya 92px, jadi logo, ikon menu, dan akun semuanya berpusat di x = 46px.
+ */
+function NavBulge() {
+  const curve = (
+    <svg viewBox="0 0 92 72" className="block h-[72px] w-[92px]" fill="currentColor">
+      <path d="M0 0H12C12 40 92 28 92 72.500H0Z" />
+    </svg>
+  );
+  return (
+    <div
+      aria-hidden="true"
+      className="pointer-events-none absolute -left-3.5 inset-y-0 hidden w-[92px] flex-col text-[var(--side)] lg:flex"
+    >
+      {curve}
+      <div className="-my-px flex-1 bg-current" />
+      <div className="-scale-y-100">{curve}</div>
+    </div>
+  );
+}
+
 export function AppShell({
   role,
   gmScope = null,
@@ -143,6 +196,7 @@ function AppShellInner({
   const { data: session } = useSession();
   const pageHeader = usePageHeader();
   const scope = useGmScope();
+  const mini = useNav() === "mini";
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [logoutOpen, setLogoutOpen] = useState(false);
   const [guideOpen, setGuideOpen] = useState(false);
@@ -242,7 +296,7 @@ function AppShellInner({
       : session?.user?.logoUrl === null
       ? null
       : session?.user?.logoUrl || "/logo.png";
-  const initial = userName.charAt(0).toUpperCase();
+  const accountHref = scope?.href("/admin/pengaturan", { tab: "akun" }) ?? null;
 
   const mobileTabs: Array<{ label: string; href: string; icon: React.ReactNode }> =
     role === "GM"
@@ -272,7 +326,13 @@ function AppShellInner({
     !mobileTabs.some((t) => t.href === activeHref);
 
   return (
-    <div data-app-shell className="min-h-screen grid grid-cols-1 lg:grid-cols-[260px_1fr] bg-[var(--bg)] lg:bg-[var(--side)] text-[var(--ink)]">
+    <div data-app-shell className="isolate min-h-screen grid grid-cols-1 lg:grid-cols-[var(--nav)_1fr] bg-[var(--bg)] lg:bg-[var(--side)] text-[var(--ink)]">
+      {/* Alas panel konten; saat sidebar dilipat ia melebar ke belakang menu */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none fixed inset-y-3 right-3 left-[var(--panel)] -z-10 hidden rounded-[26px] bg-[var(--bg)] lg:block"
+      />
+
       {sidebarOpen && (
         <div
           className="fixed inset-0 bg-black/50 z-30 lg:hidden"
@@ -282,15 +342,15 @@ function AppShellInner({
       )}
 
       <aside
-        className={`fixed inset-y-0 left-0 w-[270px] lg:w-[262px] lg:sticky lg:top-0 lg:h-screen z-40
+        className={`fixed inset-y-0 left-0 w-[270px] lg:w-[calc(var(--nav)+2px)] lg:sticky lg:top-0 lg:h-screen z-40
           bg-[var(--side)] lg:bg-transparent text-[#CFE3D5] border-r border-white/[0.08] lg:border-r-0 px-3.5 lg:pl-3.5 lg:pr-0 py-5 flex flex-col gap-1
           transition-transform duration-200 lg:translate-x-0 ${
             sidebarOpen ? "translate-x-0" : "-translate-x-full"
           }`}
       >
-        <div className="flex items-center shrink-0 gap-3 px-2 pt-1 pb-3 lg:mr-3.5">
+        <div className="flex items-center shrink-0 gap-3 px-2 pt-1 pb-3 lg:mr-3.5 transition-[padding] duration-[320ms] ease-[cubic-bezier(0.22,1,0.36,1)] mini:pt-[12.5px] mini:pr-0 mini:pb-[20px] mini:pl-[13.5px]">
           <div
-            className={`w-14 h-14 rounded-[14px] shrink-0 flex items-center justify-center overflow-hidden shadow-xs ${
+            className={`w-14 h-14 mini:w-[40px] mini:h-[40px] mini:rounded-[12px] transition-[width,height] duration-[320ms] ease-[cubic-bezier(0.22,1,0.36,1)] rounded-[14px] shrink-0 flex items-center justify-center overflow-hidden shadow-xs ${
               role === "GM"
                 ? "bg-[#1C593A] border border-white/15"
                 : "bg-white p-0.5"
@@ -315,7 +375,7 @@ function AppShellInner({
               </span>
             )}
           </div>
-          <div className="min-w-0 flex-1">
+          <div className={`min-w-0 flex-1 ${FADE}`}>
             <div className="text-[#EEF6F0] text-[14px] font-semibold tracking-[-0.015em] leading-snug truncate">
               {brandTitle}
             </div>
@@ -335,137 +395,137 @@ function AppShellInner({
           </button>
         </div>
 
-        {/* Hanya menu yang bergulir; tepinya memudar sebagai tanda masih ada isi */}
-        <nav
-          ref={navRef}
-          className="relative min-h-0 flex-1 space-y-1 overflow-y-auto overflow-x-hidden overscroll-contain pb-6 [scrollbar-width:none] [mask-image:linear-gradient(to_bottom,transparent,#000_12px,#000_calc(100%-24px),transparent)]"
-        >
-          {indicator && (
-            <div
-              aria-hidden="true"
-              className="pointer-events-none absolute left-0 right-0 z-0 rounded-full lg:rounded-r-none lg:rounded-l-full bg-[var(--bg)]"
-              style={{
-                transform: `translateY(${indicator.top}px)`,
-                height: `${indicator.height}px`,
-                transition:
-                  "transform 280ms cubic-bezier(0.22, 1, 0.36, 1), height 220ms cubic-bezier(0.22, 1, 0.36, 1)",
-              }}
-            >
-              <svg
+        <div className="relative flex min-h-0 flex-col transition-[padding] duration-[320ms] ease-[cubic-bezier(0.22,1,0.36,1)] mini:pt-9 mini:pb-[52px]">
+          <NavBulge />
+          {/* Hanya menu yang bergulir; tepinya memudar sebagai tanda masih ada isi */}
+          <nav
+            ref={navRef}
+            className="relative min-h-0 space-y-1 overflow-y-auto overflow-x-hidden overscroll-contain pb-6 [scrollbar-width:none] [mask-image:linear-gradient(to_bottom,transparent,#000_12px,#000_calc(100%-24px),transparent)]"
+          >
+            {indicator && (
+              <div
                 aria-hidden="true"
-                viewBox="0 0 24 24"
-                className="pointer-events-none hidden lg:block overflow-visible absolute right-0 -top-6 w-6 h-6 text-[var(--bg)]"
-                fill="currentColor"
+                className="pointer-events-none absolute left-0 right-0 z-0 rounded-full lg:rounded-r-none lg:rounded-l-full bg-[var(--bg)] mini:right-auto mini:left-[10px] mini:w-[47px] mini:rounded-[15px] mini:bg-white mini:shadow-[0_6px_16px_rgba(0,0,0,0.18)]"
+                style={{
+                  transform: `translateY(${indicator.top}px)`,
+                  height: `${indicator.height}px`,
+                  transition:
+                    "transform 280ms cubic-bezier(0.22, 1, 0.36, 1), height 220ms cubic-bezier(0.22, 1, 0.36, 1)",
+                }}
               >
-                <path d="M 24 0 L 27 0 L 27 27 L 0 27 L 0 24 A 24 24 0 0 0 24 0 Z" />
-              </svg>
-              <svg
-                aria-hidden="true"
-                viewBox="0 0 24 24"
-                className="pointer-events-none hidden lg:block overflow-visible absolute right-0 -bottom-6 w-6 h-6 text-[var(--bg)]"
-                fill="currentColor"
-              >
-                <path d="M 0 0 L 0 -3 L 27 -3 L 27 24 L 24 24 A 24 24 0 0 0 0 0 Z" />
-              </svg>
-            </div>
-          )}
-
-          {navGroups.map((group) => (
-            <div key={group.group} className="relative z-10 space-y-1">
-              <div className="text-[12px] font-semibold text-[#8FB09A] px-3 pt-3 pb-1 lg:pr-3.5">
-                {group.group}
+                <svg
+                  aria-hidden="true"
+                  viewBox="0 0 24 24"
+                  className="pointer-events-none hidden lg:block mini:hidden overflow-visible absolute right-0 -top-6 w-6 h-6 text-[var(--bg)]"
+                  fill="currentColor"
+                >
+                  <path d="M 24 0 L 27 0 L 27 27 L 0 27 L 0 24 A 24 24 0 0 0 24 0 Z" />
+                </svg>
+                <svg
+                  aria-hidden="true"
+                  viewBox="0 0 24 24"
+                  className="pointer-events-none hidden lg:block mini:hidden overflow-visible absolute right-0 -bottom-6 w-6 h-6 text-[var(--bg)]"
+                  fill="currentColor"
+                >
+                  <path d="M 0 0 L 0 -3 L 27 -3 L 27 24 L 24 24 A 24 24 0 0 0 0 0 Z" />
+                </svg>
               </div>
-              {group.items.map((item) => {
-                const active = activeHref === item.href;
+            )}
 
-                return (
-                  <Link
-                    key={item.href}
-                    href={scope?.href(item.href) ?? item.href}
-                    ref={(el) => {
-                      itemRefs.current[item.href] = el;
-                    }}
-                    onClick={(e) => {
-                      if (e.ctrlKey || e.metaKey || e.shiftKey) return;
-                      setPendingHref(item.href);
-                      setSidebarOpen(false);
-                    }}
-                    className={`relative flex items-center gap-3 px-3.5 py-2.5 min-h-[44px] text-[13.5px] leading-5 transition-colors duration-200 ${
-                      active
-                        ? `${
-                            indicator ? "" : "bg-[var(--bg)] "
-                          }rounded-full lg:rounded-r-none lg:rounded-l-full text-[var(--ink)] font-semibold lg:pr-4`
-                        : "lg:mr-3.5 rounded-full text-[#CFE3D5] font-medium hover:bg-white/[0.08] hover:text-white"
-                    }`}
-                  >
-                    <span
-                      className={`shrink-0 transition-colors duration-200 ${
-                        active
-                          ? "text-[var(--brand)] [&_svg]:stroke-[2.1]"
-                          : "[&_svg]:stroke-[1.75]"
-                      }`}
-                    >
-                      {item.icon}
-                    </span>
-                    <span className="truncate">{item.label}</span>
-                  </Link>
-                );
-              })}
-            </div>
-          ))}
-        </nav>
+            {navGroups.map((group, index) => (
+              <div
+                key={group.group}
+                className={`relative z-10 space-y-1 ${
+                  index > 0
+                    ? "mini:before:absolute mini:before:top-5 mini:before:left-[25px] mini:before:h-px mini:before:w-5 mini:before:bg-white/20"
+                    : ""
+                }`}
+              >
+                <div className={`text-[12px] font-semibold text-[#8FB09A] px-3 pt-3 pb-1 lg:pr-3.5 whitespace-nowrap overflow-hidden ${FADE}`}>
+                  {group.group}
+                </div>
+                {group.items.map((item) => {
+                  const active = activeHref === item.href;
 
-        <div className="shrink-0 pt-2 lg:mr-3.5">
+                  return (
+                    <NavTip key={item.href} label={item.label} mini={mini}>
+                      <Link
+                        href={scope?.href(item.href) ?? item.href}
+                        ref={(el) => {
+                          itemRefs.current[item.href] = el;
+                        }}
+                        onClick={(e) => {
+                          if (e.ctrlKey || e.metaKey || e.shiftKey) return;
+                          setPendingHref(item.href);
+                          setSidebarOpen(false);
+                        }}
+                        className={`relative flex items-center gap-3 px-3.5 py-2.5 min-h-[44px] text-[13.5px] leading-5 transition-[color,background-color,margin] duration-200 mini:ml-[10px] mini:mr-0 mini:w-[47px] mini:pl-[14px] mini:rounded-[15px] ${
+                          active
+                            ? `${
+                                indicator ? "" : "bg-[var(--bg)] "
+                              }rounded-full lg:rounded-r-none lg:rounded-l-full text-[var(--ink)] font-semibold lg:pr-4`
+                            : "lg:mr-3.5 rounded-full text-[#CFE3D5] font-medium hover:bg-white/[0.08] hover:text-white"
+                        }`}
+                      >
+                        <span
+                          className={`shrink-0 transition-colors duration-200 ${
+                            active
+                              ? "text-[var(--brand)] mini:text-[#1E6B35] [&_svg]:stroke-[2.1]"
+                              : "[&_svg]:stroke-[1.75]"
+                          }`}
+                        >
+                          {item.icon}
+                        </span>
+                        <span className={`truncate ${FADE}`}>{item.label}</span>
+                      </Link>
+                    </NavTip>
+                  );
+                })}
+              </div>
+            ))}
+          </nav>
+        </div>
+
+        <div className="mt-auto shrink-0 pt-2 lg:mr-3.5 transition-[padding] duration-[320ms] ease-[cubic-bezier(0.22,1,0.36,1)] mini:pb-[3px] mini:pl-[10px]">
           {role === "CASHIER" && (
-            <button
-              type="button"
-              aria-haspopup="dialog"
-              onClick={() => {
-                setSidebarOpen(false);
-                setGuideOpen(true);
-              }}
-              className="mb-2 flex w-full min-h-[44px] items-center gap-3 rounded-full px-3.5 text-[13.5px] font-medium text-[#CFE3D5] transition-colors hover:bg-white/[0.08] hover:text-white cursor-pointer"
-            >
-              <CircleHelp size={18} strokeWidth={1.75} aria-hidden="true" />
-              Panduan kasir
-            </button>
+            <NavTip label="Panduan kasir" mini={mini}>
+              <button
+                type="button"
+                aria-haspopup="dialog"
+                onClick={() => {
+                  setSidebarOpen(false);
+                  setGuideOpen(true);
+                }}
+                className="mb-2 flex w-full min-h-[44px] items-center gap-3 rounded-full px-3.5 text-[13.5px] font-medium text-[#CFE3D5] transition-colors hover:bg-white/[0.08] hover:text-white mini:w-[47px] mini:pl-[14.5px] mini:text-[var(--mut)] mini:hover:bg-[var(--in)] mini:hover:text-[var(--ink)] cursor-pointer"
+              >
+                <CircleHelp size={18} strokeWidth={1.75} className="shrink-0" aria-hidden="true" />
+                <span className={`truncate ${FADE}`}>Panduan kasir</span>
+              </button>
+            </NavTip>
           )}
-          <div className="flex items-center gap-2.5 p-2 rounded-[14px] bg-white/[0.06]">
-            <div className="w-[34px] h-[34px] rounded-[10px] bg-[var(--olive)] text-[#10331F] grid place-items-center font-bold text-[14px] shrink-0">
-              {initial}
-            </div>
-            <div className="min-w-0 flex-1 leading-tight">
-              <div className="text-[13px] font-semibold text-white truncate">
-                {userName}
-              </div>
-              <small className="text-[11.5px] font-normal text-[#8FB09A] block truncate">
-                {roleLabel}
-              </small>
-            </div>
-            <button
-              type="button"
-              onClick={() => {
-                setSidebarOpen(false);
-                setLogoutOpen(true);
-              }}
-              className="w-11 h-11 min-w-[44px] min-h-[44px] grid place-items-center rounded-[10px] text-[#CFE3D5] hover:bg-white/10 hover:text-white transition-colors shrink-0 cursor-pointer"
-              title="Keluar"
-              aria-label="Keluar"
-            >
-              <LogOut size={16} />
-            </button>
-          </div>
+          <AccountMenu
+            role={role}
+            name={userName}
+            roleLabel={roleLabel}
+            mini={mini && !sidebarOpen}
+            accountHref={accountHref}
+            onNavigate={() => setSidebarOpen(false)}
+            onLogout={() => {
+              setSidebarOpen(false);
+              setLogoutOpen(true);
+            }}
+          />
         </div>
       </aside>
 
-      <div className="min-w-0 flex flex-col bg-[var(--bg)] lg:my-3 lg:mr-3 lg:rounded-[26px] lg:overflow-clip">
+      <div className="min-w-0 flex flex-col bg-[var(--bg)] lg:my-3 lg:mr-3 lg:rounded-[26px] lg:overflow-clip mini:overflow-visible">
         {/* Bingkai hijau tetap di tempat saat konten digulir. Bayangan tebal menutup sisi
             luar sudut membulat; clip-path menjaga tab aktif di kiri tetap menyatu. */}
         <div
           aria-hidden="true"
-          className="hidden lg:block pointer-events-none fixed z-[21] top-3 right-3 bottom-3 left-[260px] rounded-[26px] shadow-[0_0_0_24px_var(--side)] [clip-path:inset(-14px_-14px_-14px_-1px)]"
+          className="hidden lg:block pointer-events-none fixed z-[21] top-3 right-3 bottom-3 left-[var(--panel)] rounded-[26px] shadow-[0_0_0_24px_var(--side)] [clip-path:inset(-14px_-14px_-14px_-1px)]"
         />
-        <header className="sticky top-0 lg:top-3 z-20 flex items-center justify-between gap-3 px-3.5 sm:px-5 lg:px-7 py-[5px] lg:py-3 bg-[var(--bg)]/90 backdrop-blur-md border-b border-[var(--line)] min-h-[54px] lg:min-h-[64px] lg:rounded-t-[26px]">
+        <header className="sticky top-0 lg:top-3 z-20 flex items-center justify-between gap-3 px-3.5 sm:px-5 lg:px-7 py-[5px] lg:py-3 bg-[var(--bg)]/90 backdrop-blur-md border-b border-[var(--line)] min-h-[54px] lg:min-h-[64px] lg:rounded-t-[26px] mini:rounded-tl-none mini:before:absolute mini:before:top-0 mini:before:-bottom-px mini:before:right-full mini:before:w-[86px] mini:before:border-b mini:before:border-[var(--line)]">
           <div className="flex items-center gap-2.5 lg:gap-3 min-w-0 flex-1">
             <button
               type="button"
@@ -474,6 +534,19 @@ function AppShellInner({
               aria-label="Buka menu"
             >
               <Menu size={18} />
+            </button>
+            <button
+              type="button"
+              onClick={() => setNav(mini ? "full" : "mini")}
+              aria-label={mini ? "Buka sidebar" : "Lipat sidebar"}
+              title={mini ? "Buka sidebar" : "Lipat sidebar"}
+              className="-ml-2 hidden size-11 shrink-0 place-items-center rounded-[12px] text-[var(--mut)] cursor-pointer transition-colors hover:bg-[var(--in)] hover:text-[var(--ink)] lg:grid"
+            >
+              {mini ? (
+                <PanelLeftOpen size={20} aria-hidden="true" />
+              ) : (
+                <PanelLeftClose size={20} aria-hidden="true" />
+              )}
             </button>
             {pageHeader?.header && (
               <div

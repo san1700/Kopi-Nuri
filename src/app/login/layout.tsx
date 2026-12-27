@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Toaster } from "sonner";
+import { AppToaster } from "@/components/ui/appearance";
 import { buildShareMetadata } from "@/lib/metadata";
 
 export const metadata: Metadata = buildShareMetadata({
@@ -15,7 +15,7 @@ export default function LoginLayout({
   return (
     <>
       {children}
-      <Toaster position="top-right" richColors />
+      <AppToaster position="top-right" />
     </>
   );
 }

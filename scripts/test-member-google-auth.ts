@@ -175,10 +175,13 @@ async function main() {
     // 7. Ticket 03: Logout cookie cleanup specs & single-entry route/action cleanup
     assert.deepEqual(CLEAR_MEMBER_COOKIE_SPECS, [
       { name: MEMBER_SESSION_COOKIE, path: "/" },
-      { name: MEMBER_SESSION_COOKIE, path: "/member" },
       { name: GOOGLE_OAUTH_STATE_COOKIE, path: "/api/member/auth/google" },
-      { name: GOOGLE_OAUTH_STATE_COOKIE, path: "/" },
     ]);
+    assert.equal(
+      new Set(CLEAR_MEMBER_COOKIE_SPECS.map((spec) => spec.name)).size,
+      CLEAR_MEMBER_COOKIE_SPECS.length,
+      "Nama cookie yang berulang saling menimpa, sehingga cookie sesi tidak terhapus"
+    );
 
     const portalRecord = memberPortalActions as Record<string, unknown>;
     for (const removedAction of [

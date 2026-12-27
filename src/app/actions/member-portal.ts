@@ -181,7 +181,7 @@ export async function getMemberVouchers() {
       orderBy: { createdAt: "desc" },
       include: {
         reward: {
-          select: { name: true, pointsCost: true, kind: true },
+          select: { name: true, pointsCost: true, kind: true, category: true },
         },
         branch: {
           select: { name: true },
@@ -227,6 +227,7 @@ export async function getMemberVouchers() {
         name: v.reward.name,
         pointCost: v.reward.pointsCost,
         kind: v.reward.kind,
+        category: v.reward.category,
       },
       items: v.items.map((it) => ({
         slot: it.slot,
@@ -361,8 +362,11 @@ export async function getMemberRewardCatalog() {
         },
       }),
       prisma.branchRewardStock.findMany({
-        where: { branchId: session.branchId },
-        select: { rewardId: true, stock: true },
+        where: {
+          stock: { gt: 0 },
+          branch: { brandId: session.brandId, OR: [{ isActive: true }, { id: session.branchId }] },
+        },
+        select: { rewardId: true, branchId: true, stock: true },
       }),
       getMemberBalance(session.memberId),
       getSettingNumber(SETTING_KEYS.REDEEM_MIN_POINTS, session.brandId).catch(
@@ -381,7 +385,10 @@ export async function getMemberRewardCatalog() {
       }),
     ]);
 
-  const outletStockMap = new Map(branchStocks.map((s) => [s.rewardId, s.stock]));
+  const outletStockMap = new Map(
+    branchStocks.filter((s) => s.branchId === session.branchId).map((s) => [s.rewardId, s.stock])
+  );
+  const inStockSomewhere = new Set(branchStocks.map((s) => s.rewardId));
 
   return {
     success: true,
@@ -394,10 +401,9 @@ export async function getMemberRewardCatalog() {
         name: r.name,
         description: r.description,
         pointCost: r.pointsCost,
-        stock:
-          r.kind === "MERCH" && outletStockMap.has(r.id)
-            ? outletStockMap.get(r.id)!
-            : r.stock,
+        // Sama dengan aturan ACC Voucher: merch hanya melihat stok outlet, tanpa stok global
+        stock: r.kind === "MERCH" ? (outletStockMap.get(r.id) ?? 0) : r.stock,
+        soldOut: r.kind === "MERCH" ? !inStockSomewhere.has(r.id) : r.stock !== null && r.stock <= 0,
         category: r.category,
         kind: r.kind,
         isBundleOption: r.isBundleOption,
@@ -472,6 +478,7 @@ export async function getOnboardingContext() {
         logoUrl: brand.logoUrl,
         primaryColor: brand.primaryColor,
       },
+      signupBonus: await getSettingNumber(SETTING_KEYS.SIGNUP_BONUS, brand.id).catch(() => 0),
       branches: brand.branches,
     },
   };

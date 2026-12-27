@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
 import { ConfirmDialog } from "@/components/ui/overlay";
 
 /**
@@ -8,6 +9,7 @@ import { ConfirmDialog } from "@/components/ui/overlay";
  * Brand/Outlet, tombol di dalam `[data-leave]` (misalnya tab), atau saat browser menutup maupun memuat ulang halaman.
  */
 export function LeaveGuard({ dirty }: { dirty: boolean }) {
+  const router = useRouter();
   const [open, setOpen] = useState(false);
   const target = useRef<HTMLElement | null>(null);
   const confirmed = useRef(false);
@@ -37,7 +39,10 @@ export function LeaveGuard({ dirty }: { dirty: boolean }) {
   function leave() {
     setOpen(false);
     confirmed.current = true;
-    target.current?.click();
+    const el = target.current;
+    // Link di dalam menu sudah hilang dari halaman saat menunya tertutup, jadi tidak bisa diklik ulang
+    if (el instanceof HTMLAnchorElement && !el.isConnected) router.push(el.getAttribute("href") ?? "");
+    else el?.click();
     confirmed.current = false;
   }
 

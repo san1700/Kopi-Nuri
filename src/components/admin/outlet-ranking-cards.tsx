@@ -123,14 +123,14 @@ export function SmOutletRankingCard({
           </dt>
           <dd className="mt-1.5 text-[18px] font-bold leading-tight tabular-nums">
             {ranking.greenDaysCount} hari
-            <span className="block text-[12.5px] font-normal text-[#425548]">
+            <span className="block text-[12.5px] font-normal text-[var(--ink)]/80">
               {ranking.repeatScore} dari 75 poin
             </span>
           </dd>
         </div>
-        <div className="min-w-0 rounded-[14px] bg-[#F6F3D4] p-3">
+        <div className="min-w-0 rounded-[14px] bg-[var(--sand)] p-3">
           <dt className="flex items-center gap-1.5 text-[12.5px] text-[var(--ink)]">
-            <UserPlus size={15} className="shrink-0 text-[#626311]" aria-hidden="true" />
+            <UserPlus size={15} className="shrink-0 text-[var(--warn)]" aria-hidden="true" />
             <span className="truncate" title="Member Baru Bulan Ini">
               Member baru
             </span>
@@ -141,7 +141,7 @@ export function SmOutletRankingCard({
           </dt>
           <dd className="mt-1.5 text-[18px] font-bold leading-tight tabular-nums">
             {ranking.newMembersCount} orang
-            <span className="block text-[12.5px] font-normal text-[#425548]">
+            <span className="block text-[12.5px] font-normal text-[var(--ink)]/80">
               {ranking.newMemberScore} dari 75 poin
             </span>
           </dd>
@@ -170,25 +170,25 @@ export function StackedOutletScoreBar({ item }: { item: OutletMonthlyRanking }) 
     >
       {segments.repeatPct > 0 && (
         <div
-          className="h-full bg-[#1E6B35] transition-all duration-300 shrink-0"
+          className="h-full bg-[var(--brand)] transition-all duration-300 shrink-0"
           style={{ width: `${segments.repeatPct}%` }}
         />
       )}
       {segments.newMemberPct > 0 && (
         <div
-          className="h-full bg-[#727912] transition-all duration-300 shrink-0"
+          className="h-full bg-[var(--warn)] transition-all duration-300 shrink-0"
           style={{ width: `${segments.newMemberPct}%` }}
         />
       )}
       {/* Penanda ambang batas Silver (100/150) & Gold (150/150) */}
       <span
         aria-hidden="true"
-        className="pointer-events-none absolute top-0 bottom-0 w-[1.5px] bg-[#12261A]/45"
+        className="pointer-events-none absolute top-0 bottom-0 w-[1.5px] bg-[var(--ink)]/45"
         style={{ left: `${segments.silverMarkerPct}%` }}
       />
       <span
         aria-hidden="true"
-        className="pointer-events-none absolute top-0 bottom-0 w-[2px] bg-[#5C5208]/60"
+        className="pointer-events-none absolute top-0 bottom-0 w-[2px] bg-[var(--warn)]/60"
         style={{ left: `calc(${segments.goldMarkerPct}% - 2px)` }}
       />
     </div>

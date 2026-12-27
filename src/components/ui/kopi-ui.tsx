@@ -304,13 +304,13 @@ export function SwitchToggle({
         aria-hidden="true"
         className={`relative inline-flex h-5 w-9 shrink-0 items-center rounded-full border transition-colors ${
           checked
-            ? "bg-[var(--brand)] border-[var(--brand)]"
-            : "bg-[var(--in)] border-[#6E8074]"
+            ? "bg-[var(--btn)] border-[var(--btn)]"
+            : "bg-[var(--in)] border-[var(--mut)]"
         }`}
       >
         <span
           className={`inline-block h-3.5 w-3.5 rounded-full shadow-xs transition-transform ${
-            checked ? "translate-x-4 bg-white" : "translate-x-0.5 bg-[#526358]"
+            checked ? "translate-x-4 bg-white" : "translate-x-0.5 bg-[var(--mut)]"
           }`}
         />
       </span>

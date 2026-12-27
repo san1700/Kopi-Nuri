@@ -75,7 +75,7 @@ export function DashboardPeriod({
           type="button"
           onClick={openRange}
           aria-label={`Rentang ${periodDates(period)}, ubah`}
-          className="inline-flex min-h-[28px] items-center gap-1.5 rounded-full bg-[var(--mint)] px-3 text-[12.5px] font-semibold text-[var(--brand)] tabular-nums cursor-pointer hover:bg-[#D3EADB] max-sm:min-h-[36px]"
+          className="inline-flex min-h-[28px] items-center gap-1.5 rounded-full bg-[var(--mint)] px-3 text-[12.5px] font-semibold text-[var(--brand)] tabular-nums cursor-pointer hover:bg-[var(--brand)]/20 max-sm:min-h-[36px]"
         >
           <CalendarRange size={14} aria-hidden="true" />
           {period.label}

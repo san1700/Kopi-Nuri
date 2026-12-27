@@ -46,10 +46,10 @@ function runTests() {
 
   // 3. Staff shell breakpoint pindah ke lg: (1024px+)
   const appShell = read("src/components/app-shell.tsx");
-  assert.match(appShell, /lg:grid-cols-\[260px_1fr\]/);
+  assert.match(appShell, /lg:grid-cols-\[var\(--nav\)_1fr\]/);
   assert.match(appShell, /lg:hidden/);
   assert.match(appShell, /hidden lg:flex/);
-  assert.equal(appShell.includes("md:grid-cols-[260px_1fr]"), false);
+  assert.equal(appShell.includes("md:grid-cols-[var(--nav)_1fr]"), false);
   assert.equal(appShell.includes("md:hidden"), false);
   assert.equal(appShell.includes("hidden md:flex"), false);
   assert.match(appShell, /min-h-\[54px\]/);

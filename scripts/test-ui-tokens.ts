@@ -103,9 +103,9 @@ function runTests() {
   // 1. Verifikasi token CSS di src/app/globals.css
   const globalsCss = read("src/app/globals.css");
   const rootTokens = extractCssBlockTokens(globalsCss, ":root");
-  const memberTokens = extractCssBlockTokens(
+  const darkTokens = extractCssBlockTokens(
     globalsCss,
-    ":root:has(.member-shell)"
+    ':root[data-theme="dark"]'
   );
   const loginTokens = extractCssBlockTokens(
     globalsCss,
@@ -114,7 +114,7 @@ function runTests() {
 
   for (const [scopeName, tokens] of [
     [":root", rootTokens],
-    [":root:has(.member-shell)", memberTokens],
+    [':root[data-theme="dark"]', darkTokens],
   ] as const) {
     const card = parseColor(tokens["--card"]).rgb;
     const bg = parseColor(tokens["--bg"]).rgb;
@@ -128,6 +128,9 @@ function runTests() {
     const warnbg = parseColor(tokens["--warnbg"]);
     const bad = parseColor(tokens["--bad"]).rgb;
     const badbg = parseColor(tokens["--badbg"]);
+    const danger = parseColor(tokens["--danger"]).rgb;
+    const side2 = parseColor(tokens["--side2"]).rgb;
+    const sand = parseColor(tokens["--sand"]).rgb;
     const white: RGB = [255, 255, 255];
 
     assertContrast(`${scopeName} --ink on --card`, ink, card, 4.5);
@@ -139,7 +142,13 @@ function runTests() {
     assertContrast(`${scopeName} --brand on --mint`, brand, mint, 4.5);
     assertContrast(`${scopeName} --brand on --card`, brand, card, 4.5);
     assertContrast(`${scopeName} white on --btn`, white, btn, 4.5);
-    assertContrast(`${scopeName} white on --bad`, white, bad, 4.5);
+    assertContrast(`${scopeName} white on --danger`, white, danger, 4.5);
+    assertContrast(`${scopeName} white on --side2`, white, side2, 4.5);
+    assertContrast(`${scopeName} --ink on --sand`, ink, sand, 4.5);
+    assertContrast(`${scopeName} --warn on --sand`, warn, sand, 4.5);
+    // Batang skor outlet (WCAG 1.4.11 non-teks)
+    assertContrast(`${scopeName} --brand fill on --in`, brand, inn, 3.5);
+    assertContrast(`${scopeName} --warn fill on --in`, warn, inn, 3.5);
 
     assertContrast(`${scopeName} --warn on --card`, warn, card, 4.5);
     assertContrast(
@@ -205,22 +214,24 @@ function runTests() {
     4.5
   );
 
-  // WCAG 1.4.11 (non-text >= 3:1, target >= 3.5:1) for olive progress-bar fill
-  const oliveBarFill = parseColor("#727912").rgb;
-  assertContrast(
-    "Olive progress fill #727912 on --in",
-    oliveBarFill,
-    parseColor(rootTokens["--in"]).rgb,
-    3.5
-  );
-  assertContrast(
-    "Olive progress fill #727912 on --bg",
-    oliveBarFill,
-    parseColor(rootTokens["--bg"]).rgb,
-    3.5
-  );
+  // Tema gelap harus mengganti semua token warna terang
+  const shared = new Set(["--radius"]);
+  for (const [name, value] of Object.entries(rootTokens)) {
+    if (value.includes("var(") || shared.has(name) || name === "--primary-foreground") continue;
+    assert.ok(name in darkTokens, `Dark theme is missing ${name}`);
+  }
 
-  // 2. Verifikasi tidak ada dark: mati pada file UI target Light Mode
+  // Teks putih di atas --brand/--bad tidak terbaca di tema gelap: pakai --btn/--danger
+  for (const rel of fs.readdirSync(path.join(rootDir, "src"), { recursive: true }) as string[]) {
+    if (!rel.endsWith(".tsx")) continue;
+    assert.doesNotMatch(
+      read(path.join("src", rel)),
+      /bg-\[var\(--(brand|bad)\)\](?!\/)[^"`\n]*text-white/,
+      `${rel} puts white text on --brand/--bad; use --btn/--danger`
+    );
+  }
+
+  // 2. File ini memakai token, jadi tidak perlu varian dark:
   const lightModeFiles = [
     "src/components/ui/kopi-ui.tsx",
     "src/components/admin/outlet-ranking-cards.tsx",

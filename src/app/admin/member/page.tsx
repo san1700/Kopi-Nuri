@@ -678,7 +678,7 @@ function Avatar({
         large ? "size-12 rounded-[14px] text-[16px]" : "size-9 rounded-[11px] text-[12.5px]"
       } ${
         onDark
-          ? "bg-white/20 text-white"
+          ? "bg-black/25 text-white"
           : member.isActive
             ? "bg-[var(--mint)] text-[var(--brand)]"
             : "bg-[var(--in)] text-[var(--mut)]"

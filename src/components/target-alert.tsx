@@ -16,7 +16,7 @@ const THEME: Record<
 > = {
   RED: {
     icon: AlertTriangle,
-    pill: "bg-[var(--bad)] text-white",
+    pill: "bg-[var(--danger)] text-white",
     soft: "bg-[var(--badbg)] text-[var(--bad)]",
     bar: "bg-[var(--bad)]",
     title: "Masih di bawah target",
@@ -30,7 +30,7 @@ const THEME: Record<
   },
   GREEN: {
     icon: CheckCircle2,
-    pill: "bg-[var(--brand)] text-white",
+    pill: "bg-[var(--btn)] text-white",
     soft: "bg-[var(--mint)] text-[var(--brand)]",
     bar: "bg-[var(--brand)]",
     title: "Target hari ini tercapai",
