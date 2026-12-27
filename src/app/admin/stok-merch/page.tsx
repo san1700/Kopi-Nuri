@@ -13,7 +13,8 @@ import {
 } from "lucide-react";
 import { saveMerchStocksAction } from "@/app/actions/bulk";
 import { getOutletMerchStocks } from "@/app/actions/reward";
-import { ScopeChooser, useGmScope } from "@/components/admin/gm-scope";
+import { useGmScope } from "@/components/admin/gm-scope";
+import { ScopeCards } from "@/components/admin/gm-scope-cards";
 import {
   BulkBar,
   BulkFailures,
@@ -196,11 +197,11 @@ function StockRow({
 
 export default function AdminStokMerchPage() {
   const gm = useGmScope();
-  if (gm && !gm.branchId) {
+  if (gm?.showCards) {
     return (
       <div>
-        <PageHeader title="Stok merchandise" />
-        <ScopeChooser need="outlet" reason="Stok merchandise dicatat per outlet." />
+        <PageHeader title="Stok merchandise" subtitle="Pilih Brand dulu, lalu outletnya" />
+        <ScopeCards need="outlet" action="Lihat stok" />
       </div>
     );
   }

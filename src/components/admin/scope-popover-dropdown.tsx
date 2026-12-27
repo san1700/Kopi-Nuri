@@ -1,54 +1,59 @@
 "use client";
 
-import React, { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Check, ChevronDown, X } from "lucide-react";
 
-export interface ScopeDropdownOption {
+export interface ScopeOption {
   value: string;
   title: string;
   description: string;
-  icon: React.ReactNode;
+  icon: ReactNode;
   badge?: string;
 }
 
 /**
- * Popover dropdown 2-kolom pada desktop dan Bottom Sheet native pada layar HP
- * untuk pemilih Brand & Outlet GM.
+ * Pemilih Brand dan Outlet GM dalam satu tombol: dua kolom di layar lebar, bottom sheet di HP.
+ * Panel tetap terbuka setelah Brand dipilih supaya outletnya bisa langsung dipilih.
  */
-export function ScopePopoverDropdown({
-  ariaLabel,
-  value,
-  options,
-  onChange,
-  panelWidthClass = "lg:w-[460px]",
+export function ScopePicker({
+  icon,
+  label,
+  detail,
+  brandId,
+  branchId,
+  brands,
+  outlets,
+  onBrand,
+  onOutlet,
 }: {
-  ariaLabel: string;
-  value: string;
-  options: ScopeDropdownOption[];
-  onChange: (nextValue: string) => void;
-  panelWidthClass?: string;
+  icon: ReactNode;
+  label: string;
+  /** Baris kedua tombol, hanya di desktop. */
+  detail?: string;
+  brandId: string;
+  branchId: string;
+  brands: ScopeOption[];
+  /** `null` di halaman yang datanya milik Brand. */
+  outlets: ScopeOption[] | null;
+  onBrand: (id: string) => void;
+  onOutlet: (id: string) => void;
 }) {
   const [open, setOpen] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
-
-  const selectedOption = options.find((o) => o.value === value) ?? options[0];
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const title = outlets ? "Pilih Brand dan Outlet" : "Pilih Brand";
 
   useEffect(() => {
     if (!open) return;
 
     function handleClickOutside(e: MouseEvent) {
-      if (
-        containerRef.current &&
-        !containerRef.current.contains(e.target as Node)
-      ) {
-        setOpen(false);
-      }
+      if (!containerRef.current?.contains(e.target as Node)) setOpen(false);
     }
 
     function handleKeyDown(e: KeyboardEvent) {
-      if (e.key === "Escape") {
-        setOpen(false);
-      }
+      if (e.key !== "Escape") return;
+      setOpen(false);
+      triggerRef.current?.focus();
     }
 
     document.addEventListener("mousedown", handleClickOutside);
@@ -62,124 +67,141 @@ export function ScopePopoverDropdown({
   return (
     <div ref={containerRef} className="relative">
       <button
+        ref={triggerRef}
         type="button"
-        aria-label={ariaLabel}
-        aria-haspopup="listbox"
+        aria-label={`${title}. Sekarang: ${label}`}
+        aria-haspopup="dialog"
         aria-expanded={open}
         onClick={() => setOpen((prev) => !prev)}
-        className={`inline-flex items-center justify-between gap-2 min-h-[44px] lg:min-h-0 rounded-[12px] px-3.5 py-2 text-[13px] lg:text-[13.5px] font-medium border transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand)]/35 ${
-          open
-            ? "bg-[var(--in)] border-[var(--brand)]/45 text-[var(--ink)]"
-            : "bg-[var(--card)] border-[var(--line)] text-[var(--ink)] hover:border-[var(--brand)]/40"
+        className={`inline-flex min-h-[44px] items-center gap-2 rounded-[12px] border bg-[var(--card)] py-1.5 pr-3 pl-2 text-[13px] font-medium text-[var(--ink)] cursor-pointer transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand)]/35 lg:h-[52px] lg:gap-2.5 lg:rounded-[17px] lg:border-transparent lg:bg-[var(--side2)] lg:py-0 lg:text-left lg:text-[13.5px] lg:leading-[1.25] lg:font-semibold lg:text-white lg:hover:brightness-115 lg:focus-visible:ring-inset lg:focus-visible:ring-white/70 ${
+          open ? "border-[var(--brand)]/45" : "border-[var(--line)]"
         }`}
-        style={!open ? { boxShadow: "var(--sh)" } : undefined}
       >
-        <span className="max-w-[125px] sm:max-w-[170px] lg:max-w-[112px] xl:max-w-[170px] truncate">
-          {selectedOption?.title}
+        {icon}
+        <span className="max-w-[210px] truncate lg:max-w-[112px] xl:max-w-[220px]">
+          {label}
+          {detail && (
+            <span className="hidden truncate text-[12px] font-normal text-[#D5EAD9] lg:block">
+              {detail}
+            </span>
+          )}
         </span>
         <ChevronDown
           size={15}
-          className={`text-[var(--mut)] shrink-0 transition-transform duration-150 ${
-            open ? "rotate-180 text-[var(--ink)]" : ""
-          }`}
+          aria-hidden="true"
+          className={`shrink-0 opacity-70 transition-transform duration-150 ${open ? "rotate-180" : ""}`}
         />
       </button>
 
       {open && (
         <>
           <div
-            className="fixed inset-0 bg-black/35 backdrop-blur-[1px] z-40 sm:hidden"
+            className="fixed inset-0 z-40 bg-black/35 backdrop-blur-[1px] sm:hidden"
             onClick={() => setOpen(false)}
             aria-hidden="true"
           />
 
           <div
-            role="listbox"
-            aria-label={ariaLabel}
-            className={`fixed inset-x-3 bottom-3 max-h-[75dvh] sm:absolute sm:inset-auto sm:left-0 sm:top-full sm:mt-2.5 sm:w-[420px] sm:max-h-none lg:left-auto lg:right-0 ${panelWidthClass} z-50 rounded-[20px] sm:rounded-[16px] border border-[var(--line)] bg-[var(--card)] p-3 pb-[max(0.75rem,env(safe-area-inset-bottom,0.75rem))] sm:p-2.5 flex flex-col`}
+            role="dialog"
+            aria-label={title}
+            className={`fixed inset-x-3 bottom-3 z-50 flex max-h-[80dvh] flex-col rounded-[20px] border border-[var(--line)] bg-[var(--card)] p-3 pb-[max(0.75rem,env(safe-area-inset-bottom,0.75rem))] text-[var(--ink)] sm:absolute sm:inset-auto sm:left-0 sm:top-full sm:mt-2 sm:max-h-none sm:rounded-[18px] sm:p-2 lg:left-auto lg:right-2 lg:mt-4 ${
+              outlets ? "sm:w-[540px]" : "sm:w-[280px]"
+            }`}
             style={{
               boxShadow:
                 "0 12px 36px -8px rgba(16, 51, 31, 0.25), 0 4px 12px -2px rgba(16, 51, 31, 0.08)",
             }}
           >
-            {/* Header Bottom Sheet Khusus Mobile */}
-            <div className="sm:hidden flex items-center justify-between px-1 pb-2.5 mb-2 border-b border-[var(--line)]">
-              <span className="text-[13.5px] font-bold text-[var(--ink)]">
-                {ariaLabel}
-              </span>
+            <div className="mb-1 flex items-center justify-between pl-1 sm:hidden">
+              <span className="text-[14px] font-bold">{title}</span>
               <button
                 type="button"
                 onClick={() => setOpen(false)}
                 aria-label="Tutup pilihan"
-                className="w-10 h-10 min-w-[40px] min-h-[40px] rounded-full bg-[var(--in)] text-[var(--mut)] grid place-items-center cursor-pointer"
+                className="grid h-10 min-h-[40px] w-10 min-w-[40px] place-items-center rounded-full bg-[var(--in)] text-[var(--mut)] cursor-pointer"
               >
                 <X size={16} />
               </button>
             </div>
 
-            {/* Caret pointer ke trigger (Desktop) */}
-            <span
-              aria-hidden="true"
-              className="hidden lg:block absolute -top-1.5 right-6 w-3 h-3 rotate-45 bg-[var(--card)] border-l border-t border-[var(--line)]"
-            />
-
-            <div className="relative grid grid-cols-1 sm:grid-cols-2 gap-1.5 sm:gap-1 max-h-[58vh] sm:max-h-[360px] overflow-y-auto">
-              {options.map((opt) => {
-                const selected = opt.value === value;
-                return (
-                  <button
-                    key={opt.value}
-                    type="button"
-                    role="option"
-                    aria-selected={selected}
-                    onClick={() => {
-                      onChange(opt.value);
-                      setOpen(false);
-                    }}
-                    className={`group flex items-start gap-2.5 rounded-[12px] sm:rounded-[11px] px-3 py-3 sm:py-2.5 text-left transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand)]/35 ${
-                      selected
-                        ? "bg-[var(--mint)]/70"
-                        : "hover:bg-[var(--in)] active:bg-[var(--in)]"
-                    }`}
-                  >
-                    <span
-                      className={`mt-0.5 shrink-0 ${
-                        selected
-                          ? "text-[var(--brand)]"
-                          : "text-[var(--mut)] group-hover:text-[var(--ink)]"
-                      }`}
-                    >
-                      {opt.icon}
-                    </span>
-                    <div className="min-w-0 flex-1">
-                      <div className="flex items-center justify-between gap-1.5">
-                        <span className="text-[13px] font-semibold text-[var(--ink)] leading-snug truncate">
-                          {opt.title}
-                        </span>
-                        {selected ? (
-                          <Check
-                            size={14}
-                            className="text-[var(--brand)] shrink-0"
-                          />
-                        ) : (
-                          opt.badge && (
-                            <span className="text-[10.5px] font-medium text-[var(--mut)] shrink-0">
-                              {opt.badge}
-                            </span>
-                          )
-                        )}
-                      </div>
-                      <p className="text-[11.5px] leading-snug text-[var(--mut)] mt-0.5 line-clamp-2 text-pretty">
-                        {opt.description}
-                      </p>
-                    </div>
-                  </button>
-                );
-              })}
+            <div
+              className={`min-h-0 overflow-y-auto ${outlets ? "sm:grid sm:grid-cols-2 sm:overflow-visible" : ""}`}
+            >
+              <OptionList
+                heading="Brand"
+                options={brands}
+                value={brandId}
+                onPick={(id) => {
+                  onBrand(id);
+                  if (!id || !outlets) setOpen(false);
+                }}
+              />
+              {outlets && (
+                <OptionList
+                  heading="Outlet"
+                  options={outlets}
+                  value={branchId}
+                  className="max-sm:mt-2 max-sm:border-t max-sm:pt-2 border-[var(--line)] sm:ml-2 sm:border-l sm:pl-2"
+                  onPick={(id) => {
+                    onOutlet(id);
+                    setOpen(false);
+                  }}
+                />
+              )}
             </div>
           </div>
         </>
       )}
+    </div>
+  );
+}
+
+function OptionList({
+  heading,
+  options,
+  value,
+  onPick,
+  className = "",
+}: {
+  heading: string;
+  options: ScopeOption[];
+  value: string;
+  onPick: (id: string) => void;
+  className?: string;
+}) {
+  return (
+    <div className={`min-w-0 ${className}`}>
+      <p className="px-2.5 pt-1 pb-1.5 text-[12px] font-medium text-[var(--mut)]">{heading}</p>
+      <ul className="flex flex-col gap-0.5 sm:max-h-[360px] sm:overflow-y-auto">
+        {options.map((opt) => {
+          const selected = opt.value === value;
+          return (
+            <li key={opt.value}>
+              <button
+                type="button"
+                aria-pressed={selected}
+                onClick={() => onPick(opt.value)}
+                className={`flex w-full items-center gap-2.5 rounded-[12px] px-2.5 py-2 text-left cursor-pointer transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--brand)]/50 ${
+                  selected ? "bg-[var(--mint)]/70" : "hover:bg-[var(--in)] active:bg-[var(--in)]"
+                }`}
+              >
+                {opt.icon}
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-[13px] font-semibold leading-snug">
+                    {opt.title}
+                  </span>
+                  <span className="block truncate text-[12px] leading-snug text-[var(--mut)]">
+                    {opt.badge ? `${opt.description} · ${opt.badge}` : opt.description}
+                  </span>
+                </span>
+                {selected && (
+                  <Check size={15} aria-hidden="true" className="shrink-0 text-[var(--brand)]" />
+                )}
+              </button>
+            </li>
+          );
+        })}
+      </ul>
     </div>
   );
 }

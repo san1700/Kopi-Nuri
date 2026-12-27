@@ -320,7 +320,7 @@ export function WhatsappClient({
                 info="Keluhan dari chat member diteruskan ke WhatsApp Store Manager outlet member itu."
                 aside={
                   <Link
-                    href={gm?.href("/admin/outlet", { tab: "outlet" }) ?? "/admin/outlet"}
+                    href={gm?.href("/admin/outlet") ?? "/admin/outlet"}
                     className={linkClass}
                   >
                     Atur nomor

@@ -228,6 +228,49 @@ export async function getOutletSummaryAndTop10ForStaff(
   };
 }
 
+export interface OutletCounts {
+  members: number;
+  activeMembers: number;
+  mutations7d: number;
+  /** ISO, atau `null` kalau belum pernah ada mutasi. */
+  lastMutationAt: string | null;
+}
+
+/** Jumlah member dan mutasi poin semua outlet, dikelompokkan per id outlet. Hanya untuk GM. */
+export async function getOutletCountsForStaff(
+  user: AuthenticatedStaff
+): Promise<Record<string, OutletCounts>> {
+  if (user.role !== "GM") {
+    throw new Error("Akses ditolak: hanya GM yang diizinkan");
+  }
+  // 7 tanggal kalender WIB, termasuk hari ini
+  const { start } = getWibDayBounds(
+    toWibDateString(new Date(Date.now() - 6 * 24 * 60 * 60 * 1000))
+  );
+  const [members, recent, last] = await Promise.all([
+    prisma.member.groupBy({ by: ["branchId", "isActive"], _count: { _all: true } }),
+    prisma.pointLedger.groupBy({
+      by: ["branchId"],
+      where: { createdAt: { gte: start } },
+      _count: { _all: true },
+    }),
+    prisma.pointLedger.groupBy({ by: ["branchId"], _max: { createdAt: true } }),
+  ]);
+
+  const counts: Record<string, OutletCounts> = {};
+  const of = (branchId: string) =>
+    (counts[branchId] ??= { members: 0, activeMembers: 0, mutations7d: 0, lastMutationAt: null });
+  for (const row of members) {
+    of(row.branchId).members += row._count._all;
+    if (row.isActive) of(row.branchId).activeMembers += row._count._all;
+  }
+  for (const row of recent) of(row.branchId).mutations7d = row._count._all;
+  for (const row of last) {
+    of(row.branchId).lastMutationAt = row._max.createdAt?.toISOString() ?? null;
+  }
+  return counts;
+}
+
 /** Level tidak disimpan di kolom, jadi dihitung dari Perolehan Poin tiap member. */
 async function buildLevelWhere(
   brandId: string,

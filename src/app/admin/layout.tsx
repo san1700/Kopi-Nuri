@@ -27,7 +27,10 @@ export default async function AdminLayout({
   if (staff.role === "GM") {
     const orderBy = [{ isActive: "desc" as const }, { name: "asc" as const }];
     const [brands, outlets] = await Promise.all([
-      prisma.brand.findMany({ orderBy, select: { id: true, name: true, isActive: true } }),
+      prisma.brand.findMany({
+        orderBy,
+        select: { id: true, name: true, isActive: true, logoUrl: true, primaryColor: true },
+      }),
       prisma.branch.findMany({
         orderBy,
         select: { id: true, name: true, isActive: true, brandId: true },

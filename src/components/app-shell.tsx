@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { usePathname } from "next/navigation";
@@ -9,6 +9,7 @@ import { signOut, useSession } from "next-auth/react";
 import { toast } from "sonner";
 import type { StaffRole } from "@/types/next-auth";
 import {
+  GmBreadcrumb,
   GmScopeBar,
   GmScopeProvider,
   useGmScope,
@@ -17,7 +18,7 @@ import {
 import { AccountMenu } from "@/components/account-menu";
 import { GuideDialog } from "@/components/kasir/guide-dialog";
 import { TargetAlert } from "@/components/target-alert";
-import { setNav, useNav } from "@/components/ui/appearance";
+import { setNav, useNav, type Nav } from "@/components/ui/appearance";
 import { ConfirmDialog } from "@/components/ui/overlay";
 import { PageHeaderProvider, usePageHeader } from "@/components/page-header-context";
 import {
@@ -121,6 +122,57 @@ function getNavGroups(role: StaffRole): NavGroup[] {
 /** Teks menu memudar di tempat saat sidebar dilipat, jadi ikon dan penanda aktif tidak bergeser. */
 const FADE = "transition-opacity duration-200 mini:opacity-0";
 
+/**
+ * Lekukan judul naik ke bingkai, sidebar bergeser, lalu lekukan turun setelah tepi panel diam.
+ * Tanpa ini lekukan melompat ke tempat barunya lebih dulu dan meninggalkan celah.
+ * Jeda 240ms: --panel di globals.css sudah praktis sampai di tujuan.
+ */
+function switchNav(cut: Element | null, nav: Nav) {
+  if (!cut || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return setNav(nav);
+  // Klik beruntun: gerakan sebelumnya dibatalkan, pilihan terakhir yang berlaku
+  cut.getAnimations().forEach((animation) => animation.cancel());
+  const away = "translateY(-96px)";
+  const leave = cut.animate({ transform: ["none", away] }, { duration: 120, easing: "ease-in", fill: "forwards" });
+  leave.onfinish = () => {
+    setNav(nav);
+    cut.animate(
+      { transform: [away, "none"] },
+      { delay: 240, duration: 320, easing: "cubic-bezier(0.22, 1, 0.36, 1)", fill: "backwards" }
+    );
+    leave.cancel();
+  };
+}
+
+/**
+ * Lekukan judul diam saat ganti halaman. Kalau teks barunya lebih panjang atau pendek, lebarnya
+ * menyesuaikan perlahan. `text`: semua yang ikut menentukan lebar.
+ */
+function useTitleWidth(text: string | undefined) {
+  const cutRef = useRef<HTMLDivElement>(null);
+  const width = useRef(0);
+  const resizing = useRef<Animation[]>([]);
+
+  useLayoutEffect(() => {
+    const cut = cutRef.current;
+    if (!cut || !text) return;
+    const from = resizing.current.some((a) => a.playState === "running")
+      ? cut.offsetWidth
+      : width.current;
+    resizing.current.forEach((a) => a.cancel());
+    const to = (width.current = cut.offsetWidth);
+    if (!from || from === to || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const label = cut.lastElementChild as HTMLElement;
+    const timing = { duration: 360, easing: "cubic-bezier(0.22, 1, 0.36, 1)" };
+    resizing.current = [
+      cut.animate({ width: [`${from}px`, `${to}px`] }, timing),
+      // Teksnya langsung selebar aslinya, jadi tidak sempat terpotong "…" (+1: pembulatan)
+      label.animate({ minWidth: Array(2).fill(`${label.offsetWidth + 1}px`) }, timing),
+    ];
+  }, [text]);
+
+  return cutRef;
+}
+
 /** Nama menu di samping ikon, hanya saat sidebar dilipat. */
 function NavTip({
   label,
@@ -196,6 +248,20 @@ function AppShellInner({
   const { data: session } = useSession();
   const pageHeader = usePageHeader();
   const scope = useGmScope();
+  // Judul dan breadcrumb berganti bersamaan: yang lama bertahan sampai halaman baru siap
+  const header = pageHeader?.header;
+  const [heading, setHeading] = useState({ header, crumbs: scope?.crumbs });
+  if (
+    header?.pathname === pathname &&
+    (heading.header !== header || heading.crumbs !== scope?.crumbs)
+  ) {
+    setHeading({ header, crumbs: scope?.crumbs });
+  }
+  const { title, subtitle } = heading.header ?? {};
+  const crumbs = heading.crumbs?.length ? heading.crumbs : null;
+  const cutRef = useTitleWidth(
+    title && [title, crumbs ? crumbs.map((c) => c.label) : subtitle].join()
+  );
   const mini = useNav() === "mini";
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [logoutOpen, setLogoutOpen] = useState(false);
@@ -326,11 +392,11 @@ function AppShellInner({
     !mobileTabs.some((t) => t.href === activeHref);
 
   return (
-    <div data-app-shell className="isolate min-h-screen grid grid-cols-1 lg:grid-cols-[var(--nav)_1fr] bg-[var(--bg)] lg:bg-[var(--side)] text-[var(--ink)]">
+    <div data-app-shell data-scope-cut={scope ? "" : undefined} className="group/shell isolate min-h-screen grid grid-cols-1 lg:grid-cols-[var(--nav)_1fr] bg-[var(--bg)] lg:bg-[var(--side)] text-[var(--ink)]">
       {/* Alas panel konten; saat sidebar dilipat ia melebar ke belakang menu */}
       <div
         aria-hidden="true"
-        className="pointer-events-none fixed inset-y-3 right-3 left-[var(--panel)] -z-10 hidden rounded-[26px] bg-[var(--bg)] lg:block"
+        className="pointer-events-none fixed inset-y-3 right-3 left-[var(--panel)] -z-10 hidden rounded-[26px] group-data-scope-cut/shell:rounded-tr-none bg-[var(--bg)] lg:block"
       />
 
       {sidebarOpen && (
@@ -343,7 +409,7 @@ function AppShellInner({
 
       <aside
         className={`fixed inset-y-0 left-0 w-[270px] lg:w-[calc(var(--nav)+2px)] lg:sticky lg:top-0 lg:h-screen z-40
-          bg-[var(--side)] lg:bg-transparent text-[#CFE3D5] border-r border-white/[0.08] lg:border-r-0 px-3.5 lg:pl-3.5 lg:pr-0 py-5 flex flex-col gap-1
+          bg-[var(--side)] lg:bg-transparent text-[var(--side-ink)] border-r border-white/[0.08] lg:border-r-0 px-3.5 lg:pl-3.5 lg:pr-0 py-5 flex flex-col gap-1
           transition-transform duration-200 lg:translate-x-0 ${
             sidebarOpen ? "translate-x-0" : "-translate-x-full"
           }`}
@@ -380,7 +446,7 @@ function AppShellInner({
               {brandTitle}
             </div>
             {outletSubtitle && (
-              <span className="block text-[12px] font-normal leading-4 text-[#8FB09A] truncate mt-0.5">
+              <span className="block text-[12px] font-normal leading-4 text-[var(--side-mut)] truncate mt-0.5">
                 {outletSubtitle}
               </span>
             )}
@@ -388,7 +454,7 @@ function AppShellInner({
           <button
             type="button"
             onClick={() => setSidebarOpen(false)}
-            className="lg:hidden w-11 h-11 min-w-[44px] min-h-[44px] grid place-items-center rounded-xl text-[#CFE3D5] hover:bg-white/10 cursor-pointer shrink-0"
+            className="lg:hidden w-11 h-11 min-w-[44px] min-h-[44px] grid place-items-center rounded-xl text-[var(--side-ink)] hover:bg-white/10 cursor-pointer shrink-0"
             aria-label="Tutup menu"
           >
             <X size={18} />
@@ -400,7 +466,7 @@ function AppShellInner({
           {/* Hanya menu yang bergulir; tepinya memudar sebagai tanda masih ada isi */}
           <nav
             ref={navRef}
-            className="relative min-h-0 space-y-1 overflow-y-auto overflow-x-hidden overscroll-contain pb-6 [scrollbar-width:none] [mask-image:linear-gradient(to_bottom,transparent,#000_12px,#000_calc(100%-24px),transparent)]"
+            className="relative min-h-0 space-y-1 overflow-y-auto overflow-x-hidden overscroll-contain pb-6 [scrollbar-width:none] [mask-image:linear-gradient(to_bottom,transparent,#000_12px,#000_calc(100%-24px),transparent)] mini:[mask-image:linear-gradient(to_bottom,transparent_4px,#000_34px,#000_calc(100%-24px),transparent)]"
           >
             {indicator && (
               <div
@@ -441,7 +507,7 @@ function AppShellInner({
                     : ""
                 }`}
               >
-                <div className={`text-[12px] font-semibold text-[#8FB09A] px-3 pt-3 pb-1 lg:pr-3.5 whitespace-nowrap overflow-hidden ${FADE}`}>
+                <div className={`text-[12px] font-semibold text-[var(--side-mut)] px-3 pt-3 pb-1 lg:pr-3.5 whitespace-nowrap overflow-hidden ${FADE}`}>
                   {group.group}
                 </div>
                 {group.items.map((item) => {
@@ -464,7 +530,7 @@ function AppShellInner({
                             ? `${
                                 indicator ? "" : "bg-[var(--bg)] "
                               }rounded-full lg:rounded-r-none lg:rounded-l-full text-[var(--ink)] font-semibold lg:pr-4`
-                            : "lg:mr-3.5 rounded-full text-[#CFE3D5] font-medium hover:bg-white/[0.08] hover:text-white"
+                            : "lg:mr-3.5 rounded-full text-[var(--side-ink)] font-medium hover:bg-white/[0.08] hover:text-white"
                         }`}
                       >
                         <span
@@ -496,7 +562,7 @@ function AppShellInner({
                   setSidebarOpen(false);
                   setGuideOpen(true);
                 }}
-                className="mb-2 flex w-full min-h-[44px] items-center gap-3 rounded-full px-3.5 text-[13.5px] font-medium text-[#CFE3D5] transition-colors hover:bg-white/[0.08] hover:text-white mini:w-[47px] mini:pl-[14.5px] mini:text-[var(--mut)] mini:hover:bg-[var(--in)] mini:hover:text-[var(--ink)] cursor-pointer"
+                className="mb-2 flex w-full min-h-[44px] items-center gap-3 rounded-full px-3.5 text-[13.5px] font-medium text-[var(--side-ink)] transition-colors hover:bg-white/[0.08] hover:text-white mini:w-[47px] mini:pl-[14.5px] mini:text-[var(--mut)] mini:hover:bg-[var(--in)] mini:hover:text-[var(--ink)] cursor-pointer"
               >
                 <CircleHelp size={18} strokeWidth={1.75} className="shrink-0" aria-hidden="true" />
                 <span className={`truncate ${FADE}`}>Panduan kasir</span>
@@ -518,15 +584,16 @@ function AppShellInner({
         </div>
       </aside>
 
-      <div className="min-w-0 flex flex-col bg-[var(--bg)] lg:my-3 lg:mr-3 lg:rounded-[26px] lg:overflow-clip mini:overflow-visible">
+      <div className="min-w-0 flex flex-col lg:my-3 lg:mr-3 lg:rounded-[26px] lg:group-data-scope-cut/shell:rounded-tr-none lg:overflow-clip lg:[overflow-clip-margin:1px] mini:overflow-visible">
+        <div aria-hidden="true" className="scenery" />
         {/* Bingkai hijau tetap di tempat saat konten digulir. Bayangan tebal menutup sisi
             luar sudut membulat; clip-path menjaga tab aktif di kiri tetap menyatu. */}
         <div
           aria-hidden="true"
-          className="hidden lg:block pointer-events-none fixed z-[21] top-3 right-3 bottom-3 left-[var(--panel)] rounded-[26px] shadow-[0_0_0_24px_var(--side)] [clip-path:inset(-14px_-14px_-14px_-1px)]"
+          className="hidden lg:block pointer-events-none fixed z-[21] top-3 right-3 bottom-3 left-[var(--panel)] rounded-[26px] group-data-scope-cut/shell:rounded-tr-none shadow-[0_0_0_24px_var(--side)] [clip-path:inset(-14px_-14px_-14px_-1px)]"
         />
-        <header className="sticky top-0 lg:top-3 z-20 flex items-center justify-between gap-3 px-3.5 sm:px-5 lg:px-7 py-[5px] lg:py-3 bg-[var(--bg)]/90 backdrop-blur-md border-b border-[var(--line)] min-h-[54px] lg:min-h-[64px] lg:rounded-t-[26px] mini:rounded-tl-none mini:before:absolute mini:before:top-0 mini:before:-bottom-px mini:before:right-full mini:before:w-[86px] mini:before:border-b mini:before:border-[var(--line)]">
-          <div className="flex items-center gap-2.5 lg:gap-3 min-w-0 flex-1">
+        <header className="sticky top-0 lg:top-3 z-20 flex items-center justify-between gap-3 px-3.5 sm:px-5 lg:px-7 py-[5px] lg:py-3 bg-[var(--bg)]/90 backdrop-blur-md border-b border-[var(--line)] min-h-[54px] lg:min-h-[64px] lg:rounded-t-[26px] lg:group-data-scope-cut/shell:rounded-tr-none mini:rounded-tl-none mini:before:absolute mini:before:top-0 mini:before:-bottom-px mini:before:right-full mini:before:w-[calc(var(--nav)-var(--panel))] mini:before:border-b mini:before:border-[var(--line)]">
+          <div ref={cutRef} className="title-cut flex items-center gap-2.5 lg:gap-1 xl:gap-2 min-w-0 max-lg:flex-1">
             <button
               type="button"
               onClick={() => setSidebarOpen(true)}
@@ -537,7 +604,7 @@ function AppShellInner({
             </button>
             <button
               type="button"
-              onClick={() => setNav(mini ? "full" : "mini")}
+              onClick={(e) => switchNav(e.currentTarget.closest(".title-cut"), mini ? "full" : "mini")}
               aria-label={mini ? "Buka sidebar" : "Lipat sidebar"}
               title={mini ? "Buka sidebar" : "Lipat sidebar"}
               className="-ml-2 hidden size-11 shrink-0 place-items-center rounded-[12px] text-[var(--mut)] cursor-pointer transition-colors hover:bg-[var(--in)] hover:text-[var(--ink)] lg:grid"
@@ -548,34 +615,35 @@ function AppShellInner({
                 <PanelLeftClose size={20} aria-hidden="true" />
               )}
             </button>
-            {pageHeader?.header && (
+            {title && (
               <div
-                key={pageHeader.header.title}
+                key={title}
                 className="min-w-0 flex-1 title-enter"
               >
-                <h1
-                  className={
-                    pageHeader.header.titleClassName ??
-                    "text-[18px] sm:text-[21px] lg:text-[31px] font-bold tracking-[-0.025em] text-[var(--ink)] leading-[1.2] truncate"
-                  }
-                >
-                  {pageHeader.header.title}
+                <h1 className="text-[18px] sm:text-[21px] xl:text-[26px] font-bold tracking-[-0.025em] text-[var(--ink)] leading-[1.2] truncate">
+                  {title}
                 </h1>
-                {pageHeader.header.subtitle && (
-                  <p className="hidden lg:block text-[13px] font-normal leading-[1.4] text-[var(--mut)] truncate mt-0.5">
-                    {pageHeader.header.subtitle}
+                {crumbs ? (
+                  <GmBreadcrumb crumbs={crumbs} className="hidden lg:block" />
+                ) : subtitle && (
+                  <p className="hidden lg:block text-[13px] font-normal leading-[1.4] text-[var(--mut)] truncate">
+                    {subtitle}
                   </p>
                 )}
               </div>
             )}
           </div>
 
-          <div className="hidden lg:flex flex-wrap items-center gap-2.5 shrink-0">
-            <GmScopeBar pendingPath={pendingHref} />
+          <div className="hidden lg:flex items-center gap-2.5 shrink-0 self-stretch">
             <div
               ref={pageHeader?.setDesktopActionsEl}
-              className="flex flex-wrap items-center gap-2 empty:hidden"
+              className="flex flex-wrap items-center justify-end gap-2 empty:hidden"
             />
+            {scope && (
+              <div className="scope-cut">
+                <GmScopeBar pendingPath={pendingHref} />
+              </div>
+            )}
           </div>
         </header>
 
@@ -584,24 +652,24 @@ function AppShellInner({
             role === "SM"
               ? "pb-36 lg:pb-24"
               : role === "CASHIER"
-                ? "max-w-[1280px] pb-24 lg:pb-10"
+                ? "mx-auto max-w-[1280px] pb-24 lg:pb-10"
                 : "pb-24 lg:pb-10"
           }`}
         >
-          {pageHeader?.header?.subtitle && (
+          {crumbs ? (
+            <GmBreadcrumb crumbs={crumbs} className="mb-1 lg:hidden" />
+          ) : subtitle && (
             <p className={`${role === "CASHIER" ? "hidden sm:block" : ""} lg:hidden text-[12px] sm:text-[13px] font-normal leading-[1.4] text-[var(--mut)] mb-2.5`}>
-              {pageHeader.header.subtitle}
+              {subtitle}
             </p>
           )}
-          {scope && (
-            <div className="mb-3 lg:hidden">
-              <GmScopeBar pendingPath={pendingHref} />
-            </div>
-          )}
-          <div
-            ref={pageHeader?.setMobileActionsEl}
-            className="flex lg:hidden flex-wrap items-center gap-2 mb-3.5 empty:hidden"
-          />
+          <div className="mb-3.5 flex flex-wrap items-center gap-2 lg:hidden has-[>:only-child:empty]:hidden">
+            {scope && <GmScopeBar pendingPath={pendingHref} />}
+            <div
+              ref={pageHeader?.setMobileActionsEl}
+              className={`flex flex-wrap items-center gap-2 empty:hidden ${scope ? "grow" : "w-full"}`}
+            />
+          </div>
           {/* key = path: setiap pindah halaman, isi masuk dengan animasi */}
           <div
             key={pathname}

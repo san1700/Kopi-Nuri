@@ -46,6 +46,7 @@ import {
 import { ListSkeleton, TableSkeleton } from "@/components/ui/skeleton";
 import { toast } from "sonner";
 import { AdjustPointsModal } from "@/components/adjust-points-modal";
+import { GmScopeCards } from "@/components/admin/gm-scope-cards";
 import { useGmScope } from "@/components/admin/gm-scope";
 import { TopMembersButton } from "@/components/admin/top-members-panel";
 import type { StaffRole } from "@/types/next-auth";
@@ -815,6 +816,8 @@ export function LedgerHistoryView({
       </div>
     );
   }
+
+  if (gm?.showCards) return <GmScopeCards title={title} kind="ledger" />;
 
   // GM: semua outlet sekaligus, lihat saja
   if (gm) {

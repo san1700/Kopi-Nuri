@@ -6,19 +6,16 @@ export function PageHeader({
   title,
   subtitle,
   actions,
-  titleClassName,
 }: {
   title: string;
   subtitle?: string;
   actions?: React.ReactNode;
-  titleClassName?: string;
 }) {
   return (
     <PageHeaderBridge
       title={title}
       subtitle={subtitle}
       actions={actions}
-      titleClassName={titleClassName}
     />
   );
 }
@@ -236,7 +233,7 @@ export function SegmentedControl<T extends string>({
             type="button"
             aria-pressed={active}
             onClick={() => onChange(opt.value)}
-            className={`min-w-0 min-h-[40px] sm:min-h-0 px-1 min-[360px]:px-2 sm:px-4 py-2 sm:py-[7px] rounded-[9px] text-[10.5px] min-[360px]:text-[11.5px] sm:text-[13px] tracking-[-0.01em] sm:tracking-normal font-semibold whitespace-nowrap text-center flex items-center justify-center transition-colors cursor-pointer ${
+            className={`min-w-0 min-h-[40px] sm:min-h-0 px-1 min-[360px]:px-2 sm:px-4 lg:max-xl:px-3 py-2 sm:py-[7px] rounded-[9px] text-[10.5px] min-[360px]:text-[11.5px] sm:text-[13px] tracking-[-0.01em] sm:tracking-normal font-semibold whitespace-nowrap text-center flex items-center justify-center transition-colors cursor-pointer ${
               active
                 ? "bg-[var(--btn)] text-white"
                 : "text-[var(--mut)] hover:text-[var(--ink)]"

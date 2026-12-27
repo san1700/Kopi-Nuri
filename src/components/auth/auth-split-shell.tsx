@@ -234,7 +234,7 @@ export function AuthSplitShell({
         }`}
       >
         <div className="absolute -top-32 -right-24 w-96 h-96 rounded-full bg-[var(--brand)]/[0.07] blur-3xl" />
-        <div className="absolute -bottom-32 -left-24 w-96 h-96 rounded-full bg-[var(--olive)]/[0.08] blur-3xl" />
+        <div className="scenery scenery-full" />
       </div>
 
       <div

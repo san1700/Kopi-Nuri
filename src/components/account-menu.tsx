@@ -1,22 +1,24 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type CSSProperties } from "react";
 import Link from "next/link";
 import { useSession } from "next-auth/react";
 import { Menu } from "@base-ui/react/menu";
-import { ChevronsUpDown, LogOut, Moon, Sun, UserRound } from "lucide-react";
+import { ArrowUpRight, Check, ChevronsUpDown, LogOut, Moon, Sun } from "lucide-react";
 import type { StaffRole } from "@/types/next-auth";
 import { setTheme, useTheme, type Theme } from "@/components/ui/appearance";
 import { DetailRow } from "@/components/ui/data-tools";
 import { Overlay, btnSecondary } from "@/components/ui/overlay";
 
-const itemClass =
-  "flex min-h-[42px] w-full items-center gap-2.5 rounded-[10px] px-2.5 text-[13.5px] font-medium cursor-pointer outline-none select-none data-highlighted:bg-[var(--in)]";
-
 const THEMES = [
-  { value: "light", label: "Terang", icon: Sun },
-  { value: "dark", label: "Gelap", icon: Moon },
+  { value: "light", label: "Terang", icon: Sun, scene: "theme-scene text-[#14261B]" },
+  { value: "dark", label: "Gelap", icon: Moon, scene: "theme-scene theme-scene-dark text-white" },
 ] as const;
+
+/** Kartu identitas di kepala menu; seluruhnya membuka profil. */
+const profileClass =
+  "group notch-card notch-card-hero notch-link block p-3.5 text-white cursor-pointer outline-none select-none";
+const profileStyle = { "--n": 0.8 } as CSSProperties;
 
 /** Menu akun di dasar sidebar staf: profil, tema, dan keluar. */
 export function AccountMenu({
@@ -49,10 +51,27 @@ export function AccountMenu({
       {name.charAt(0).toUpperCase()}
     </span>
   );
-  const profileLabel = (
+  const profileCard = (
     <>
-      <UserRound size={17} aria-hidden="true" />
-      Profil
+      <span
+        aria-hidden="true"
+        className="notch-corner group-data-highlighted:bg-[var(--btn)]! group-data-highlighted:text-white!"
+      >
+        <ArrowUpRight size={16} />
+      </span>
+      <span
+        aria-hidden="true"
+        className="grid size-11 place-items-center rounded-[14px] bg-[var(--olive)] text-[18px] font-bold text-[#10331F]"
+      >
+        {name.charAt(0).toUpperCase()}
+      </span>
+      <span className="mt-4 block text-[16px] font-bold leading-[1.25] tracking-[-0.02em] text-balance">
+        {name}
+      </span>
+      <span className="mt-1 flex items-baseline justify-between gap-3 text-[12.5px] text-[#D5EAD9]">
+        {roleLabel}
+        <span className="font-semibold text-white">Profil</span>
+      </span>
     </>
   );
 
@@ -67,12 +86,12 @@ export function AccountMenu({
           {avatar}
           <span className="min-w-0 flex-1 leading-tight mini:hidden">
             <span className="block truncate text-[13px] font-semibold text-white">{name}</span>
-            <span className="block truncate text-[11.5px] text-[#8FB09A]">{roleLabel}</span>
+            <span className="block truncate text-[11.5px] text-[var(--side-mut)]">{roleLabel}</span>
           </span>
           <ChevronsUpDown
             size={16}
             aria-hidden="true"
-            className="mr-1 shrink-0 text-[#CFE3D5] mini:hidden"
+            className="mr-1 shrink-0 text-[var(--side-ink)] mini:hidden"
           />
         </Menu.Trigger>
         <Menu.Portal>
@@ -83,57 +102,57 @@ export function AccountMenu({
             collisionPadding={12}
             className="z-[60] outline-none"
           >
-            <Menu.Popup className="w-[232px] origin-[var(--transform-origin)] rounded-[16px] border border-[var(--line)] bg-[var(--card)] p-1.5 text-[var(--ink)] shadow-[0_16px_40px_-8px_rgba(0,0,0,0.3)] outline-none transition duration-150 data-starting-style:scale-95 data-starting-style:opacity-0 data-ending-style:scale-95 data-ending-style:opacity-0 motion-reduce:transition-none">
-              {/* Sidebar terbuka sudah menampilkan nama di tombolnya */}
-              <div className="mb-1.5 hidden items-center gap-2.5 border-b border-[var(--line)] px-2.5 pt-1.5 pb-2.5 mini:flex">
-                {avatar}
-                <div className="min-w-0 leading-tight">
-                  <div className="truncate text-[13.5px] font-semibold">{name}</div>
-                  <div className="truncate text-[12px] text-[var(--mut)]">{roleLabel}</div>
-                </div>
-              </div>
-
+            <Menu.Popup className="w-[264px] origin-[var(--transform-origin)] space-y-2 rounded-[28px] border border-[var(--line)] bg-[var(--card)] p-2 text-[var(--ink)] shadow-[0_24px_56px_-12px_rgba(0,0,0,0.35)] outline-none transition duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] data-starting-style:scale-95 data-starting-style:opacity-0 data-ending-style:scale-95 data-ending-style:opacity-0 motion-reduce:transition-none">
               {accountHref ? (
                 <Menu.LinkItem
                   closeOnClick
                   onClick={onNavigate}
-                  className={itemClass}
+                  className={profileClass}
+                  style={profileStyle}
                   render={<Link href={accountHref} />}
                 >
-                  {profileLabel}
+                  {profileCard}
                 </Menu.LinkItem>
               ) : (
-                <Menu.Item className={itemClass} onClick={() => setProfileOpen(true)}>
-                  {profileLabel}
+                <Menu.Item
+                  className={profileClass}
+                  style={profileStyle}
+                  onClick={() => setProfileOpen(true)}
+                >
+                  {profileCard}
                 </Menu.Item>
               )}
 
-              <Menu.Group className="px-2.5 pt-1.5 pb-2.5">
-                <Menu.GroupLabel className="mb-1.5 text-[12px] font-medium text-[var(--mut)]">
-                  Tema
-                </Menu.GroupLabel>
-                <Menu.RadioGroup
-                  value={theme}
-                  onValueChange={(next: Theme) => setTheme(next)}
-                  className="grid grid-cols-2 gap-1 rounded-[12px] bg-[var(--in)] p-1"
-                >
-                  {THEMES.map(({ value, label, icon: Icon }) => (
-                    <Menu.RadioItem
-                      key={value}
-                      value={value}
-                      className="flex min-h-[36px] items-center justify-center gap-1.5 rounded-[9px] text-[13px] font-medium text-[var(--mut)] cursor-pointer outline-none select-none data-unchecked:data-highlighted:text-[var(--ink)] data-highlighted:ring-1 data-highlighted:ring-[var(--mut)]/40 data-checked:bg-[var(--btn)] data-checked:font-semibold data-checked:text-white"
+              <Menu.RadioGroup
+                aria-label="Tema"
+                value={theme}
+                onValueChange={(next: Theme) => setTheme(next)}
+                className="grid grid-cols-2 gap-2"
+              >
+                {THEMES.map(({ value, label, icon: Icon, scene }) => (
+                  <Menu.RadioItem
+                    key={value}
+                    value={value}
+                    className={`group relative flex h-[92px] items-start justify-between rounded-[18px] p-2.5 text-[13px] font-semibold ring-1 ring-inset ring-[var(--line)] cursor-pointer outline-none select-none transition-shadow data-highlighted:ring-2 data-highlighted:ring-[var(--mut)] data-checked:ring-2 data-checked:ring-[var(--brand)] ${scene}`}
+                  >
+                    {label}
+                    <Icon size={16} aria-hidden="true" className="mt-0.5 group-data-checked:hidden" />
+                    <span
+                      aria-hidden="true"
+                      className="hidden size-5 place-items-center rounded-full bg-[var(--btn)] text-white group-data-checked:grid"
                     >
-                      <Icon size={15} aria-hidden="true" />
-                      {label}
-                    </Menu.RadioItem>
-                  ))}
-                </Menu.RadioGroup>
-              </Menu.Group>
+                      <Check size={13} strokeWidth={3} />
+                    </span>
+                  </Menu.RadioItem>
+                ))}
+              </Menu.RadioGroup>
 
-              <Menu.Separator className="mb-1.5 h-px bg-[var(--line)]" />
-              <Menu.Item className={`${itemClass} text-[var(--bad)]`} onClick={onLogout}>
-                <LogOut size={17} aria-hidden="true" />
+              <Menu.Item
+                className="flex min-h-[44px] items-center justify-between rounded-[18px] px-3.5 text-[13.5px] font-semibold text-[var(--bad)] bg-[var(--badbg)] cursor-pointer outline-none select-none transition-shadow data-highlighted:ring-2 data-highlighted:ring-inset data-highlighted:ring-[var(--bad)]/40"
+                onClick={onLogout}
+              >
                 Keluar
+                <LogOut size={17} aria-hidden="true" />
               </Menu.Item>
             </Menu.Popup>
           </Menu.Positioner>

@@ -45,7 +45,8 @@ export function MemberShellFrame({ children }: { children: React.ReactNode }) {
   }
 
   return (
-    <div className="w-full min-w-0 sm:max-w-md min-h-screen bg-[var(--bg)] sm:border-x sm:border-[var(--line)] relative flex flex-col pt-[env(safe-area-inset-top,0px)]">
+    <div className="w-full min-w-0 sm:max-w-md min-h-screen bg-[var(--bg)] sm:border-x sm:border-[var(--line)] relative isolate flex flex-col pt-[env(safe-area-inset-top,0px)]">
+      <div aria-hidden="true" className="scenery scenery-member" />
       <div key={pathname} className="member-enter flex flex-1 flex-col">
         {children}
       </div>

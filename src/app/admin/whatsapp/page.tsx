@@ -1,7 +1,7 @@
 import { getVerifiedStaffSession } from "@/lib/auth-guard";
 import { redirect } from "next/navigation";
 import { getWhatsappData } from "@/app/actions/whatsapp";
-import { ScopeChooser } from "@/components/admin/gm-scope";
+import { ScopeCards } from "@/components/admin/gm-scope-cards";
 import { WhatsappClient } from "@/components/admin/whatsapp-client";
 import { PageHeader } from "@/components/ui/kopi-ui";
 
@@ -22,8 +22,11 @@ export default async function AdminWhatsappPage({
   if (!data) {
     return (
       <div>
-        <PageHeader title="WhatsApp" />
-        <ScopeChooser need="brand" reason="Tiap Brand punya nomor pengirim sendiri." />
+        <PageHeader
+          title="WhatsApp"
+          subtitle="Pilih Brand dulu, tiap Brand punya nomor pengirim sendiri"
+        />
+        <ScopeCards need="brand" action="Atur nomor pengirim" />
       </div>
     );
   }

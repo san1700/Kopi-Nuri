@@ -4,6 +4,7 @@ import path from "node:path";
 import prisma from "../src/lib/prisma";
 import type { AuthenticatedStaff } from "../src/lib/staff-scope";
 import {
+  getOutletCountsForStaff,
   getOutletSummaryAndTop10ForStaff,
   queryMembersList,
   queryLedgerList,
@@ -314,6 +315,20 @@ async function main() {
     // ------------------------------------------------------------------
     // 2. Uji Role & Isolasi SM/CASHIER vs GM
     // ------------------------------------------------------------------
+    const counts = await getOutletCountsForStaff(gmUser);
+    const summaryNow = await getOutletSummaryAndTop10ForStaff(gmUser, outletA1.id);
+    assert.equal(counts[outletA1.id].members, summaryNow.totalMembers);
+    assert.equal(counts[outletA1.id].activeMembers, summaryNow.activeMembers);
+    assert.ok(counts[outletA1.id].activeMembers < counts[outletA1.id].members);
+    assert.ok(counts[outletA1.id].mutations7d > 0 && counts[outletA1.id].lastMutationAt);
+    for (const staff of [smUser, cashierUser]) {
+      await assert.rejects(
+        () => getOutletCountsForStaff(staff),
+        /hanya GM/i,
+        "Jumlah semua outlet hanya untuk GM"
+      );
+    }
+
     await assert.rejects(
       () => getOutletSummaryAndTop10ForStaff(cashierUser, outletA1.id),
       /GM atau SM/i,

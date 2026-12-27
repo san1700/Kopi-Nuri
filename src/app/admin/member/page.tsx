@@ -20,6 +20,7 @@ import { setMembersActiveAction } from "@/app/actions/bulk";
 import { getLedgerList } from "@/app/actions/ledger";
 import { getMembersList } from "@/app/actions/member";
 import { AdjustPointsModal } from "@/components/adjust-points-modal";
+import { GmScopeCards } from "@/components/admin/gm-scope-cards";
 import { useGmScope } from "@/components/admin/gm-scope";
 import { TopMembersButton, TopMembersPanel } from "@/components/admin/top-members-panel";
 import { MemberCardModal } from "@/components/member-card-modal";
@@ -967,6 +968,8 @@ function AdminMemberContent() {
       </div>
     );
   }
+
+  if (gm?.showCards) return <GmScopeCards title="Data member" kind="member" />;
 
   // GM: semua outlet sekaligus, lihat saja + cetak kartu QR
   if (gm) {

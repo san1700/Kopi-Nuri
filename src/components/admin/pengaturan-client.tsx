@@ -10,7 +10,8 @@ import {
   updateMyGmCredentials,
   updateRulesAction,
 } from "@/app/actions/pengaturan";
-import { ScopeChooser, useGmScope } from "@/components/admin/gm-scope";
+import { useGmScope } from "@/components/admin/gm-scope";
+import { ScopeCards } from "@/components/admin/gm-scope-cards";
 import { SettingMove } from "@/components/admin/setting-move";
 import { StaffManager } from "@/components/admin/staff-manager";
 import { DetailRow, cardClass, inputClass } from "@/components/ui/data-tools";
@@ -43,7 +44,16 @@ export function PengaturanClient({
 
   return (
     <div>
-      {tab !== "staf" && <PageHeader title="Pengaturan" />}
+      {tab !== "staf" && (
+        <PageHeader
+          title="Pengaturan"
+          subtitle={
+            tab === "aturan"
+              ? "Pilih Brand dulu, aturan poin dan level berbeda untuk tiap Brand"
+              : undefined
+          }
+        />
+      )}
       <div data-leave className="mb-3.5">
         <SegmentedControl options={[...TABS]} value={tab} onChange={selectTab} />
       </div>
@@ -56,7 +66,7 @@ export function PengaturanClient({
             initial={rules}
           />
         ) : (
-          <ScopeChooser need="brand" reason="Aturan poin dan level berbeda untuk tiap Brand." />
+          <ScopeCards need="brand" action="Atur poin dan level" />
         ))}
       {tab === "staf" && <StaffManager />}
       {tab === "akun" && <AccountForm username={username} />}
