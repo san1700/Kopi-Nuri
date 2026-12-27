@@ -47,6 +47,8 @@ export default async function AdminOutletPage() {
         outletCount: branches.length,
         activeOutletCount: branches.filter((o) => o.isActive).length,
         memberCount: _count.members,
+        staffCount: _count.users,
+        rewardCount: _count.rewards,
         canDelete: isUnused(_count),
       }))}
       outlets={outlets.map(({ _count, ...outlet }) => ({

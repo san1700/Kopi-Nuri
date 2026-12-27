@@ -28,8 +28,8 @@ export function ManageOverlays<T extends Managed>({
   item,
   onClose,
   form,
+  extra,
   save,
-  onSaved,
   setActive,
   statusNote,
   remove,
@@ -39,8 +39,9 @@ export function ManageOverlays<T extends Managed>({
   item: T | "new" | null;
   onClose: () => void;
   form: (item: T | null) => ReactNode;
+  /** Isi di bawah form; di luar <form> supaya panel lain yang dibuka dari sini tidak ikut menyimpan. */
+  extra?: (item: T) => ReactNode;
   save: (item: T | null, data: FormData) => Promise<ManageResult>;
-  onSaved?: (item: T | null, data: FormData) => void;
   setActive: (id: string, isActive: boolean) => Promise<ManageResult>;
   statusNote: (item: T) => string;
   remove: (id: string) => Promise<ManageResult>;
@@ -79,9 +80,7 @@ export function ManageOverlays<T extends Managed>({
       () => save(current, data),
       current ? `${name} disimpan.` : `${name} ditambahkan, masih nonaktif.`
     );
-    if (!done) return;
-    onClose();
-    onSaved?.(current, data);
+    if (done) onClose();
   }
 
   async function handleConfirm() {
@@ -112,9 +111,9 @@ export function ManageOverlays<T extends Managed>({
         open={item !== null}
         onClose={onClose}
         busy={busy}
-        title={current ? current.name : `Tambah ${noun}`}
+        title={`${current ? "Ubah" : "Tambah"} ${noun}`}
         description={
-          current ? undefined : `${noun} dibuat nonaktif, jadi belum terlihat member.`
+          current ? current.name : `${noun} dibuat nonaktif, jadi belum terlihat member.`
         }
         footer={
           <>
@@ -155,6 +154,7 @@ export function ManageOverlays<T extends Managed>({
             {form(current)}
           </form>
         )}
+        {current && extra?.(current)}
         {current && !current.isActive && (
           <div className="mt-4 border-t border-[var(--line)] pt-4">
             {current.canDelete ? (
