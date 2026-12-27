@@ -423,17 +423,26 @@ export function MemberTxSplineChart({
   avgTx: number;
   peakBucketKey?: string;
 }) {
-  const gradId = useId();
+  const dotsId = useId();
 
   return (
     <div className="h-[220px] sm:h-[260px] w-full min-w-0">
       <ResponsiveContainer width="100%" height="100%" minWidth={0}>
         <AreaChart data={data} margin={{ top: 18, right: 16, left: 0, bottom: 0 }}>
           <defs>
-            <linearGradient id={gradId} x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor="var(--chart)" stopOpacity={0.28} />
-              <stop offset="100%" stopColor="var(--chart)" stopOpacity={0} />
-            </linearGradient>
+            {/* Gradasi titik: satu kolom setinggi grafik, titiknya mengecil ke bawah */}
+            <pattern id={dotsId} width={8} height={264} patternUnits="userSpaceOnUse">
+              {Array.from({ length: 33 }, (_, i) => (
+                <circle
+                  key={i}
+                  cx={4}
+                  cy={4 + i * 8}
+                  r={(2.6 * (1 - i / 34)).toFixed(2)}
+                  fill="var(--chart)"
+                  fillOpacity={0.45}
+                />
+              ))}
+            </pattern>
           </defs>
           <CartesianGrid strokeDasharray="4 5" vertical={false} stroke="var(--line)" />
           <XAxis
@@ -465,7 +474,8 @@ export function MemberTxSplineChart({
             dataKey="transaksi"
             stroke="var(--chart)"
             strokeWidth={3}
-            fill={`url(#${gradId})`}
+            fill={`url(#${dotsId})`}
+            fillOpacity={1}
             dot={(props) => {
               const { cx, cy, payload } = props as {
                 cx?: number;

@@ -306,7 +306,7 @@ export function OutletRankingDetail({
     <DetailList
       title="Peringkat Outlet"
       description={`${ranked[0]?.monthLabel ?? "Bulan ini"} · dihitung per bulan, tidak mengikuti periode`}
-      menu={{ href: link("/admin/outlet", { tab: "outlet" }), label: "Brand & outlet" }}
+      menu={{ href: link("/admin/outlet"), label: "Brand & outlet" }}
       onBack={onBack}
       paging={paging}
       searchLabel="Cari outlet atau Brand"

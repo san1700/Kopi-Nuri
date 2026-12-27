@@ -19,6 +19,10 @@ import { Overlay, btnPrimary, btnSecondary } from "@/components/ui/overlay";
 
 export const cardClass =
   "bg-[var(--card)] border border-[var(--line)] rounded-[20px] p-3.5 sm:px-5 sm:py-[18px] min-w-0 shadow-[var(--sh)]";
+/** Kartu dashboard berlekuk; sudut kanan atasnya diisi elemen .notch-corner (globals.css). */
+export const notchCardClass = "notch-card p-3.5 sm:px-5 sm:py-[18px]";
+/** Baris judul di samping lekuk. */
+export const notchHeaderClass = "pr-8 sm:pr-10";
 export const inputClass =
   "w-full min-w-0 min-h-[44px] rounded-[12px] border border-[var(--line)] bg-[var(--in)] px-3.5 text-[14px] font-normal text-[var(--ink)] focus:outline-none focus:border-[var(--brand)]";
 
@@ -26,6 +30,12 @@ export const SHIFT_LABEL: Record<string, string> = {
   PAGI: "Pagi",
   SIANG: "Siang",
   MALAM: "Malam",
+};
+/** Warna shift di batang dan titik keterangannya. */
+export const SHIFT_COLOR: Record<string, string> = {
+  PAGI: "bg-[#34D399]",
+  SIANG: "bg-[#FACC15]",
+  MALAM: "bg-[#FB7185]",
 };
 export const SHIFT_OPTIONS = [
   { value: "PAGI", label: "Pagi (06.00–13.59)" },
@@ -494,7 +504,7 @@ export function BulkBar({
       aria-label="Aksi untuk data terpilih"
       className="fixed inset-x-3 bottom-[calc(72px+env(safe-area-inset-bottom))] z-[24] lg:inset-x-auto lg:bottom-7 lg:left-[calc(50%+130px)] lg:-translate-x-1/2"
     >
-      <div className="bulk-enter flex flex-wrap items-center gap-2 rounded-[18px] bg-[var(--side)] p-2 pl-4 text-white shadow-[0_16px_40px_rgba(16,51,31,0.35)]">
+      <div className="bulk-enter flex flex-wrap items-center gap-2 rounded-[18px] border border-white/10 bg-[var(--side)] p-2 pl-4 text-white shadow-[0_16px_40px_rgba(16,51,31,0.35)]">
         <span aria-live="polite" className="mr-auto text-[13.5px] font-semibold tabular-nums lg:mr-3">
           {label}
         </span>
@@ -504,7 +514,7 @@ export function BulkBar({
           onClick={onClear}
           aria-label={clearLabel}
           title={clearLabel}
-          className="grid size-10 place-items-center rounded-[12px] text-[#CFE3D5] cursor-pointer hover:bg-white/10 hover:text-white"
+          className="grid size-10 place-items-center rounded-[12px] text-[var(--side-ink)] cursor-pointer hover:bg-white/10 hover:text-white"
         >
           <X size={17} />
         </button>

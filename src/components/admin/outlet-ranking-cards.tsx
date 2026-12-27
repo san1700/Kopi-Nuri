@@ -2,6 +2,7 @@
 
 import type { ReactNode } from "react";
 import { Award, CalendarCheck2, UserPlus } from "lucide-react";
+import { notchCardClass, notchHeaderClass } from "@/components/ui/data-tools";
 import { InfoTip } from "@/components/ui/info-tip";
 import type { OutletMonthlyRanking, OutletRankingTier } from "@/lib/outlet-ranking";
 import { computeStackedScoreSegments, partitionOutletRankings } from "@/lib/outlet-ranking-summary";
@@ -79,33 +80,28 @@ export function SmOutletRankingCard({
     <section
       id="peringkat-outlet"
       aria-label="Peringkat Outlet Bulanan"
-      className="flex h-full scroll-mt-24 flex-col justify-between gap-4 rounded-[20px] border border-[var(--line)] bg-[var(--card)] p-3.5 shadow-[var(--sh)] sm:px-5 sm:py-[18px]"
+      className={`${notchCardClass} notch-card-folder notch-card-tier flex h-full scroll-mt-24 flex-col justify-between gap-4`}
     >
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <div className="flex items-center gap-2">
-            <Award size={17} className="shrink-0 text-[var(--brand)]" aria-hidden="true" />
             <h2 className="text-[15.5px] font-bold tracking-[-0.015em]">Peringkat Outlet</h2>
             <InfoTip label="Peringkat Outlet">
               Putih 0–99, Silver 100–149, Gold 150. Skor dihitung ulang setiap awal bulan.
             </InfoTip>
           </div>
-          <p className="mt-0.5 text-[12.5px] text-[var(--mut)]">
+          <p className="mt-0.5 text-[12.5px] text-[var(--mut)] lg:max-xl:max-w-[130px]">
             {showName && `${ranking.branchName} · `}
             {ranking.monthLabel}
           </p>
         </div>
-        <OutletTierBadge tier={ranking.tier} size="lg" />
+        <div className="notch-side flex shrink-0 items-center">
+          <OutletTierBadge tier={ranking.tier} size="lg" />
+        </div>
       </div>
 
-      <div>
-        <p className="mb-2 flex flex-wrap items-baseline gap-x-2">
-          <strong className="text-[30px] font-bold leading-none tracking-[-0.03em] tabular-nums">
-            {totalScore}
-          </strong>
-          <span className="text-[13px] text-[var(--mut)]">dari {ranking.maxTotalScore} skor</span>
-        </p>
-        <StackedOutletScoreBar item={ranking} />
+      <div className="text-center">
+        <ScoreArc item={ranking} />
         <p className="mt-2 text-[13px] font-semibold">{nextTierHint}</p>
       </div>
 
@@ -148,6 +144,63 @@ export function SmOutletRankingCard({
         </div>
       </dl>
     </section>
+  );
+}
+
+const ARC_COLUMNS = 30;
+const ARC_ROWS = [
+  { radius: 104, dot: 3.9 },
+  { radius: 93, dot: 2.9 },
+  { radius: 84, dot: 2 },
+];
+
+/** Busur titik 0–150: hijau dari Hari Hijau, kuning dari member baru. Satu kolom bernilai 5 skor. */
+function ScoreArc({ item }: { item: OutletMonthlyRanking }) {
+  const perColumn = item.maxTotalScore / ARC_COLUMNS;
+  const point = (score: number, radius: number) => {
+    const angle = (score / item.maxTotalScore) * Math.PI;
+    return {
+      x: (125 - Math.cos(angle) * radius).toFixed(1),
+      y: (114 - Math.sin(angle) * radius).toFixed(1),
+    };
+  };
+  const silver = point(100, 113);
+  return (
+    <div className="relative mx-auto max-w-[270px]">
+      <svg
+        viewBox="0 0 250 120"
+        role="img"
+        aria-label={`Total skor ${item.branchName}: ${item.totalScore} dari ${item.maxTotalScore} (Hari hijau ${item.repeatScore}, Member baru ${item.newMemberScore})`}
+        className="block w-full"
+      >
+        {Array.from({ length: ARC_COLUMNS }, (_, i) => {
+          const start = i * perColumn;
+          const color =
+            start < item.repeatScore
+              ? "var(--brand)"
+              : start < item.totalScore
+                ? "var(--warn)"
+                : "var(--line)";
+          return (
+            <g key={i} fill={color}>
+              {ARC_ROWS.map(({ radius, dot }) => {
+                const { x, y } = point(start + perColumn / 2, radius);
+                return <circle key={radius} cx={x} cy={y} r={dot} />;
+              })}
+            </g>
+          );
+        })}
+        <text x={silver.x} y={silver.y} dx={3} dy={2} fontSize={10.5} fill="var(--mut)">
+          Silver
+        </text>
+      </svg>
+      <p aria-hidden="true" className="absolute inset-x-0 bottom-0">
+        <strong className="block text-[38px] font-bold leading-none tracking-[-0.03em] tabular-nums">
+          {item.totalScore}
+        </strong>
+        <span className="text-[12.5px] text-[var(--mut)]">dari {item.maxTotalScore} skor</span>
+      </p>
+    </div>
   );
 }
 
@@ -203,6 +256,7 @@ export function GmOutletRankingCard({
 }: {
   /** Outlet aktif, skor tertinggi dulu. */
   ranked: OutletMonthlyRanking[];
+  /** Tombol di lekuk kartu yang membuka daftar lengkap. */
   more: ReactNode;
   onOpen: (brandId: string, branchId: string) => void;
 }) {
@@ -240,30 +294,28 @@ export function GmOutletRankingCard({
   return (
     <section
       aria-label="Peringkat Outlet"
-      className="h-full rounded-[20px] border border-[var(--line)] bg-[var(--card)] p-3.5 shadow-[var(--sh)] sm:px-5 sm:py-[18px]"
+      className={`${notchCardClass} h-full`}
     >
-      <div className="mb-1.5 flex flex-wrap items-start justify-between gap-2">
-        <div className="min-w-0">
-          <div className="flex items-center gap-2">
-            <Award size={17} className="shrink-0 text-[var(--brand)]" aria-hidden="true" />
-            <h2 className="text-[15.5px] font-bold tracking-[-0.015em]">Peringkat Outlet</h2>
-            <InfoTip label="Peringkat Outlet">
-              Putih 0–99, Silver 100–149, Gold 150. Skor dari Hari Hijau (hijau) dan member baru
-              (kuning), dihitung ulang setiap awal bulan. Tidak mengikuti periode.
-            </InfoTip>
-          </div>
-          <p className="mt-0.5 text-[12.5px] text-[var(--mut)] tabular-nums">
-            {[
-              ranked[0]?.monthLabel,
-              ...(["Gold", "Silver", "Putih"] as const).map(
-                (tier) => `${tier} ${activeTierCounts[tier]}`
-              ),
-            ]
-              .filter(Boolean)
-              .join(" · ")}
-          </p>
+      {more}
+      <div className={`mb-1.5 ${notchHeaderClass}`}>
+        <div className="flex items-center gap-2">
+          <Award size={17} className="shrink-0 text-[var(--brand)]" aria-hidden="true" />
+          <h2 className="text-[15.5px] font-bold tracking-[-0.015em]">Peringkat Outlet</h2>
+          <InfoTip label="Peringkat Outlet">
+            Putih 0–99, Silver 100–149, Gold 150. Skor dari Hari Hijau (hijau) dan member baru
+            (kuning), dihitung ulang setiap awal bulan. Tidak mengikuti periode.
+          </InfoTip>
         </div>
-        {more}
+        <p className="mt-0.5 text-[12.5px] text-[var(--mut)] tabular-nums">
+          {[
+            ranked[0]?.monthLabel,
+            ...(["Gold", "Silver", "Putih"] as const).map(
+              (tier) => `${tier} ${activeTierCounts[tier]}`
+            ),
+          ]
+            .filter(Boolean)
+            .join(" · ")}
+        </p>
       </div>
       {ranked.length === 0 ? (
         <p className="py-6 text-center text-[13px] text-[var(--mut)]">Belum ada outlet aktif.</p>

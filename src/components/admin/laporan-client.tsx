@@ -2,7 +2,7 @@
 
 import { useEffect, useState, type ReactNode } from "react";
 import type { Shift, VoucherStatus } from "@prisma/client";
-import { Ban, Download, FileSpreadsheet, Gift, RefreshCw, WalletCards } from "lucide-react";
+import { Ban, Banknote, Download, FileSpreadsheet, Gift, RefreshCw, WalletCards } from "lucide-react";
 import { toast } from "sonner";
 import {
   getReportRedemptions,
@@ -22,7 +22,7 @@ import type {
 import { formatPhoneDisplay } from "@/lib/phone";
 import { BUNDLE_SLOT_LABELS } from "@/lib/reward-tiers";
 import { useGmScope } from "@/components/admin/gm-scope";
-import { RepeatVisitAlertBanner } from "@/components/admin/repeat-visit-banner";
+import { RepeatVisitCard } from "@/components/admin/repeat-visit-card";
 import {
   BulkBar,
   CheckGroup,
@@ -36,6 +36,7 @@ import {
   PeriodChip,
   PeriodFields,
   RowCheckbox,
+  SHIFT_COLOR,
   SHIFT_LABEL,
   SHIFT_OPTIONS,
   SearchBox,
@@ -44,6 +45,7 @@ import {
   bulkBtn,
   cardClass,
   inputClass,
+  notchHeaderClass,
   orderedPeriod,
   periodLabel,
   toggled,
@@ -318,6 +320,8 @@ export function LaporanClient({
       description="Ubah pencarian, filter, atau periodenya."
     />
   );
+  // Target per outlet, jadi hanya saat GM memilih satu outlet
+  const showTarget = Boolean(branchId && (summary.data?.repeatVisit || summary.loading));
   const exportCount = exportMode === "selected" ? selected.size : totalCount;
 
   return (
@@ -338,14 +342,21 @@ export function LaporanClient({
         />
       </div>
 
-      {summary.data?.repeatVisit && <RepeatVisitAlertBanner report={summary.data.repeatVisit} />}
-
-      <ShiftRecap
-        kind={kind}
-        summary={summary.data}
-        loading={summary.loading}
-        period={periodLabel(filter)}
-      />
+      <div className="grid gap-3 sm:gap-4 lg:grid-cols-12">
+        <ShiftRecap
+          kind={kind}
+          summary={summary.data}
+          loading={summary.loading}
+          period={periodLabel(filter)}
+          className={showTarget ? "lg:col-span-7" : "lg:col-span-12"}
+        />
+        {showTarget && (
+          <RepeatVisitCard
+            report={summary.data?.repeatVisit ?? null}
+            className="lg:col-span-5"
+          />
+        )}
+      </div>
 
       <div className={`${cardClass} mt-4`}>
         <div className="flex items-center gap-2 sm:flex-wrap sm:gap-2.5">
@@ -630,67 +641,81 @@ function ShiftRecap({
   summary,
   loading,
   period,
+  className,
 }: {
   kind: Kind;
   summary: ReportSummary | null;
   loading: boolean;
   period: string;
+  className: string;
 }) {
-  const cells =
-    kind === "transactions"
-      ? (summary?.transactions ?? []).map((s) => ({
-          key: s.shift as string,
-          label: SHIFT_LABEL[s.shift],
-          value: formatRupiah(s.amount),
-          sub: `${s.count.toLocaleString("id-ID")} transaksi · ${s.points.toLocaleString("id-ID")} poin`,
-        }))
-      : (summary?.redemptions ?? [])
-          .filter((s) => s.shift || s.count > 0)
-          .map((s) => ({
-            key: s.shift ?? "UNUSED",
-            label: s.shift ? SHIFT_LABEL[s.shift] : "Belum dipakai",
-            value: `${s.count.toLocaleString("id-ID")} voucher`,
-            sub: `${s.points.toLocaleString("id-ID")} poin`,
-          }));
-  const total =
-    kind === "transactions"
-      ? formatRupiah((summary?.transactions ?? []).reduce((n, s) => n + s.amount, 0))
-      : `${(summary?.redemptions ?? []).reduce((n, s) => n + s.count, 0).toLocaleString("id-ID")} voucher`;
+  const isSales = kind === "transactions";
+  const count = (n: number) => `${n.toLocaleString("id-ID")} ${isSales ? "transaksi" : "voucher"}`;
+  const points = (n: number) => `${n.toLocaleString("id-ID")} poin`;
+  const rows = isSales
+    ? (summary?.transactions ?? []).map((s) => ({ ...s, value: s.amount }))
+    : (summary?.redemptions ?? [])
+        .filter((s) => s.shift || s.count > 0)
+        .map((s) => ({ ...s, value: s.count }));
+  const sum = (key: "value" | "count" | "points") => rows.reduce((n, s) => n + s[key], 0);
+  const color = (shift: Shift | null) => (shift ? SHIFT_COLOR[shift] : "bg-white/60");
 
   return (
     <section
       aria-label="Rekap per shift"
       aria-busy={loading}
-      className={`${cardClass} transition-opacity ${loading ? "opacity-60" : ""}`}
+      className={`notch-card notch-card-hero flex flex-col justify-between gap-6 p-4 text-white transition-opacity sm:p-5 ${
+        loading ? "opacity-60" : ""
+      } ${className}`}
     >
-      <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-        <h2 className="text-[14px] font-semibold text-[var(--mut)]">
-          {kind === "transactions" ? "Omzet" : "Penukaran"} · {period}
+      <span aria-hidden="true" className="notch-corner">
+        {isSales ? <Banknote size={18} /> : <Gift size={18} />}
+      </span>
+      <div className={notchHeaderClass}>
+        <h2 className="text-[13.5px] font-medium text-[#D5EAD9]">
+          {isSales ? "Omzet" : "Penukaran"} · {period}
         </h2>
-        <b className="text-[22px] font-bold tracking-[-0.025em] tabular-nums">
-          {summary ? total : "–"}
-        </b>
+        <strong className="mt-1 block text-[28px] font-bold leading-tight tracking-[-0.03em] tabular-nums sm:text-[34px]">
+          {!summary ? "–" : isSales ? formatRupiah(sum("value")) : count(sum("count"))}
+        </strong>
+        <p className="mt-1 text-[13px] text-[#D5EAD9] tabular-nums">
+          {isSales && `${count(sum("count"))} · `}
+          {points(sum("points"))}
+        </p>
       </div>
-      <dl
-        className={`mt-3 divide-y divide-[var(--line)] border-t border-[var(--line)] sm:grid sm:divide-x sm:divide-y-0 ${
-          cells.length === 4 ? "sm:grid-cols-4" : "sm:grid-cols-3"
-        }`}
-      >
-        {cells.map((cell) => (
-          <div
-            key={cell.key}
-            className="flex min-w-0 items-center justify-between gap-3 py-2.5 sm:block sm:px-4 sm:pb-0 sm:pt-3 sm:first:pl-0"
-          >
-            <dt className="text-[13px] text-[var(--mut)]">{cell.label}</dt>
-            <dd className="min-w-0 text-right sm:text-left">
-              <b className="block truncate text-[15.5px] tabular-nums sm:text-[18px]">
-                {cell.value}
-              </b>
-              <span className="text-[12px] text-[var(--mut)] tabular-nums">{cell.sub}</span>
-            </dd>
-          </div>
-        ))}
-      </dl>
+      <div>
+        <div aria-hidden="true" className="flex h-2.5 overflow-hidden rounded-full bg-white/15">
+          {rows.map((s) => (
+            <span key={s.shift} className={color(s.shift)} style={{ flex: `${s.value} 0 0` }} />
+          ))}
+        </div>
+        <dl
+          className={`mt-3 grid min-h-[62px] gap-x-3 gap-y-2.5 ${
+            rows.length === 4 ? "grid-cols-2 sm:grid-cols-4 lg:max-xl:grid-cols-2" : "grid-cols-3"
+          }`}
+        >
+          {rows.map((s) => (
+            <div key={s.shift} className="min-w-0">
+              <dt className="flex items-center gap-1.5 text-[12.5px] text-[#D5EAD9]">
+                <span aria-hidden="true" className={`size-2 shrink-0 rounded-full ${color(s.shift)}`} />
+                {s.shift ? SHIFT_LABEL[s.shift] : "Belum dipakai"}
+              </dt>
+              <dd className="mt-0.5 text-[14px] font-bold tabular-nums sm:text-[16px]">
+                {isSales ? formatRupiah(s.value) : count(s.count)}
+                <span className="block text-[12px] font-normal text-[#D5EAD9]">
+                  {isSales && (
+                    <>
+                      {count(s.count)}
+                      <span className="max-sm:hidden"> · </span>
+                    </>
+                  )}
+                  <span className="max-sm:block">{points(s.points)}</span>
+                </span>
+              </dd>
+            </div>
+          ))}
+        </dl>
+      </div>
     </section>
   );
 }

@@ -3,11 +3,13 @@
 import { useLayoutEffect, useRef, useState, useTransition, type ReactNode } from "react";
 import Link from "next/link";
 import {
+  ArrowUpRight,
   ChevronRight,
   Coins,
   Gift,
   History,
   MessageCircle,
+  Hourglass,
   Store,
   Ticket,
   TrendingDown,
@@ -15,7 +17,6 @@ import {
   Trophy,
   UserCheck,
   UserPlus,
-  Users,
 } from "lucide-react";
 import {
   HorizontalStackedBar,
@@ -56,7 +57,7 @@ import {
   type RecentActivityItem,
 } from "@/components/admin/recent-activities-card";
 import type { TopMemberItem } from "@/components/admin/top-members-card";
-import { DetailRow, cardClass } from "@/components/ui/data-tools";
+import { DetailRow, SHIFT_COLOR, notchCardClass, notchHeaderClass } from "@/components/ui/data-tools";
 import { InfoTip } from "@/components/ui/info-tip";
 import { EmptyState, LevelMemberBadge, PageHeader } from "@/components/ui/kopi-ui";
 import { Overlay, btnPrimary, btnSecondary, useLast } from "@/components/ui/overlay";
@@ -166,9 +167,9 @@ export interface DashboardData {
 }
 
 const SHIFTS = [
-  { key: "PAGI", label: "Pagi", color: "bg-[#34D399]" },
-  { key: "SIANG", label: "Siang", color: "bg-[#FACC15]" },
-  { key: "MALAM", label: "Malam", color: "bg-[#FB7185]" },
+  { key: "PAGI", label: "Pagi", color: SHIFT_COLOR.PAGI },
+  { key: "SIANG", label: "Siang", color: SHIFT_COLOR.SIANG },
+  { key: "MALAM", label: "Malam", color: SHIFT_COLOR.MALAM },
 ] as const;
 
 const CHART_TITLE = {
@@ -190,6 +191,7 @@ export function DashboardClient({ data }: { data: DashboardData }) {
   const dates = periodDates(period);
 
   const peak = Math.max(0, ...chartPoints.map((p) => p.transaksi));
+  const peakPoint = peak > 0 ? chartPoints.find((p) => p.transaksi === peak) : undefined;
   const waiting = data.waitingVouchers;
 
   const oneOutlet = data.scope.branchId !== "ALL";
@@ -253,9 +255,10 @@ export function DashboardClient({ data }: { data: DashboardData }) {
         setView(next);
       }}
       aria-label={`Lihat semua ${label}`}
-      className="rounded text-[13px] font-semibold text-[var(--brand)] cursor-pointer hover:underline"
+      title="Lihat semua"
+      className="notch-corner"
     >
-      Semua
+      <ArrowUpRight size={18} aria-hidden="true" />
     </button>
   );
 
@@ -283,14 +286,17 @@ export function DashboardClient({ data }: { data: DashboardData }) {
 
       {idle ? (
         <div className="grid gap-3 sm:gap-4 lg:grid-cols-12">
-          <section className={`${cardClass} lg:col-span-12`}>
+          <section className={`${notchCardClass} lg:col-span-12`}>
+            <CornerIcon>
+              <Store size={18} />
+            </CornerIcon>
             <EmptyState
-              icon={<Store size={24} />}
+              icon={<Hourglass size={24} />}
               title={`${scoped.name} ${gm?.outlet ? "belum aktif" : "belum rilis"}`}
               description="Belum ada member atau transaksi. Angkanya terisi setelah mulai beroperasi."
               action={
                 <Link
-                  href={link("/admin/outlet", gm?.outlet ? { tab: "outlet" } : undefined)}
+                  href={link("/admin/outlet")}
                   className={btnPrimary}
                 >
                   Buka Brand & outlet
@@ -310,8 +316,9 @@ export function DashboardClient({ data }: { data: DashboardData }) {
       ) : (
         <div className="grid gap-3 sm:gap-4 lg:grid-cols-12">
           {/* Transaksi periode ini */}
-          <section className="flex min-w-0 flex-col justify-between gap-5 rounded-[20px] bg-gradient-to-br from-[#0D3B22] via-[#124628] to-[#1B6638] p-4 text-white shadow-[var(--sh)] sm:p-5 lg:col-span-7">
-            <div>
+          <section className="notch-card notch-card-hero flex flex-col justify-between gap-5 p-4 text-white sm:p-5 lg:col-span-7">
+            <MoreLink href={link("/admin/laporan")} label="Buka laporan" />
+            <div className={notchHeaderClass}>
               <h2 className="text-[13.5px] font-medium text-[#D5EAD9]">
                 Belanja member · {period.label}
               </h2>
@@ -361,8 +368,6 @@ export function DashboardClient({ data }: { data: DashboardData }) {
           {/* Empat angka */}
           <dl className="grid min-w-0 grid-cols-2 gap-3 sm:gap-4 lg:col-span-5">
             <Stat
-              icon={<Users size={18} />}
-              tone="bg-[#A7F3D0] text-[#065F46]"
               label="Total member"
               value={num(kpis.totalMembers)}
               note={
@@ -381,7 +386,6 @@ export function DashboardClient({ data }: { data: DashboardData }) {
             />
             <Stat
               icon={<UserPlus size={18} />}
-              tone="bg-[#FDE68A] text-[#713F12]"
               label="Member baru"
               value={
                 <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
@@ -394,7 +398,6 @@ export function DashboardClient({ data }: { data: DashboardData }) {
             />
             <Stat
               icon={<Coins size={18} />}
-              tone="bg-[#BAE6FD] text-[#075985]"
               label="Poin beredar"
               value={num(kpis.pointsCirculating)}
               note="Belum ditukar"
@@ -409,7 +412,6 @@ export function DashboardClient({ data }: { data: DashboardData }) {
             />
             <Stat
               icon={<Gift size={18} />}
-              tone="bg-[#DDD6FE] text-[#5B21B6]"
               label="Poin ditukar"
               value={num(kpis.pointsRedeemed)}
               note={period.label}
@@ -428,23 +430,29 @@ export function DashboardClient({ data }: { data: DashboardData }) {
           {comparison}
 
           {/* Grafik */}
-          <section className={`${cardClass} lg:col-span-7`}>
-            <div className="mb-2 flex flex-wrap items-baseline justify-between gap-2">
+          <section className={`${notchCardClass} notch-card-folder [--tab:180px] lg:col-span-7`}>
+            <div className="mb-4">
               <CardTitle>{CHART_TITLE[period.granularity]}</CardTitle>
-              <span className="flex items-center gap-2 text-[12.5px] text-[var(--mut)] tabular-nums">
-                <span
-                  aria-hidden="true"
-                  className="w-4 border-t-2 border-dashed border-[var(--olive)]"
-                />
-                Rata-rata {(data.avgTxPerBucket ?? 0).toLocaleString("id-ID")}
-              </span>
+              <p className="notch-side flex items-center gap-4 text-[12.5px] text-[var(--mut)] tabular-nums max-sm:mt-1 sm:pr-1">
+                {peakPoint && (
+                  <span className="flex items-center gap-1.5 lg:max-xl:hidden">
+                    <span aria-hidden="true" className="size-2 rounded-full bg-[#F2506A]" />
+                    Puncak {peakPoint.label}
+                  </span>
+                )}
+                <span className="flex items-center gap-2">
+                  <span
+                    aria-hidden="true"
+                    className="w-4 border-t-2 border-dashed border-[var(--olive)]"
+                  />
+                  Rata-rata {(data.avgTxPerBucket ?? 0).toLocaleString("id-ID")}
+                </span>
+              </p>
             </div>
             <MemberTxSplineChart
               data={chartPoints}
               avgTx={data.avgTxPerBucket ?? 0}
-              peakBucketKey={
-                peak > 0 ? chartPoints.find((p) => p.transaksi === peak)?.bucketKey : undefined
-              }
+              peakBucketKey={peakPoint?.bucketKey}
             />
           </section>
 
@@ -466,16 +474,8 @@ export function DashboardClient({ data }: { data: DashboardData }) {
               icon={<Ticket size={17} />}
               title="Voucher menunggu"
               info="Voucher yang sudah dibuat member tetapi belum diambil di outlet, dari yang paling lama. ACC dilakukan kasir lewat Scan voucher."
-              aside={
-                waiting.total > 0 && (
-                  <span className="flex items-center gap-2.5">
-                    <span className="rounded-full bg-[#FDE68A] px-2.5 py-0.5 text-[12.5px] font-bold text-[#713F12] tabular-nums">
-                      {num(waiting.total)}
-                    </span>
-                    {more("voucher", "voucher menunggu")}
-                  </span>
-                )
-              }
+              more={waiting.total > 0 && more("voucher", "voucher menunggu")}
+              badge={waiting.total}
               empty="Tidak ada voucher yang menunggu."
               count={waiting.items.length}
             >
@@ -496,7 +496,7 @@ export function DashboardClient({ data }: { data: DashboardData }) {
               icon={<UserCheck size={17} />}
               title="SM teratas"
               info="Diurutkan dari skor Peringkat Outlet bulan ini, lalu jumlah transaksi pada periode yang dipilih."
-              aside={data.topStoreManagers.length > 0 && more("sm", "SM")}
+              more={data.topStoreManagers.length > 0 && more("sm", "SM")}
               empty="Belum ada akun SM aktif."
               count={data.topStoreManagers.length}
             >
@@ -523,7 +523,7 @@ export function DashboardClient({ data }: { data: DashboardData }) {
             icon={<Trophy size={17} />}
             title="Member teratas"
             info="Diurutkan dari Perolehan Poin, yaitu semua poin yang pernah dikumpulkan. Menukar poin tidak menurunkan urutan."
-            aside={topMembers.length > 0 && more("member", "member teratas")}
+            more={topMembers.length > 0 && more("member", "member teratas")}
             empty="Belum ada member yang mengumpulkan poin."
             count={topMembers.length}
           >
@@ -544,7 +544,7 @@ export function DashboardClient({ data }: { data: DashboardData }) {
           <ListCard
             icon={<History size={17} />}
             title="Aktivitas terakhir"
-            aside={recentActivities.length > 0 && more("aktivitas", "aktivitas")}
+            more={recentActivities.length > 0 && more("aktivitas", "aktivitas")}
             empty="Belum ada aktivitas poin."
             count={recentActivities.length}
           >
@@ -569,10 +569,7 @@ export function DashboardClient({ data }: { data: DashboardData }) {
             })}
           </ListCard>
 
-          <WhatsappCard
-            data={data}
-            more={gm && <MoreLink href={link("/admin/whatsapp")}>Detail</MoreLink>}
-          />
+          <WhatsappCard data={data} href={gm ? link("/admin/whatsapp") : undefined} />
         </div>
       )}
 
@@ -617,7 +614,7 @@ function CardTitle({ icon, children }: { icon?: ReactNode; children: ReactNode }
   return (
     <h2 className="flex min-w-0 items-center gap-2 text-[15.5px] font-bold tracking-[-0.015em]">
       {icon && (
-        <span aria-hidden="true" className="shrink-0 text-[var(--brand)]">
+        <span aria-hidden="true" className="shrink-0 text-[var(--brand)] lg:max-xl:hidden">
           {icon}
         </span>
       )}
@@ -650,12 +647,14 @@ const WA_STATUS = [
   { key: "failed", label: "Gagal", color: "bg-[#FB7185]" },
 ] as const;
 
-function WhatsappCard({ data, more }: { data: DashboardData; more: ReactNode }) {
+function WhatsappCard({ data, href }: { data: DashboardData; href?: string }) {
   const { waThisMonth: month, waThisWeek: week } = data;
   const weekTotal = week.sent + week.skipped + week.failed;
   return (
-    <section className={`${cardClass} lg:col-span-12`}>
-      <div className="flex flex-wrap items-center justify-between gap-x-8 gap-y-3">
+    <section
+      className={`${notchCardClass} notch-card-bubble flex items-center gap-4 pl-7 sm:pl-8 lg:col-span-12`}
+    >
+      <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-8 gap-y-3">
         <div className="flex items-center gap-2">
           <CardTitle icon={<MessageCircle size={17} />}>WhatsApp bulan ini</CardTitle>
           <InfoTip label="WhatsApp bulan ini">
@@ -664,7 +663,6 @@ function WhatsappCard({ data, more }: { data: DashboardData; more: ReactNode }) 
             perkiraan tarif resmi Meta, Rp586 per pesan terkirim. Pesan simulasi tidak dikirim dan
             tidak dikenai biaya.
           </InfoTip>
-          {more}
         </div>
         <dl className="flex flex-wrap gap-x-8 gap-y-2 text-[13px] max-sm:w-full max-sm:justify-between">
           {[
@@ -688,52 +686,75 @@ function WhatsappCard({ data, more }: { data: DashboardData; more: ReactNode }) 
             </div>
           ))}
         </dl>
+        <div
+          className={`flex flex-wrap items-center gap-x-5 gap-y-2 text-[12.5px] text-[var(--mut)] ${
+            weekTotal > 0 ? "w-full" : "sm:ml-auto"
+          }`}
+        >
+          <span>7 hari terakhir</span>
+          {weekTotal === 0 ? (
+            <span>Belum ada pengiriman</span>
+          ) : (
+            <>
+              <div className="min-w-[160px] flex-1">
+                <HorizontalStackedBar
+                  segments={WA_STATUS.map((s) => ({
+                    key: s.key,
+                    label: s.label,
+                    value: week[s.key],
+                    colorClass: s.color,
+                    dotClass: s.color,
+                  }))}
+                  heightClass="h-2"
+                  ariaLabel="Status pesan WhatsApp 7 hari terakhir: terkirim, simulasi, gagal"
+                />
+              </div>
+              <ul className="flex flex-wrap gap-x-4 gap-y-1">
+                {WA_STATUS.map((s) => (
+                  <li key={s.key} className="flex items-center gap-1.5 tabular-nums">
+                    <span aria-hidden="true" className={`size-2 rounded-full ${s.color}`} />
+                    {s.label} <b className="text-[var(--ink)]">{num(week[s.key])}</b>
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
+        </div>
       </div>
-      <div className="mt-3 flex flex-wrap items-center gap-x-5 gap-y-2 border-t border-[var(--line)] pt-3 text-[12.5px] text-[var(--mut)]">
-        <span>7 hari terakhir</span>
-        {weekTotal === 0 ? (
-          <span>Belum ada pengiriman</span>
-        ) : (
-          <>
-            <div className="min-w-[160px] flex-1">
-              <HorizontalStackedBar
-                segments={WA_STATUS.map((s) => ({
-                  key: s.key,
-                  label: s.label,
-                  value: week[s.key],
-                  colorClass: s.color,
-                  dotClass: s.color,
-                }))}
-                heightClass="h-2"
-                ariaLabel="Status pesan WhatsApp 7 hari terakhir: terkirim, simulasi, gagal"
-              />
-            </div>
-            <ul className="flex flex-wrap gap-x-4 gap-y-1">
-              {WA_STATUS.map((s) => (
-                <li key={s.key} className="flex items-center gap-1.5 tabular-nums">
-                  <span aria-hidden="true" className={`size-2 rounded-full ${s.color}`} />
-                  {s.label} <b className="text-[var(--ink)]">{num(week[s.key])}</b>
-                </li>
-              ))}
-            </ul>
-          </>
-        )}
-      </div>
+      {href && (
+        <Link
+          href={href}
+          aria-label="Buka WhatsApp"
+          title="Buka WhatsApp"
+          className="grid size-10 shrink-0 place-items-center rounded-full bg-[var(--mint)] text-[var(--brand)] hover:bg-[var(--btn)] hover:text-white"
+        >
+          <ArrowUpRight size={18} aria-hidden="true" />
+        </Link>
+      )}
     </section>
   );
 }
 
-function MoreLink({ href, children }: { href: string; children: ReactNode }) {
+/** Ikon di lekuk kartu yang tidak membuka halaman lain. */
+function CornerIcon({ children }: { children: ReactNode }) {
   return (
-    <Link href={href} className="text-[13px] font-semibold text-[var(--brand)] hover:underline">
+    <span aria-hidden="true" className="notch-corner">
       {children}
+    </span>
+  );
+}
+
+/** Panah di lekuk kartu. */
+function MoreLink({ href, label }: { href: string; label: string }) {
+  return (
+    <Link href={href} aria-label={label} title={label} className="notch-corner">
+      <ArrowUpRight size={18} aria-hidden="true" />
     </Link>
   );
 }
 
 function Stat({
   icon,
-  tone,
   label,
   value,
   note,
@@ -741,8 +762,8 @@ function Stat({
   href,
   visual,
 }: {
-  icon: ReactNode;
-  tone: string;
+  /** Diganti panah kalau kartunya tautan. */
+  icon?: ReactNode;
   label: string;
   value: ReactNode;
   note: string;
@@ -752,17 +773,14 @@ function Stat({
 }) {
   return (
     <div
-      className={`${cardClass} relative flex flex-col justify-between gap-3 ${
-        href ? "hover:border-[var(--brand)]" : ""
+      className={`${notchCardClass} notch-card-stat flex flex-col justify-between gap-6 ${
+        href ? "notch-link" : ""
       }`}
     >
-      <dt className="flex items-center gap-2.5 text-[13px] text-[var(--mut)]">
-        <span
-          aria-hidden="true"
-          className={`grid size-9 shrink-0 place-items-center rounded-[12px] ${tone}`}
-        >
-          {icon}
-        </span>
+      <dt
+        className={`flex items-start gap-1.5 text-[13px] text-[var(--mut)] ${notchHeaderClass}`}
+      >
+        <CornerIcon>{href ? <ArrowUpRight size={18} /> : icon}</CornerIcon>
         <span className="min-w-0 leading-tight">
           {href ? (
             <Link href={href} className="after:absolute after:inset-0 after:rounded-[20px]">
@@ -773,7 +791,7 @@ function Stat({
           )}
         </span>
         {info && (
-          <span className="ml-auto leading-none">
+          <span className="-mt-0.5 leading-none">
             <InfoTip label={label}>{info}</InfoTip>
           </span>
         )}
@@ -795,7 +813,8 @@ function ListCard({
   icon,
   title,
   info,
-  aside,
+  more,
+  badge = 0,
   empty,
   count,
   children,
@@ -803,17 +822,24 @@ function ListCard({
   icon: ReactNode;
   title: string;
   info?: string;
-  aside?: ReactNode;
+  /** Tombol di lekuk; tanpa ini lekuknya diisi ikon kartu. */
+  more?: ReactNode;
+  badge?: number;
   empty: string;
   count: number;
   children: ReactNode;
 }) {
   return (
-    <section className={`${cardClass} lg:col-span-4`}>
-      <div className="mb-1.5 flex min-h-[24px] items-center gap-2">
-        <CardTitle icon={icon}>{title}</CardTitle>
+    <section className={`${notchCardClass} lg:col-span-4`}>
+      {more || <CornerIcon>{icon}</CornerIcon>}
+      <div className={`mb-1.5 flex min-h-[34px] items-center gap-2 ${notchHeaderClass}`}>
+        <CardTitle icon={more && icon}>{title}</CardTitle>
         {info && <InfoTip label={title}>{info}</InfoTip>}
-        <span className="ml-auto shrink-0">{aside}</span>
+        {badge > 0 && (
+          <span className="ml-auto shrink-0 rounded-full bg-[#FDE68A] px-2.5 py-0.5 text-[12.5px] font-bold text-[#713F12] tabular-nums">
+            {num(badge)}
+          </span>
+        )}
       </div>
       {count === 0 ? (
         <p className="py-6 text-center text-[13px] text-[var(--mut)]">{empty}</p>

@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { Store } from "lucide-react";
-import { SortHeader, cardClass } from "@/components/ui/data-tools";
+import { SortHeader, notchCardClass } from "@/components/ui/data-tools";
 import {
   DataTable,
   EmptyState,
@@ -121,7 +121,7 @@ export function GmComparisonCard({
     metric === "omzet" ? formatRupiah(o.omzet) : num(o[metric]);
 
   return (
-    <section className={`${cardClass} lg:col-span-12`}>
+    <section className={`${notchCardClass} notch-card-folder [--tab:260px] lg:col-span-12`}>
       <div className="mb-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
         <div className="min-w-0">
           <h2 className="text-[15.5px] font-bold tracking-[-0.015em]">Perbandingan {noun}</h2>
@@ -129,7 +129,7 @@ export function GmComparisonCard({
             {periodLabel} · {num(visible.length)} dari {num(items.length)} {noun}
           </p>
         </div>
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-2 max-sm:w-full">
+        <div className="notch-side flex items-center gap-x-4 gap-y-2 max-sm:w-full max-sm:flex-wrap">
           {!noneActive && (
             <SwitchToggle
               label="Hanya yang aktif"
