@@ -94,7 +94,7 @@ export default function RewardPage() {
         </>
       }
     >
-      <div className={`${memberCard} py-1`}>
+      <div className={(data ? shown.length === 0 : failed) ? "my-auto" : `${memberCard} py-1`}>
         {failed && !data ? (
           <LoadFailed onRetry={load} />
         ) : !data ? (

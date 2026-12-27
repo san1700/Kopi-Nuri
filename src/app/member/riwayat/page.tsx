@@ -90,7 +90,7 @@ export default function RiwayatPage() {
       title="Riwayat poin"
       bar={<Chips label="Jenis riwayat" options={FILTERS} value={filter} onChange={reload} />}
     >
-      <div className={memberCard}>
+      <div className={failed || entries?.length === 0 ? "my-auto" : memberCard}>
         {failed ? (
           <LoadFailed onRetry={() => reload(filter)} />
         ) : !entries ? (
