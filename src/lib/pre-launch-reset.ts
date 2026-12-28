@@ -516,6 +516,17 @@ function sortStaffAccounts(accounts: StaffAccountSummary[]): StaffAccountSummary
   });
 }
 
+function partitionStaffAccounts(accounts: StaffAccountSummary[]): {
+  gmAccounts: StaffAccountSummary[];
+  nonGmStaff: StaffAccountSummary[];
+} {
+  const sorted = sortStaffAccounts(accounts.map(sanitizeStaffAccount));
+  return {
+    gmAccounts: sorted.filter((account) => account.role === "GM"),
+    nonGmStaff: sorted.filter((account) => account.role !== "GM"),
+  };
+}
+
 export function sumOperationalDataCounts(counts: OperationalDataCounts): number {
   return (
     counts.memberChatMessages +
@@ -782,11 +793,9 @@ export async function inspectPreLaunchTarget(
   const inspectedAt = (options.now ? options.now() : new Date()).toISOString();
   const snapshot = await options.store.readInspectionCounts();
 
-  const sortedStaff = sortStaffAccounts(
-    snapshot.staffAccounts.map(sanitizeStaffAccount)
+  const { gmAccounts, nonGmStaff } = partitionStaffAccounts(
+    snapshot.staffAccounts
   );
-  const gmAccounts = sortedStaff.filter((account) => account.role === "GM");
-  const nonGmStaff = sortedStaff.filter((account) => account.role !== "GM");
 
   return {
     mode: "dry-run",
@@ -904,11 +913,9 @@ export async function createPreLaunchSnapshot(
     options.store.readOperationalSnapshotData(),
   ]);
 
-  const sortedStaff = sortStaffAccounts(
-    inspection.staffAccounts.map(sanitizeStaffAccount)
+  const { gmAccounts, nonGmStaff } = partitionStaffAccounts(
+    inspection.staffAccounts
   );
-  const gmAccounts = sortedStaff.filter((account) => account.role === "GM");
-  const nonGmStaff = sortedStaff.filter((account) => account.role !== "GM");
 
   const snapshot: PreLaunchSnapshotPayload = {
     schemaVersion: 1,
@@ -1084,8 +1091,8 @@ export async function executePreLaunchReset(
   }
 
   const preInspection = await options.store.readInspectionCounts();
-  const preGmAccounts = preInspection.staffAccounts.filter(
-    (account) => account.role === "GM"
+  const { gmAccounts: preGmAccounts } = partitionStaffAccounts(
+    preInspection.staffAccounts
   );
 
   if (preGmAccounts.length < 1) {
@@ -1106,15 +1113,10 @@ export async function executePreLaunchReset(
 
   const txResult = await options.store.runInTransaction(async (txStore) => {
     const beforeTx = await txStore.readInspectionCounts();
-    const beforeSortedStaff = sortStaffAccounts(
-      beforeTx.staffAccounts.map(sanitizeStaffAccount)
-    );
-    const beforeGmAccounts = beforeSortedStaff.filter(
-      (account) => account.role === "GM"
-    );
-    const beforeNonGmStaff = beforeSortedStaff.filter(
-      (account) => account.role !== "GM"
-    );
+    const {
+      gmAccounts: beforeGmAccounts,
+      nonGmStaff: beforeNonGmStaff,
+    } = partitionStaffAccounts(beforeTx.staffAccounts);
 
     if (beforeGmAccounts.length < 1) {
       throw new Error(
@@ -1137,21 +1139,14 @@ export async function executePreLaunchReset(
     await txStore.deleteNonGmStaff();
 
     const afterTx = await txStore.readInspectionCounts();
-    const afterSortedStaff = sortStaffAccounts(
-      afterTx.staffAccounts.map(sanitizeStaffAccount)
-    );
-    const afterGmAccounts = afterSortedStaff.filter(
-      (account) => account.role === "GM"
-    );
-    const afterNonGmStaff = afterSortedStaff.filter(
-      (account) => account.role !== "GM"
-    );
+    const {
+      gmAccounts: afterGmAccounts,
+      nonGmStaff: afterNonGmStaff,
+    } = partitionStaffAccounts(afterTx.staffAccounts);
 
     assertPostResetInvariants({
       preMasterCounts: preInspection.masterCounts,
-      preGmAccounts: sortStaffAccounts(
-        preGmAccounts.map(sanitizeStaffAccount)
-      ),
+      preGmAccounts,
       beforeMasterCounts: beforeTx.masterCounts,
       beforeGmAccounts,
       afterOperationalCounts: afterTx.operationalCounts,
