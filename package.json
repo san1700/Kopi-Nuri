@@ -15,6 +15,7 @@
     "db:push": "prisma db push",
     "db:seed": "ts-node -r tsconfig-paths/register --compiler-options '{\"module\":\"CommonJS\"}' prisma/seed.ts",
     "db:seed:prod": "ts-node -r tsconfig-paths/register --compiler-options '{\"module\":\"CommonJS\"}' prisma/seed.prod.ts",
+    "db:reset-operational": "ts-node -r tsconfig-paths/register --compiler-options '{\"module\":\"CommonJS\"}' scripts/reset-operational-data.ts",
     "db:studio": "prisma studio"
   },
   "prisma": {

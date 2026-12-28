@@ -123,11 +123,24 @@ function parseMemberFormData(data: MemberFormData): MemberFormData {
   return parsed.data;
 }
 
+export interface MemberCodeReader {
+  findMany(args: {
+    where: {
+      brandId: string;
+      code: { startsWith: string };
+    };
+    select: { code: true };
+  }): PromiseLike<Array<{ code: string }>>;
+}
+
 /**
  * Generate kode member berurutan per brand: MBR-000001
  */
-export async function getNextMemberCode(brandId: string): Promise<string> {
-  const members = await prisma.member.findMany({
+export async function getNextMemberCode(
+  brandId: string,
+  memberReader: MemberCodeReader = prisma.member
+): Promise<string> {
+  const members = await memberReader.findMany({
     where: {
       brandId,
       code: { startsWith: "MBR-" },
