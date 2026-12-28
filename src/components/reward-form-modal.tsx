@@ -1,10 +1,12 @@
 "use client";
 
 import { useState } from "react";
-import { X, Gift, Save, Loader2 } from "lucide-react";
+import { Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { MerchType, RewardCategory, RewardKind } from "@prisma/client";
 import { createReward, updateReward, RewardFormData } from "@/app/actions/reward";
+import { inputClass } from "@/components/ui/data-tools";
+import { Overlay, btnPrimary, btnSecondary, useMountedOverlay } from "@/components/ui/overlay";
 import {
   MERCH_TYPE_SECTIONS,
   REWARD_POINT_TIERS,
@@ -14,7 +16,6 @@ import {
 
 interface BrandOption {
   id: string;
-  slug: string;
   name: string;
   isActive: boolean;
 }
@@ -48,6 +49,7 @@ export function RewardFormModal({
   onSuccess,
 }: RewardFormModalProps) {
   const isEditing = !!initialData?.id;
+  const overlay = useMountedOverlay(onClose);
   const fallbackBrandId =
     brands.find((b) => b.isActive)?.id ?? brands[0]?.id ?? "";
   const resolvedInitialBrandId =
@@ -196,7 +198,7 @@ export function RewardFormModal({
       }
 
       onSuccess();
-      onClose();
+      overlay.onClose();
     } catch (err: unknown) {
       const message = err instanceof Error ? err.message : "Gagal menyimpan reward";
       setError(message);
@@ -207,47 +209,45 @@ export function RewardFormModal({
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 min-[380px]:p-4 bg-black/60 backdrop-blur-xs">
-      <div
-        className="bg-[var(--card)] rounded-[20px] max-w-md w-full border border-[var(--line)] max-h-[92dvh] overflow-y-auto"
-        style={{ boxShadow: "var(--sh)" }}
-      >
-        {/* Header Modal */}
-        <div className="flex items-center justify-between gap-2 px-4 min-[380px]:px-6 py-3.5 border-b border-[var(--line)] sticky top-0 bg-[var(--card)] z-10">
-          <div className="flex items-center gap-2 min-w-0">
-            <Gift className="text-[var(--brand)] shrink-0" size={20} />
-            <h2 className="font-bold text-[var(--ink)] truncate">
-              {isEditing ? "Edit Katalog Reward" : "Tambah Reward Baru"}
-            </h2>
-          </div>
+    <Overlay
+      {...overlay}
+      wide
+      busy={loading}
+      title={isEditing ? "Ubah reward" : "Tambah reward"}
+      footer={
+        <>
           <button
             type="button"
-            onClick={onClose}
-            aria-label="Tutup form reward"
-            className="w-10 h-10 min-w-[40px] min-h-[40px] flex items-center justify-center text-[var(--mut)] hover:text-[var(--ink)] hover:bg-[var(--in)] rounded-lg cursor-pointer shrink-0"
+            className={btnSecondary}
+            disabled={loading}
+            onClick={overlay.onClose}
           >
-            <X size={18} />
+            Batal
           </button>
-        </div>
-
-        {/* Form Body */}
-        <form onSubmit={handleSubmit} className="p-4 min-[380px]:p-6 space-y-4">
+          <button type="submit" form="form-reward" className={btnPrimary} disabled={loading}>
+            {loading && <Loader2 size={16} className="animate-spin" />}
+            {isEditing ? "Simpan perubahan" : "Tambah reward"}
+          </button>
+        </>
+      }
+    >
+        <form id="form-reward" onSubmit={handleSubmit} className="space-y-4">
           {error && (
-            <div className="p-3 text-xs text-[var(--bad)] bg-[var(--badbg)] rounded-lg border border-[var(--bad)]/20">
+            <div className="rounded-[12px] bg-[var(--badbg)] px-3.5 py-2.5 text-[13px] font-semibold text-[var(--bad)]">
               {error}
             </div>
           )}
 
           {showBrandSelect && (
             <div>
-              <label className="block text-xs font-semibold text-[var(--mut)] uppercase tracking-wider mb-1">
+              <label className="block mb-1.5 text-[13px] font-medium">
                 Brand <span className="text-[var(--bad)]">*</span>
               </label>
               <select
                 value={selectedBrandId}
                 onChange={(e) => setSelectedBrandId(e.target.value)}
                 required
-                className="w-full px-3 py-2.5 rounded-[12px] border border-[var(--line)] bg-[var(--in)] text-[var(--ink)] text-sm"
+                className={inputClass}
               >
                 {brands.map((b) => (
                   <option key={b.id} value={b.id}>
@@ -260,7 +260,7 @@ export function RewardFormModal({
           )}
 
           <div>
-            <label className="block text-xs font-semibold text-[var(--mut)] uppercase tracking-wider mb-1">
+            <label className="block mb-1.5 text-[13px] font-medium">
               Nama Produk / Reward <span className="text-[var(--bad)]">*</span>
             </label>
             <input
@@ -270,28 +270,28 @@ export function RewardFormModal({
               placeholder="Contoh: Coffee Milk (Reguler)"
               required
               autoFocus
-              className="w-full px-3.5 py-2.5 rounded-[12px] border border-[var(--line)] bg-[var(--in)] text-[var(--ink)] text-sm focus:outline-none focus:border-[var(--brand)]"
+              className={inputClass}
             />
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label className="block text-xs font-semibold text-[var(--mut)] uppercase tracking-wider mb-1">
+              <label className="block mb-1.5 text-[13px] font-medium">
                 Jenis Reward
               </label>
               <select
                 value={kind}
                 onChange={(e) => handleKindChange(e.target.value as RewardKind)}
-                className="w-full px-3 py-2.5 rounded-[12px] border border-[var(--line)] bg-[var(--in)] text-[var(--ink)] text-sm"
+                className={inputClass}
               >
-                <option value="SINGLE">Tunggal (SINGLE)</option>
-                <option value="BUNDLE">Paket (BUNDLE)</option>
-                <option value="MERCH">Merchandise (MERCH)</option>
+                <option value="SINGLE">Satuan</option>
+                <option value="BUNDLE">Paket</option>
+                <option value="MERCH">Merchandise</option>
               </select>
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-[var(--mut)] uppercase tracking-wider mb-1">
+              <label className="block mb-1.5 text-[13px] font-medium">
                 Kategori
               </label>
               <select
@@ -300,16 +300,16 @@ export function RewardFormModal({
                 onChange={(e) =>
                   handleCategoryChange(e.target.value as RewardCategory | "")
                 }
-                className="w-full px-3 py-2.5 rounded-[12px] border border-[var(--line)] bg-[var(--in)] text-[var(--ink)] text-sm disabled:opacity-50"
+                className={inputClass}
               >
                 {kind === "BUNDLE" ? (
                   <option value="">Paket (3 Slot)</option>
                 ) : (
                   <>
-                    <option value="DRINK">Minuman (DRINK)</option>
-                    <option value="FOOD">Makanan (FOOD)</option>
-                    <option value="SNACK">Snack (SNACK)</option>
-                    <option value="MERCH">Merchandise (MERCH)</option>
+                    <option value="DRINK">Minuman</option>
+                    <option value="FOOD">Makanan</option>
+                    <option value="SNACK">Snack</option>
+                    <option value="MERCH">Merchandise</option>
                   </>
                 )}
               </select>
@@ -320,7 +320,7 @@ export function RewardFormModal({
             <div>
               <label
                 htmlFor="reward-merch-type"
-                className="block text-xs font-semibold text-[var(--mut)] uppercase tracking-wider mb-1"
+                className="block mb-1.5 text-[13px] font-medium"
               >
                 Jenis Merchandise <span className="text-[var(--bad)]">*</span>
               </label>
@@ -329,7 +329,7 @@ export function RewardFormModal({
                 value={merchType}
                 onChange={(e) => setMerchType(e.target.value as MerchType | "")}
                 required
-                className="w-full px-3 py-2.5 rounded-[12px] border border-[var(--line)] bg-[var(--in)] text-[var(--ink)] text-sm"
+                className={inputClass}
               >
                 <option value="">Pilih jenis merchandise</option>
                 {MERCH_TYPE_SECTIONS.map((sec) => (
@@ -342,7 +342,7 @@ export function RewardFormModal({
           )}
 
           <div>
-            <label className="block text-xs font-semibold text-[var(--mut)] uppercase tracking-wider mb-1">
+            <label className="block mb-1.5 text-[13px] font-medium">
               Deskripsi Singkat
             </label>
             <textarea
@@ -350,12 +350,12 @@ export function RewardFormModal({
               onChange={(e) => setDescription(e.target.value)}
               placeholder="Contoh: Minuman reguler pilihan"
               rows={2}
-              className="w-full px-3.5 py-2 rounded-[12px] border border-[var(--line)] bg-[var(--in)] text-[var(--ink)] text-sm resize-none focus:outline-none focus:border-[var(--brand)]"
+              className={`${inputClass} resize-none py-2.5`}
             />
           </div>
 
           <div>
-            <label className="block text-xs font-semibold text-[var(--mut)] uppercase tracking-wider mb-1.5">
+            <label className="block mb-1.5 text-[13px] font-medium">
               Paket Biaya Poin <span className="text-[var(--bad)]">*</span>
             </label>
             <div className="grid grid-cols-1 min-[360px]:grid-cols-3 gap-2" role="radiogroup" aria-label="Paket Biaya Poin">
@@ -381,7 +381,7 @@ export function RewardFormModal({
                 );
               })}
             </div>
-            <p className="text-[11px] text-[var(--mut)] mt-1">
+            <p className="text-[12.5px] text-[var(--mut)] mt-1">
               {kind === "BUNDLE"
                 ? "Paket 1000 selalu bernilai 1.000 poin"
                 : "Nominal poin dikunci ke paket standar: 100, 500, atau 1000 poin."}
@@ -390,25 +390,25 @@ export function RewardFormModal({
 
           {kind === "SINGLE" && (
             <div className="pt-2 border-t border-[var(--line)] space-y-2.5">
-              <label className="flex items-center gap-2 cursor-pointer select-none">
+              <label className="flex min-h-[32px] items-center gap-3 cursor-pointer select-none">
                 <input
                   type="checkbox"
                   checked={isRedeemableAlone}
                   onChange={(e) => setIsRedeemableAlone(e.target.checked)}
-                  className="h-4 w-4 rounded-sm accent-[var(--btn)]"
+                  className="size-[18px] accent-[var(--brand)]"
                 />
-                <span className="text-xs font-medium text-[var(--ink)]">
+                <span className="text-[13.5px] text-[var(--ink)]">
                   Bisa ditukar satuan
                 </span>
               </label>
-              <label className="flex items-center gap-2 cursor-pointer select-none">
+              <label className="flex min-h-[32px] items-center gap-3 cursor-pointer select-none">
                 <input
                   type="checkbox"
                   checked={isBundleOption}
                   onChange={(e) => setIsBundleOption(e.target.checked)}
-                  className="h-4 w-4 rounded-sm accent-[var(--btn)]"
+                  className="size-[18px] accent-[var(--brand)]"
                 />
-                <span className="text-xs font-medium text-[var(--ink)]">
+                <span className="text-[13.5px] text-[var(--ink)]">
                   Opsi pilihan isi Paket 1000 Poin
                 </span>
               </label>
@@ -417,15 +417,15 @@ export function RewardFormModal({
 
           {/* Pengaturan Stok */}
           <div className="pt-2 border-t border-[var(--line)] space-y-3">
-            <label className="flex items-center gap-2 cursor-pointer select-none">
+            <label className="flex min-h-[32px] items-center gap-3 cursor-pointer select-none">
               <input
                 type="checkbox"
                 checked={hasStockLimit}
                 disabled={kind === "MERCH"}
                 onChange={(e) => setHasStockLimit(e.target.checked)}
-                className="h-4 w-4 rounded-sm accent-[var(--btn)]"
+                className="size-[18px] accent-[var(--brand)]"
               />
-              <span className="text-xs font-medium text-[var(--ink)]">
+              <span className="text-[13.5px] text-[var(--ink)]">
                 Batasi stok reward{" "}
                 {kind === "MERCH" ? "(wajib untuk Merchandise)" : "(kuota terbatas)"}
               </span>
@@ -443,7 +443,7 @@ export function RewardFormModal({
                   onChange={(e) => setStockStr(e.target.value.replace(/\D/g, ""))}
                   placeholder="50"
                   required
-                  className="w-full min-[360px]:w-32 px-3 py-1.5 rounded-[10px] border border-[var(--line)] bg-[var(--in)] text-[var(--ink)] text-sm font-mono"
+                  className={`${inputClass} min-[360px]:w-32 tabular-nums`}
                 />
               </div>
             )}
@@ -451,49 +451,19 @@ export function RewardFormModal({
 
           {/* Status Aktif */}
           <div>
-            <label className="flex items-center gap-2 cursor-pointer select-none">
+            <label className="flex min-h-[32px] items-center gap-3 cursor-pointer select-none">
               <input
                 type="checkbox"
                 checked={isActive}
                 onChange={(e) => setIsActive(e.target.checked)}
-                className="h-4 w-4 rounded-sm accent-[var(--btn)]"
+                className="size-[18px] accent-[var(--brand)]"
               />
-              <span className="text-xs font-medium text-[var(--ink)]">
+              <span className="text-[13.5px] text-[var(--ink)]">
                 Status Aktif (tampil di kasir &amp; portal member)
               </span>
             </label>
           </div>
-
-          {/* Tombol Aksi */}
-          <div className="flex flex-wrap justify-end gap-2 pt-4 border-t border-[var(--line)]">
-            <button
-              type="button"
-              onClick={onClose}
-              disabled={loading}
-              className="min-h-[42px] px-4 py-2 text-sm text-[var(--mut)] hover:text-[var(--ink)] rounded-[12px] border border-[var(--line)] cursor-pointer"
-            >
-              Batal
-            </button>
-            <button
-              type="submit"
-              disabled={loading}
-              className="min-h-[42px] flex items-center gap-2 px-5 py-2 bg-[var(--btn)] text-white text-sm font-semibold rounded-[12px] cursor-pointer disabled:opacity-50"
-            >
-              {loading ? (
-                <>
-                  <Loader2 size={16} className="animate-spin" />
-                  Menyimpan...
-                </>
-              ) : (
-                <>
-                  <Save size={16} />
-                  {isEditing ? "Simpan Perubahan" : "Tambah Reward"}
-                </>
-              )}
-            </button>
-          </div>
         </form>
-      </div>
-    </div>
+    </Overlay>
   );
 }

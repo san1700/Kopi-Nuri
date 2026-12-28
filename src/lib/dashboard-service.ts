@@ -4,19 +4,20 @@ import {
   resolveBranchScope,
   type AuthenticatedStaff,
 } from "@/lib/staff-scope";
-import { getScopedTopMembersByEarned } from "@/lib/points";
+import { getScopedTopMembersByEarned, type ScopedTopMemberEntry } from "@/lib/points";
 import {
   buildPeriodChartSkeleton,
   computeRedemptionRate,
   getChartBucketKey,
   resolveDashboardPeriod,
+  sevenDayTrend,
   toWibDateKey,
   wibDateStartUtc,
   type DashboardChartGranularity,
   type DashboardPeriodType,
   type PeriodChartBucket,
 } from "@/lib/dashboard-metrics";
-import { Shift } from "@prisma/client";
+import { Prisma, Shift } from "@prisma/client";
 import {
   getOutletMonthlyRanking,
   getOutletsMonthlyRankings,
@@ -45,42 +46,138 @@ export interface DashboardPeriodSummary {
   granularity: DashboardChartGranularity;
 }
 
-function getWibDayStartFromNow(now: Date, daysAgo = 0): Date {
-  const todayStr = toWibDateKey(now);
-  const [y, m, d] = todayStr.split("-").map(Number);
-  const target = new Date(Date.UTC(y, m - 1, d - daysAgo));
-  return wibDateStartUtc(target.toISOString().slice(0, 10));
-}
+type DashboardUser = Pick<
+  AuthenticatedStaff,
+  "id" | "role" | "brandId" | "branchId" | "brandName" | "branchName"
+>;
 
-export async function fetchAdminDashboardData(
-  user: Pick<
-    AuthenticatedStaff,
-    "id" | "role" | "brandId" | "branchId" | "brandName" | "branchName"
-  >,
-  filters?: AdminDashboardFilters
-) {
+/** Brand dan Outlet yang boleh dilihat. SM selalu terkunci ke outletnya sendiri. */
+function resolveDashboardScope(
+  user: DashboardUser,
+  filters?: { brandId?: string; branchId?: string }
+): { brandId?: string; branchId?: string } {
   if (user.role !== "GM" && user.role !== "SM") {
     throw new Error("Akses ditolak: hanya GM atau SM yang diizinkan");
   }
 
-  const scopedBrandId =
-    user.role === "GM"
-      ? filters?.brandId && filters.brandId !== "ALL"
-        ? filters.brandId
-        : undefined
-      : resolveBrandScope(user, filters?.brandId);
+  const chosen = (id?: string) => (id && id !== "ALL" ? id : undefined);
+  const brandId =
+    user.role === "GM" ? chosen(filters?.brandId) : resolveBrandScope(user, filters?.brandId);
+  const branchId =
+    user.role === "GM" ? chosen(filters?.branchId) : resolveBranchScope(user, filters?.branchId);
+  return { ...(brandId ? { brandId } : {}), ...(branchId ? { branchId } : {}) };
+}
 
-  const scopedBranchId =
-    user.role === "GM"
-      ? filters?.branchId && filters.branchId !== "ALL"
-        ? filters.branchId
-        : undefined
-      : resolveBranchScope(user, filters?.branchId);
-
-  const scopeWhere: { brandId?: string; branchId?: string } = {
-    ...(scopedBrandId ? { brandId: scopedBrandId } : {}),
-    ...(scopedBranchId ? { branchId: scopedBranchId } : {}),
+/** Voucher yang belum diambil, dari yang paling lama. */
+async function listWaitingVouchers(
+  where: Prisma.RedemptionWhereInput,
+  { skip = 0, take, now }: { skip?: number; take: number; now: Date }
+) {
+  const today = Date.parse(toWibDateKey(now));
+  const [total, rows] = await Promise.all([
+    prisma.redemption.count({ where }),
+    prisma.redemption.findMany({
+      where,
+      orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+      skip,
+      take,
+      select: {
+        id: true,
+        voucherCode: true,
+        pointsSpent: true,
+        createdAt: true,
+        reward: { select: { name: true } },
+        member: { select: { name: true, code: true } },
+        items: { select: { slot: true, reward: { select: { name: true } } } },
+      },
+    }),
+  ]);
+  return {
+    total,
+    items: rows.map((v) => ({
+      id: v.id,
+      voucherCode: v.voucherCode,
+      pointsSpent: v.pointsSpent,
+      createdAt: v.createdAt,
+      rewardName: v.reward.name,
+      memberName: v.member.name,
+      memberCode: v.member.code,
+      items: v.items.map((it) => ({ slot: it.slot, name: it.reward.name })),
+      waitingDays: Math.max(
+        0,
+        Math.round((today - Date.parse(toWibDateKey(v.createdAt))) / 86_400_000)
+      ),
+    })),
   };
+}
+
+export interface DashboardDetailParams {
+  brandId?: string;
+  branchId?: string;
+  search?: string;
+  page?: number;
+  limit?: number;
+}
+
+function resolvePaging({ page, limit, search }: DashboardDetailParams) {
+  const take = Math.min(100, Math.max(1, Math.trunc(Number(limit)) || 15));
+  const current = Math.max(1, Math.trunc(Number(page)) || 1);
+  return { take, skip: (current - 1) * take, search: String(search ?? "").trim() };
+}
+
+/** Semua voucher yang menunggu dalam cakupan pengguna, per halaman. */
+export async function fetchWaitingVoucherPage(user: DashboardUser, params: DashboardDetailParams) {
+  const { take, skip, search } = resolvePaging(params);
+  const contains = { contains: search, mode: "insensitive" as const };
+  return listWaitingVouchers(
+    {
+      ...resolveDashboardScope(user, params),
+      status: "UNUSED",
+      member: { isActive: true },
+      ...(search
+        ? {
+            OR: [
+              { voucherCode: contains },
+              { reward: { name: contains } },
+              { member: { name: contains } },
+              { member: { code: contains } },
+            ],
+          }
+        : {}),
+    },
+    { skip, take, now: new Date() }
+  );
+}
+
+// ponytail: peringkat dihitung ulang tiap halaman dan dibatasi 3.000 teratas;
+// pindahkan ke kolom Perolehan Poin tersimpan bila member jauh lebih banyak
+const TOP_MEMBERS_MAX = 3000;
+
+/** Member menurut Perolehan Poin, per halaman. Nomor urut tetap sama saat dicari. */
+export async function fetchTopMemberPage(
+  user: DashboardUser,
+  params: DashboardDetailParams
+): Promise<{ total: number; items: Array<ScopedTopMemberEntry & { rank: number }> }> {
+  const { take, skip, search } = resolvePaging(params);
+  const scope = resolveDashboardScope(user, params);
+  const activeCount = await prisma.member.count({ where: { ...scope, isActive: true } });
+  const ranked = await getScopedTopMembersByEarned({
+    ...scope,
+    limit: Math.min(activeCount, TOP_MEMBERS_MAX),
+  });
+  const needle = search.toLowerCase();
+  const found = ranked
+    .map((m, i) => ({ ...m, rank: i + 1 }))
+    .filter((m) => m.name.toLowerCase().includes(needle) || m.code.toLowerCase().includes(needle));
+  return { total: found.length, items: found.slice(skip, skip + take) };
+}
+
+export async function fetchAdminDashboardData(
+  user: DashboardUser,
+  filters?: AdminDashboardFilters
+) {
+  const scopeWhere = resolveDashboardScope(user, filters);
+  const { brandId: scopedBrandId, branchId: scopedBranchId } = scopeWhere;
 
   const referenceNow = filters?.now ?? new Date();
   const resolvedPeriod = resolveDashboardPeriod({
@@ -90,34 +187,46 @@ export async function fetchAdminDashboardData(
     now: referenceNow,
   });
 
-  const sevenDaysStart = getWibDayStartFromNow(referenceNow, 6);
-  const prevWeekStart = getWibDayStartFromNow(referenceNow, 13);
-  const weekAgo = new Date(referenceNow.getTime() - 7 * 24 * 60 * 60 * 1000);
-
   const wibTodayStr = toWibDateKey(referenceNow);
   const startOfMonth = wibDateStartUtc(`${wibTodayStr.slice(0, 8)}01`);
+
+  // Pembanding digeser sejauh panjang periode dan berhenti di jam yang
+  // sama, supaya hari yang masih berjalan tidak dibandingkan dengan satu hari penuh.
+  const shiftMs = resolvedPeriod.dayCount * 24 * 60 * 60 * 1000;
+  const previousStart = new Date(resolvedPeriod.startDate.getTime() - shiftMs);
+  const previousEnd = new Date(
+    Math.min(resolvedPeriod.endDate.getTime(), referenceNow.getTime()) - shiftMs
+  );
+  const waitingWhere = {
+    ...scopeWhere,
+    status: "UNUSED" as const,
+    member: { isActive: true },
+  };
+  const weekStart = wibDateStartUtc(
+    toWibDateKey(new Date(referenceNow.getTime() - 6 * 86_400_000))
+  );
   const waWhereBrand = scopedBrandId ? { brandId: scopedBrandId } : {};
 
   const [
     totalMembers,
     activeMembers,
     newMembersInPeriod,
-    membersBefore7Days,
-    newMembersPrevWeek,
-    last7DaysMembers,
     periodTransactions,
     pointsCirculatingAgg,
     pointsRedeemedPeriodAgg,
-    pointsBefore7DaysAgg,
-    last7DaysLedger,
     topMembers,
     recentActivities,
-    waLogsLast7Days,
     waLogsThisMonth,
     brands,
     outlets,
     smOutletRanking,
     smUsers,
+    previousPeriodAgg,
+    waitingVouchers,
+    previousNewMembers,
+    weekMembers,
+    weekLedger,
+    waLogsThisWeek,
   ] = await Promise.all([
     prisma.member.count({ where: scopeWhere }),
     prisma.member.count({ where: { ...scopeWhere, isActive: true } }),
@@ -126,14 +235,6 @@ export async function fetchAdminDashboardData(
         ...scopeWhere,
         createdAt: { gte: resolvedPeriod.startDate, lte: resolvedPeriod.endDate },
       },
-    }),
-    prisma.member.count({ where: { ...scopeWhere, createdAt: { lt: sevenDaysStart } } }),
-    prisma.member.count({
-      where: { ...scopeWhere, createdAt: { gte: prevWeekStart, lt: sevenDaysStart } },
-    }),
-    prisma.member.findMany({
-      where: { ...scopeWhere, createdAt: { gte: sevenDaysStart, lte: referenceNow } },
-      select: { createdAt: true },
     }),
     prisma.transaction.findMany({
       where: {
@@ -155,14 +256,6 @@ export async function fetchAdminDashboardData(
       },
       _sum: { points: true },
     }),
-    prisma.pointLedger.aggregate({
-      where: { ...scopeWhere, createdAt: { lt: sevenDaysStart } },
-      _sum: { points: true },
-    }),
-    prisma.pointLedger.findMany({
-      where: { ...scopeWhere, createdAt: { gte: sevenDaysStart, lte: referenceNow } },
-      select: { points: true, createdAt: true },
-    }),
     getScopedTopMembersByEarned({
       brandId: scopedBrandId,
       branchId: scopedBranchId,
@@ -181,11 +274,6 @@ export async function fetchAdminDashboardData(
         member: { select: { name: true, code: true } },
         branch: { select: { id: true, name: true, brandId: true } },
       },
-    }),
-    prisma.waMessageLog.groupBy({
-      by: ["status"],
-      where: { ...waWhereBrand, createdAt: { gte: weekAgo } },
-      _count: { _all: true },
     }),
     prisma.waMessageLog.groupBy({
       by: ["status"],
@@ -232,6 +320,34 @@ export async function fetchAdminDashboardData(
           },
         })
       : Promise.resolve([]),
+    prisma.transaction.aggregate({
+      where: {
+        ...scopeWhere,
+        isVoided: false,
+        createdAt: { gte: previousStart, lte: previousEnd },
+      },
+      _count: true,
+      _sum: { amount: true },
+    }),
+    scopedBranchId
+      ? listWaitingVouchers(waitingWhere, { take: 5, now: referenceNow })
+      : { total: 0, items: [] },
+    prisma.member.count({
+      where: { ...scopeWhere, createdAt: { gte: previousStart, lte: previousEnd } },
+    }),
+    prisma.member.findMany({
+      where: { ...scopeWhere, createdAt: { gte: weekStart } },
+      select: { createdAt: true },
+    }),
+    prisma.pointLedger.findMany({
+      where: { ...scopeWhere, createdAt: { gte: weekStart } },
+      select: { createdAt: true, points: true },
+    }),
+    prisma.waMessageLog.groupBy({
+      by: ["status"],
+      where: { ...waWhereBrand, createdAt: { gte: weekStart } },
+      _count: { _all: true },
+    }),
   ]);
 
   const shiftSummary: Record<Shift, { count: number; omzet: number; points: number }> = {
@@ -249,7 +365,7 @@ export async function fetchAdminDashboardData(
     shiftSummary[tx.shift].points += tx.pointsEarned;
   }
 
-  // Bucket tren untuk grafik outlet SM (mengikuti filter periode terpadu)
+  // Bucket tren untuk grafik transaksi (mengikuti filter periode terpadu)
   const chartSkeleton = buildPeriodChartSkeleton(resolvedPeriod);
   const chartBucketMap = new Map<string, PeriodChartBucket>(
     chartSkeleton.map((b) => [b.bucketKey, b])
@@ -265,46 +381,6 @@ export async function fetchAdminDashboardData(
   }
   const chartPoints = Array.from(chartBucketMap.values());
 
-  // Tren sparkline 7 hari untuk kartu Total Member & Poin Beredar
-  const spark7Keys: string[] = [];
-  const dailyMemberAdditions = new Map<string, number>();
-  const dailyLedgerDelta = new Map<string, number>();
-  for (let i = 6; i >= 0; i--) {
-    const key = toWibDateKey(getWibDayStartFromNow(referenceNow, i));
-    spark7Keys.push(key);
-    dailyMemberAdditions.set(key, 0);
-    dailyLedgerDelta.set(key, 0);
-  }
-  for (const m of last7DaysMembers) {
-    const key = toWibDateKey(m.createdAt);
-    if (dailyMemberAdditions.has(key)) {
-      dailyMemberAdditions.set(key, (dailyMemberAdditions.get(key) ?? 0) + 1);
-    }
-  }
-  for (const l of last7DaysLedger) {
-    const key = toWibDateKey(l.createdAt);
-    if (dailyLedgerDelta.has(key)) {
-      dailyLedgerDelta.set(key, (dailyLedgerDelta.get(key) ?? 0) + l.points);
-    }
-  }
-
-  let runningMembers = membersBefore7Days;
-  let runningPoints = pointsBefore7DaysAgg._sum.points ?? 0;
-  const memberTrend7Days: number[] = [];
-  const pointsTrend7Days: number[] = [];
-  for (const key of spark7Keys) {
-    runningMembers += dailyMemberAdditions.get(key) ?? 0;
-    runningPoints += dailyLedgerDelta.get(key) ?? 0;
-    memberTrend7Days.push(runningMembers);
-    pointsTrend7Days.push(runningPoints);
-  }
-
-  const newMembersThisWeek = last7DaysMembers.length;
-  const memberGrowthPct =
-    newMembersPrevWeek > 0
-      ? Math.round(((newMembersThisWeek - newMembersPrevWeek) / newMembersPrevWeek) * 100)
-      : null;
-
   const pointsCirculating = pointsCirculatingAgg._sum.points ?? 0;
   const pointsRedeemed = Math.abs(pointsRedeemedPeriodAgg._sum.points ?? 0);
   const redemptionRatePct = computeRedemptionRate(pointsRedeemed, pointsCirculating);
@@ -317,11 +393,6 @@ export async function fetchAdminDashboardData(
   const avgOmzetInPeriod = Math.round(
     chartPoints.reduce((sum, d) => sum + d.omzet, 0) / Math.max(chartPoints.length, 1)
   );
-
-  const waSummary = { SENT: 0, FAILED: 0, SKIPPED: 0, QUEUED: 0 };
-  for (const row of waLogsLast7Days) {
-    waSummary[row.status] = row._count._all;
-  }
 
   const COST_PER_MARKETING_MSG = 586;
   const waThisMonth = {
@@ -336,6 +407,13 @@ export async function fetchAdminDashboardData(
     if (row.status === "SKIPPED") waThisMonth.skipped = row._count._all;
     if (row.status === "FAILED") waThisMonth.failed = row._count._all;
   }
+  const waWeekCount = (status: string) =>
+    waLogsThisWeek.find((row) => row.status === status)?._count._all ?? 0;
+  const waThisWeek = {
+    sent: waWeekCount("SENT"),
+    skipped: waWeekCount("SKIPPED"),
+    failed: waWeekCount("FAILED"),
+  };
   waThisMonth.estimatedCost = waThisMonth.sent * COST_PER_MARKETING_MSG;
   waThisMonth.dryRunEstimatedCost = waThisMonth.skipped * COST_PER_MARKETING_MSG;
 
@@ -484,7 +562,7 @@ export async function fetchAdminDashboardData(
         omzet: comp?.omzet ?? 0,
       });
     }
-    topStoreManagers = sortStoreManagers(activeManagers).slice(0, 5);
+    topStoreManagers = sortStoreManagers(activeManagers);
   }
 
   const periodSummary: DashboardPeriodSummary = {
@@ -511,16 +589,22 @@ export async function fetchAdminDashboardData(
       totalMembers,
       activeMembers,
       newMembersInPeriod,
-      newMembersThisWeek,
-      newMembersPrevWeek,
-      memberGrowthPct,
-      memberTrend7Days,
+      previousNewMembers,
+      memberTrend: sevenDayTrend(
+        totalMembers,
+        weekMembers.map((m) => ({ createdAt: m.createdAt, delta: 1 })),
+        referenceNow
+      ),
+      pointsTrend: sevenDayTrend(
+        pointsCirculating,
+        weekLedger.map((l) => ({ createdAt: l.createdAt, delta: l.points })),
+        referenceNow
+      ),
       periodTransactionCount: periodTransactions.length,
       periodOmzet,
       periodPointsEarned,
       shiftSummary,
       pointsCirculating,
-      pointsTrend7Days,
       pointsRedeemed,
       redemptionRatePct,
     },
@@ -529,12 +613,17 @@ export async function fetchAdminDashboardData(
     chartPoints,
     topMembers,
     recentActivities,
-    waSummary,
     waThisMonth,
+    waThisWeek,
     brandComparisons,
     outletComparisons,
     smOutletRanking,
     outletRankings,
     topStoreManagers,
+    previousPeriod: {
+      count: previousPeriodAgg._count,
+      omzet: previousPeriodAgg._sum.amount ?? 0,
+    },
+    waitingVouchers,
   };
 }

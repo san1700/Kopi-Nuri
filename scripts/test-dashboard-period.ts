@@ -4,8 +4,13 @@ import {
   resolveDashboardPeriod,
   buildPeriodChartSkeleton,
   getChartBucketKey,
+  sevenDayTrend,
 } from "../src/lib/dashboard-metrics";
-import { fetchAdminDashboardData } from "../src/lib/dashboard-service";
+import {
+  fetchAdminDashboardData,
+  fetchTopMemberPage,
+  fetchWaitingVoucherPage,
+} from "../src/lib/dashboard-service";
 import type { AuthenticatedStaff } from "../src/lib/staff-scope";
 
 async function runTests() {
@@ -52,6 +57,19 @@ async function runTests() {
   assert.equal(bulanan.dayCount, 19);
   assert.equal(bulanan.granularity, "DAY");
   assert.equal(buildPeriodChartSkeleton(bulanan).length, 19);
+
+  // Tren 7 hari: 5 kini, +2 hari ini (WIB) dan +1 dua hari lalu
+  assert.deepEqual(
+    sevenDayTrend(
+      5,
+      [
+        { createdAt: wibMidnightPlus30, delta: 2 },
+        { createdAt: new Date("2026-12-17T10:00:00.000Z"), delta: 1 },
+      ],
+      wibMidnightPlus30
+    ),
+    [2, 2, 2, 2, 3, 3, 5]
+  );
 
   const customSwapped = resolveDashboardPeriod({
     period: "CUSTOM",
@@ -417,6 +435,24 @@ async function runTests() {
       80000
     );
 
+    // Pembanding SM: periode sebelumnya sama panjang (27 Apr–21 Mei berisi tx6)
+    const smCustom = await fetchAdminDashboardData(smConcatActor, {
+      period: "CUSTOM",
+      from: "2024-05-22",
+      to: "2024-06-15",
+      now: testNow,
+    });
+    assert.deepEqual(smCustom.previousPeriod, { count: 1, omzet: 60000 });
+
+    // Hari berjalan jam 09.00 WIB dibanding kemarin sampai jam 09.00: tx1 (10.00) tidak ikut
+    const smPagi = await fetchAdminDashboardData(smConcatActor, {
+      period: "HARIAN",
+      now: new Date("2024-06-16T02:00:00.000Z"),
+    });
+    assert.deepEqual(smPagi.previousPeriod, { count: 1, omzet: 30000 });
+    // GM juga mendapat pembanding: tidak ada transaksi pada 31 hari sebelum Mei 2024
+    assert.deepEqual(gmCustom.previousPeriod, { count: 0, omzet: 0 });
+
     // SM attempting to read another outlet must be rejected
     await assert.rejects(
       () =>
@@ -427,6 +463,25 @@ async function runTests() {
         }),
       /outlet lain/i
     );
+
+    // Detail dalam dashboard: urut Perolehan Poin, nomor urut tidak berubah saat dicari
+    const all = await fetchTopMemberPage(gmActor, { limit: 100 });
+    const scores = all.items.map((m) => m.totalEarned);
+    assert.deepEqual(scores, [...scores].sort((a, b) => b - a));
+    assert.deepEqual(all.items.map((m) => m.rank), all.items.map((_, i) => i + 1));
+    const last = all.items[all.items.length - 1];
+    const found = await fetchTopMemberPage(gmActor, { search: last.code.toLowerCase() });
+    assert.deepEqual(found.items.map((m) => [m.id, m.rank]), [[last.id, last.rank]]);
+    const second = await fetchTopMemberPage(gmActor, { page: 2, limit: 1 });
+    assert.equal(second.items[0].id, all.items[1].id);
+
+    // SM hanya melihat outletnya, juga saat meminta outlet lain
+    const own = await fetchTopMemberPage(smConcatActor, { limit: 100 });
+    assert.ok(own.items.every((m) => m.branchId === smConcatActor.branchId));
+    for (const page of [fetchTopMemberPage, fetchWaitingVoucherPage]) {
+      await assert.rejects(() => page(smConcatActor, { branchId: "outlet-lain" }));
+      await assert.rejects(() => page({ ...smConcatActor, role: "CASHIER" }, {}));
+    }
 
     console.log("✔ Slice 2: fetchAdminDashboardData (HARIAN/MINGGUAN/BULANAN/CUSTOM & Brand/Outlet) lolos");
   } finally {

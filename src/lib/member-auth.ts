@@ -113,11 +113,10 @@ export async function getMemberSession(): Promise<ActiveMemberSession | null> {
   return session;
 }
 
+/** Satu entri per nama: Next hanya mengirim `set` terakhir untuk nama cookie yang sama. */
 export const CLEAR_MEMBER_COOKIE_SPECS = [
   { name: MEMBER_SESSION_COOKIE, path: "/" },
-  { name: MEMBER_SESSION_COOKIE, path: "/member" },
   { name: GOOGLE_OAUTH_STATE_COOKIE, path: "/api/member/auth/google" },
-  { name: GOOGLE_OAUTH_STATE_COOKIE, path: "/" },
 ] as const;
 
 /**

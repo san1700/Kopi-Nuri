@@ -42,5 +42,8 @@ yarn-error.log*
 next-env.d.ts
 .neon
 
+# prototype UI, hanya lokal
+/prototype/
+
 # pre-launch local snapshots
 /backups

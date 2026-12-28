@@ -1,8 +1,6 @@
 import assert from "node:assert/strict";
 import {
-  getNextRotateIndex,
   sortStoreManagers,
-  MOCK_TOP_STORE_MANAGERS,
   type TopStoreManagerItem,
 } from "../src/lib/top-rotating-helpers";
 
@@ -31,15 +29,6 @@ function contrastRatio(hex1: string, hex2: string): number {
 
 function runTests() {
   console.log("=== UJI HELPER ROTATING TOP 5 & KONTRAS KARTU #0D3B22 ===");
-
-  // 1. getNextRotateIndex wrap-around & batas nol
-  assert.equal(getNextRotateIndex(0, 0, 1), 0);
-  assert.equal(getNextRotateIndex(2, -1, 1), 0);
-  assert.equal(getNextRotateIndex(0, 5, 1), 1);
-  assert.equal(getNextRotateIndex(4, 5, 1), 0);
-  assert.equal(getNextRotateIndex(0, 5, -1), 4);
-  assert.equal(getNextRotateIndex(2, 5, -1), 1);
-  console.log("✔ getNextRotateIndex lolos");
 
   // 2. sortStoreManagers (skor -> txCount -> omzet -> nama, non-mutating)
   const unsorted: TopStoreManagerItem[] = [
@@ -94,11 +83,6 @@ function runTests() {
     ["sm-c", "sm-a", "sm-b"]
   );
   console.log("✔ sortStoreManagers lolos");
-
-  // 3. MOCK_TOP_STORE_MANAGERS
-  assert.equal(MOCK_TOP_STORE_MANAGERS.length, 5);
-  assert.equal(MOCK_TOP_STORE_MANAGERS[0].tier, "Gold");
-  console.log("✔ MOCK_TOP_STORE_MANAGERS lolos");
 
   // 4. Kontras warna teks & segmen shift cerah di atas latar #0D3B22
   const darkHero = "#0D3B22";

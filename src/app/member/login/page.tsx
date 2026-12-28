@@ -85,14 +85,14 @@ export default function MemberLoginPage() {
         <div>
           <div className="relative flex items-center justify-center my-4">
             <span className="w-full border-t border-[var(--line)]" />
-            <span className="px-3 text-[12px] text-[var(--mut)] bg-white md:bg-[var(--card)] whitespace-nowrap">
+            <span className="px-3 text-[12px] text-[var(--mut)] bg-[var(--card)] whitespace-nowrap">
               Akses Internal
             </span>
             <span className="w-full border-t border-[var(--line)]" />
           </div>
           <Link
             href="/login"
-            className="w-full min-h-[44px] inline-flex items-center justify-center gap-2 border border-[var(--line)] bg-white md:bg-[var(--card)] hover:bg-[var(--in)] text-[var(--ink)] rounded-[12px] px-3 py-3 text-[13.5px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand)]/25"
+            className="w-full min-h-[44px] inline-flex items-center justify-center gap-2 border border-[var(--line)] bg-[var(--card)] hover:bg-[var(--in)] text-[var(--ink)] rounded-[12px] px-3 py-3 text-[13.5px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--brand)]/25"
           >
             <ShieldCheck size={16} className="text-[var(--brand)] shrink-0" />
             <span>Login Staf / Kasir</span>

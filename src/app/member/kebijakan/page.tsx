@@ -7,7 +7,7 @@ export default function KebijakanPage() {
     <div className="min-h-screen px-4 sm:px-5 py-6 sm:py-7 pb-14">
       <div className="mb-5 flex flex-wrap items-center justify-between gap-2">
         <Link
-          href="/member/daftar"
+          href="/member/profil"
           className="inline-flex items-center gap-1.5 min-h-[40px] px-1.5 text-[13px] font-bold text-[var(--brand)] hover:underline"
         >
           <ArrowLeft className="w-4 h-4" />
@@ -41,11 +41,11 @@ export default function KebijakanPage() {
 
       <div className="space-y-4">
         {/* Syarat & Ketentuan Program Poin */}
-        <section className="bg-[var(--card)] border border-[var(--line)] rounded-[18px] sm:rounded-[20px] p-4 sm:p-5 shadow-xs space-y-3">
-          <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-[10px] bg-[var(--mint)] text-[var(--brand)] flex items-center justify-center shrink-0">
-              <FileText className="w-4 h-4" />
-            </div>
+        <section className="notch-card p-4 sm:p-5 space-y-3">
+          <div className="min-h-9 pr-12 sm:pr-16">
+            <span aria-hidden="true" className="notch-corner">
+              <FileText size={18} />
+            </span>
             <h2 className="text-[15px] font-extrabold text-[var(--ink)]">
               1. Syarat &amp; Ketentuan Program Poin
             </h2>
@@ -81,11 +81,11 @@ export default function KebijakanPage() {
         </section>
 
         {/* Kebijakan Privasi UU PDP */}
-        <section className="bg-[var(--card)] border border-[var(--line)] rounded-[18px] sm:rounded-[20px] p-4 sm:p-5 shadow-xs space-y-3">
-          <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-[10px] bg-[var(--mint)] text-[var(--brand)] flex items-center justify-center shrink-0">
-              <ShieldCheck className="w-4 h-4" />
-            </div>
+        <section className="notch-card p-4 sm:p-5 space-y-3">
+          <div className="min-h-9 pr-12 sm:pr-16">
+            <span aria-hidden="true" className="notch-corner">
+              <ShieldCheck size={18} />
+            </span>
             <h2 className="text-[15px] font-extrabold text-[var(--ink)]">
               2. Kebijakan Privasi &amp; Perlindungan Data
             </h2>
@@ -122,11 +122,11 @@ export default function KebijakanPage() {
         </section>
 
         {/* Pengaturan Persetujuan WhatsApp */}
-        <section className="bg-[var(--card)] border border-[var(--line)] rounded-[18px] sm:rounded-[20px] p-4 sm:p-5 shadow-xs space-y-2.5">
-          <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-[10px] bg-[var(--mint)] text-[var(--brand)] flex items-center justify-center shrink-0">
-              <MessageCircle className="w-4 h-4" />
-            </div>
+        <section className="notch-card p-4 sm:p-5 space-y-2.5">
+          <div className="min-h-9 pr-12 sm:pr-16">
+            <span aria-hidden="true" className="notch-corner">
+              <MessageCircle size={18} />
+            </span>
             <h2 className="text-[15px] font-extrabold text-[var(--ink)]">
               3. Persetujuan Pesan WhatsApp (Opt-In)
             </h2>

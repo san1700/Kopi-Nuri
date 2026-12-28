@@ -211,6 +211,7 @@ async function main() {
     for (const gmPath of [
       "/admin/reward",
       "/admin/pengaturan",
+      "/admin/outlet",
       "/admin/whatsapp",
       "/admin/audit",
     ]) {

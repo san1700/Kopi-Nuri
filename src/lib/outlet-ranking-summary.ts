@@ -1,8 +1,6 @@
 import {
-  filterVisibleOutletsByActive,
   OUTLET_RANKING_MAX_TOTAL_SCORE,
   OUTLET_RANKING_SILVER_THRESHOLD,
-  REPEAT_VISIT_DAILY_TARGET,
 } from "@/lib/outlet-constants";
 import type {
   OutletMonthlyRanking,
@@ -106,35 +104,4 @@ export function computeStackedScoreSegments(params: {
       roundPct((OUTLET_RANKING_GOLD_THRESHOLD / maxTotal) * 100)
     ),
   };
-}
-
-/**
- * Mengambil target harian kunjungan ulang dari payload item pertama dengan
- * fallback ke target default sistem (5 member/hari).
- */
-export function resolveRepeatDailyTarget(
-  items: ReadonlyArray<Pick<OutletMonthlyRanking, "repeatDailyMemberTarget">>
-): number {
-  const firstTarget = items[0]?.repeatDailyMemberTarget;
-  if (
-    firstTarget !== undefined &&
-    Number.isFinite(firstTarget) &&
-    firstTarget > 0
-  ) {
-    return Math.floor(firstTarget);
-  }
-  return REPEAT_VISIT_DAILY_TARGET;
-}
-
-/**
- * Menyaring daftar rekap outlet sesuai saklar "Hanya outlet aktif".
- * Jika `selectedBranchId` menunjuk ke outlet nonaktif yang sedang dibuka,
- * outlet tersebut tetap disertakan agar tampilan tidak kosong.
- */
-export function filterVisibleOutletRankings(
-  items: OutletMonthlyRanking[],
-  onlyActive: boolean,
-  selectedBranchId?: string
-): OutletMonthlyRanking[] {
-  return filterVisibleOutletsByActive(items, onlyActive, selectedBranchId);
 }

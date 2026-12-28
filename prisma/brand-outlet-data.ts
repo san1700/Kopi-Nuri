@@ -181,14 +181,17 @@ export async function ensureBrandsOutletsAndSettings(
   for (const b of OFFICIAL_BRANDS) {
     const brand = await prisma.brand.upsert({
       where: { slug: b.slug },
-      update: {
-        name: b.name,
-        logoUrl: b.logoUrl,
-        primaryColor: b.primaryColor,
-        isActive: b.isActive,
-        waProvider: b.waProvider,
-        ...(b.waBaseUrl ? { waBaseUrl: b.waBaseUrl } : {}),
-      },
+      // Tanpa overwriteSettings, nama dan status yang sudah diubah GM tidak ditimpa
+      update: options.overwriteSettings
+        ? {
+            name: b.name,
+            logoUrl: b.logoUrl,
+            primaryColor: b.primaryColor,
+            isActive: b.isActive,
+            waProvider: b.waProvider,
+            ...(b.waBaseUrl ? { waBaseUrl: b.waBaseUrl } : {}),
+          }
+        : {},
       create: {
         id: b.id,
         slug: b.slug,
@@ -215,7 +218,9 @@ export async function ensureBrandsOutletsAndSettings(
       if (existingBySlug) {
         branch = await prisma.branch.update({
           where: { id: existingBySlug.id },
-          data: { brandId: brand.id, name: o.name, isActive: o.isActive },
+          data: options.overwriteSettings
+            ? { brandId: brand.id, name: o.name, isActive: o.isActive }
+            : {},
         });
       } else if (existingById) {
         branch = await prisma.branch.update({

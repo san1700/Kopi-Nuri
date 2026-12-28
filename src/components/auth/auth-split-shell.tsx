@@ -222,7 +222,7 @@ export function AuthSplitShell({
       data-portal-login={portalLoginAttr ? "true" : undefined}
       className={`relative min-h-screen w-full text-[var(--ink)] flex overflow-x-hidden ${
         showMobileHero
-          ? "bg-white md:bg-[var(--bg)] items-stretch md:items-center justify-center p-0 md:px-6 lg:px-8 md:py-6"
+          ? "bg-[var(--card)] md:bg-[var(--bg)] items-stretch md:items-center justify-center p-0 md:px-6 lg:px-8 md:py-6"
           : "bg-[var(--bg)] items-center justify-center px-3 min-[360px]:px-4 py-4 min-[360px]:py-6 sm:px-6 lg:px-8"
       }`}
     >
@@ -234,18 +234,18 @@ export function AuthSplitShell({
         }`}
       >
         <div className="absolute -top-32 -right-24 w-96 h-96 rounded-full bg-[var(--brand)]/[0.07] blur-3xl" />
-        <div className="absolute -bottom-32 -left-24 w-96 h-96 rounded-full bg-[var(--olive)]/[0.08] blur-3xl" />
+        <div className="scenery scenery-full" />
       </div>
 
       <div
-        className={`relative w-full ${
+        className={`page-enter relative w-full ${
           showMobileHero ? "md:max-w-[940px]" : "max-w-[940px]"
         }`}
       >
         <div
           className={
             showMobileHero
-              ? "bg-white md:bg-[var(--card)] md:border md:border-[var(--line)] md:rounded-[28px] md:p-4 flex flex-col md:grid md:grid-cols-[1.02fr_1fr] md:gap-6 items-stretch min-h-screen md:min-h-0 md:shadow-[0_20px_50px_-18px_rgba(16,51,31,0.14),0_4px_14px_-4px_rgba(16,51,31,0.06)]"
+              ? "bg-[var(--card)] md:border md:border-[var(--line)] md:rounded-[28px] md:p-4 flex flex-col md:grid md:grid-cols-[1.02fr_1fr] md:gap-6 items-stretch min-h-screen md:min-h-0 md:shadow-[0_20px_50px_-18px_rgba(16,51,31,0.14),0_4px_14px_-4px_rgba(16,51,31,0.06)]"
               : "bg-[var(--card)] border border-[var(--line)] rounded-[28px] p-3 sm:p-4 grid grid-cols-1 md:grid-cols-[1.02fr_1fr] gap-4 md:gap-6 items-stretch shadow-[0_20px_50px_-18px_rgba(16,51,31,0.14),0_4px_14px_-4px_rgba(16,51,31,0.06)]"
           }
         >
@@ -329,7 +329,7 @@ export function AuthSplitShell({
                       showMobileHero
                         ? "w-[52px] h-[52px] min-[380px]:w-[74px] min-[380px]:h-[74px] md:w-[88px] md:h-[88px]"
                         : "w-16 h-16 min-[360px]:w-20 min-[360px]:h-20 sm:w-[88px] sm:h-[88px]"
-                    } object-contain`}
+                    } object-contain dark:rounded-[18px] dark:bg-white dark:p-1.5`}
                   />
                 ) : (
                   <div

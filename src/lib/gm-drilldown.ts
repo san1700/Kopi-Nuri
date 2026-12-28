@@ -13,45 +13,7 @@ import {
 } from "@/lib/points";
 import { getWibDayBounds, toWibDateString } from "@/lib/format";
 import { getSettingNumber, SETTING_KEYS } from "@/lib/settings";
-import type { LedgerType } from "@prisma/client";
-
-export interface GmBrandCard {
-  id: string;
-  slug: string;
-  name: string;
-  logoUrl: string | null;
-  primaryColor: string;
-  isActive: boolean;
-  outletCount: number;
-  activeOutletCount: number;
-  totalMembers: number;
-  activeMembers: number;
-  totalLedgerCount: number;
-}
-
-export interface GmOutletCard {
-  id: string;
-  slug: string;
-  name: string;
-  address: string | null;
-  isActive: boolean;
-  brandId: string;
-  totalMembers: number;
-  activeMembers: number;
-  totalLedgerCount: number;
-}
-
-export interface GmOutletCardsResult {
-  brand: {
-    id: string;
-    slug: string;
-    name: string;
-    logoUrl: string | null;
-    primaryColor: string;
-    isActive: boolean;
-  };
-  outlets: GmOutletCard[];
-}
+import type { LedgerType, Prisma, Shift } from "@prisma/client";
 
 export interface TopMemberEntry {
   rank: number;
@@ -93,171 +55,27 @@ export interface GetMembersParams {
   limit?: number;
   brandId?: string;
   branchId?: string;
+  /** Daftar kosong = semua. */
+  levels?: MemberLevel[];
+  isActive?: boolean;
+  visits?: VisitFilter[];
 }
+
+/** Kunjungan terakhir: dalam 3 hari, lebih lama dari itu, atau belum pernah. */
+export type VisitFilter = "RECENT" | "IDLE" | "NEVER";
+const RECENT_VISIT_DAYS = 3;
 
 export interface GetLedgerParams {
   search?: string;
-  type?: LedgerType | "ALL";
+  /** Kosong = semua jenis mutasi. */
+  types?: LedgerType[];
+  shifts?: Shift[];
   startDate?: string;
   endDate?: string;
   brandId?: string;
   branchId?: string;
   page?: number;
   limit?: number;
-}
-
-function assertGM(user: AuthenticatedStaff): void {
-  if (user.role !== "GM") {
-    throw new Error("Akses ditolak: hanya GM yang diizinkan");
-  }
-}
-
-/**
- * Ambil ringkasan kartu per Brand untuk navigasi tingkat 1 GM.
- */
-export async function getGmBrandCardsForStaff(
-  user: AuthenticatedStaff
-): Promise<GmBrandCard[]> {
-  assertGM(user);
-
-  const [brands, branchRows, memberTotalRows, memberActiveRows, ledgerRows] =
-    await Promise.all([
-      prisma.brand.findMany({
-        orderBy: [{ isActive: "desc" }, { name: "asc" }],
-        select: {
-          id: true,
-          slug: true,
-          name: true,
-          logoUrl: true,
-          primaryColor: true,
-          isActive: true,
-        },
-      }),
-      prisma.branch.findMany({
-        select: { id: true, brandId: true, isActive: true },
-      }),
-      prisma.member.groupBy({
-        by: ["brandId"],
-        _count: { _all: true },
-      }),
-      prisma.member.groupBy({
-        by: ["brandId"],
-        where: { isActive: true },
-        _count: { _all: true },
-      }),
-      prisma.pointLedger.groupBy({
-        by: ["brandId"],
-        _count: { _all: true },
-      }),
-    ]);
-
-  const outletCountMap = new Map<string, { total: number; active: number }>();
-  for (const br of branchRows) {
-    const curr = outletCountMap.get(br.brandId) ?? { total: 0, active: 0 };
-    curr.total += 1;
-    if (br.isActive) curr.active += 1;
-    outletCountMap.set(br.brandId, curr);
-  }
-
-  const memberTotalMap = new Map(
-    memberTotalRows.map((r) => [r.brandId, r._count._all])
-  );
-  const memberActiveMap = new Map(
-    memberActiveRows.map((r) => [r.brandId, r._count._all])
-  );
-  const ledgerMap = new Map(ledgerRows.map((r) => [r.brandId, r._count._all]));
-
-  return brands.map((b) => {
-    const outletAgg = outletCountMap.get(b.id) ?? { total: 0, active: 0 };
-    return {
-      id: b.id,
-      slug: b.slug,
-      name: b.name,
-      logoUrl: b.logoUrl,
-      primaryColor: b.primaryColor,
-      isActive: b.isActive,
-      outletCount: outletAgg.total,
-      activeOutletCount: outletAgg.active,
-      totalMembers: memberTotalMap.get(b.id) ?? 0,
-      activeMembers: memberActiveMap.get(b.id) ?? 0,
-      totalLedgerCount: ledgerMap.get(b.id) ?? 0,
-    };
-  });
-}
-
-/**
- * Ambil daftar kartu Outlet di bawah satu Brand untuk navigasi tingkat 2 GM.
- */
-export async function getGmOutletCardsByBrandForStaff(
-  user: AuthenticatedStaff,
-  brandId: string
-): Promise<GmOutletCardsResult> {
-  assertGM(user);
-
-  const brand = await prisma.brand.findUnique({
-    where: { id: brandId },
-    select: {
-      id: true,
-      slug: true,
-      name: true,
-      logoUrl: true,
-      primaryColor: true,
-      isActive: true,
-    },
-  });
-
-  if (!brand) {
-    throw new Error("Brand tidak ditemukan");
-  }
-
-  const [outlets, memberTotalRows, memberActiveRows, ledgerRows] =
-    await Promise.all([
-      prisma.branch.findMany({
-        where: { brandId: brand.id },
-        orderBy: [{ isActive: "desc" }, { name: "asc" }],
-        select: {
-          id: true,
-          slug: true,
-          name: true,
-          address: true,
-          isActive: true,
-          brandId: true,
-        },
-      }),
-      prisma.member.groupBy({
-        by: ["branchId"],
-        where: { brandId: brand.id },
-        _count: { _all: true },
-      }),
-      prisma.member.groupBy({
-        by: ["branchId"],
-        where: { brandId: brand.id, isActive: true },
-        _count: { _all: true },
-      }),
-      prisma.pointLedger.groupBy({
-        by: ["branchId"],
-        where: { brandId: brand.id },
-        _count: { _all: true },
-      }),
-    ]);
-
-  const memberTotalMap = new Map(
-    memberTotalRows.map((r) => [r.branchId, r._count._all])
-  );
-  const memberActiveMap = new Map(
-    memberActiveRows.map((r) => [r.branchId, r._count._all])
-  );
-  const ledgerMap = new Map(ledgerRows.map((r) => [r.branchId, r._count._all]));
-
-  return {
-    brand,
-    outlets: outlets.map((o) => ({
-      ...o,
-      totalMembers: memberTotalMap.get(o.id) ?? 0,
-      activeMembers: memberActiveMap.get(o.id) ?? 0,
-      totalLedgerCount: ledgerMap.get(o.id) ?? 0,
-    })),
-  };
 }
 
 /**
@@ -410,6 +228,82 @@ export async function getOutletSummaryAndTop10ForStaff(
   };
 }
 
+export interface OutletCounts {
+  members: number;
+  activeMembers: number;
+  mutations7d: number;
+  /** ISO, atau `null` kalau belum pernah ada mutasi. */
+  lastMutationAt: string | null;
+}
+
+/** Jumlah member dan mutasi poin semua outlet, dikelompokkan per id outlet. Hanya untuk GM. */
+export async function getOutletCountsForStaff(
+  user: AuthenticatedStaff
+): Promise<Record<string, OutletCounts>> {
+  if (user.role !== "GM") {
+    throw new Error("Akses ditolak: hanya GM yang diizinkan");
+  }
+  // 7 tanggal kalender WIB, termasuk hari ini
+  const { start } = getWibDayBounds(
+    toWibDateString(new Date(Date.now() - 6 * 24 * 60 * 60 * 1000))
+  );
+  const [members, recent, last] = await Promise.all([
+    prisma.member.groupBy({ by: ["branchId", "isActive"], _count: { _all: true } }),
+    prisma.pointLedger.groupBy({
+      by: ["branchId"],
+      where: { createdAt: { gte: start } },
+      _count: { _all: true },
+    }),
+    prisma.pointLedger.groupBy({ by: ["branchId"], _max: { createdAt: true } }),
+  ]);
+
+  const counts: Record<string, OutletCounts> = {};
+  const of = (branchId: string) =>
+    (counts[branchId] ??= { members: 0, activeMembers: 0, mutations7d: 0, lastMutationAt: null });
+  for (const row of members) {
+    of(row.branchId).members += row._count._all;
+    if (row.isActive) of(row.branchId).activeMembers += row._count._all;
+  }
+  for (const row of recent) of(row.branchId).mutations7d = row._count._all;
+  for (const row of last) {
+    of(row.branchId).lastMutationAt = row._max.createdAt?.toISOString() ?? null;
+  }
+  return counts;
+}
+
+/** Level tidak disimpan di kolom, jadi dihitung dari Perolehan Poin tiap member. */
+async function buildLevelWhere(
+  brandId: string,
+  levels: MemberLevel[]
+): Promise<Prisma.MemberWhereInput> {
+  const [goldMin, platinumMin, earned] = await Promise.all([
+    getSettingNumber(SETTING_KEYS.LEVEL_GOLD_MIN, brandId),
+    getSettingNumber(SETTING_KEYS.LEVEL_PLATINUM_MIN, brandId),
+    // ponytail: membaca semua member brand; simpan level di kolom kalau member sudah puluhan ribu
+    prisma.pointLedger.groupBy({
+      by: ["memberId"],
+      where: { member: { brandId }, ...TOTAL_EARNED_LEDGER_WHERE },
+      _sum: { points: true },
+    }),
+  ]);
+  const wanted = new Set(levels);
+  const levelOf = (total: number) =>
+    resolveLevelFromThresholds(total, { goldMin, platinumMin });
+  // Member tanpa poin tidak muncul di `earned`, jadi yang disaring adalah level yang TIDAK dipilih
+  if (wanted.has(levelOf(0))) {
+    return {
+      id: {
+        notIn: earned.filter((e) => !wanted.has(levelOf(e._sum.points ?? 0))).map((e) => e.memberId),
+      },
+    };
+  }
+  return {
+    id: {
+      in: earned.filter((e) => wanted.has(levelOf(e._sum.points ?? 0))).map((e) => e.memberId),
+    },
+  };
+}
+
 /**
  * Query daftar member dengan paginasi & scoping Brand/Outlet untuk Staff:
  * - GM: opsional filter brandId / branchId
@@ -422,7 +316,7 @@ export async function queryMembersList(
 ) {
   const search = params.search?.trim();
   const page = Math.max(1, params.page || 1);
-  const limit = Math.min(50, Math.max(1, params.limit || 10));
+  const limit = Math.min(100, Math.max(1, params.limit || 10));
   const skip = (page - 1) * limit;
 
   const andConditions: Record<string, unknown>[] = [];
@@ -466,6 +360,27 @@ export async function queryMembersList(
           : [{ phone: { contains: search } }]),
       ],
     });
+  }
+
+  if (typeof params.isActive === "boolean") {
+    andConditions.push({ isActive: params.isActive });
+  }
+
+  if (params.visits?.length) {
+    const since = getWibDayBounds(
+      toWibDateString(new Date(Date.now() - RECENT_VISIT_DAYS * 86_400_000))
+    ).start;
+    const byVisit: Record<VisitFilter, object> = {
+      RECENT: { lastVisitAt: { gte: since } },
+      IDLE: { lastVisitAt: { lt: since } },
+      NEVER: { lastVisitAt: null },
+    };
+    andConditions.push({ OR: params.visits.map((v) => byVisit[v]) });
+  }
+
+  const levelBrandId = user.brandId ?? params.brandId;
+  if (params.levels?.length && levelBrandId && levelBrandId !== "ALL") {
+    andConditions.push(await buildLevelWhere(levelBrandId, params.levels));
   }
 
   const whereClause: Record<string, unknown> =
@@ -536,19 +451,16 @@ export async function queryMembersList(
 }
 
 /**
- * Query daftar mutasi poin (PointLedger) dengan scoping Brand/Outlet untuk Staff.
+ * Filter mutasi poin sesuai hak akses staf. Dipakai bersama oleh tabel dan ekspor
+ * supaya isi file selalu sama dengan yang difilter di layar.
  */
-export async function queryLedgerList(
+export function buildLedgerWhere(
   user: AuthenticatedStaff,
   params: GetLedgerParams
-) {
+): Prisma.PointLedgerWhereInput {
   const search = params.search?.trim();
-  const type = params.type && params.type !== "ALL" ? params.type : undefined;
-  const page = Math.max(1, params.page || 1);
-  const limit = Math.min(50, Math.max(1, params.limit || 15));
-  const skip = (page - 1) * limit;
 
-  const where: Record<string, unknown> = {};
+  const where: Prisma.PointLedgerWhereInput = {};
 
   if (user.role === "GM") {
     if (params.brandId && params.brandId !== "ALL") {
@@ -562,8 +474,8 @@ export async function queryLedgerList(
     where.branchId = resolveBranchScope(user, params.branchId);
   }
 
-  if (type) {
-    where.type = type;
+  if (params.types?.length) {
+    where.type = { in: params.types };
   }
 
   if (search) {
@@ -576,8 +488,13 @@ export async function queryLedgerList(
     };
   }
 
+  if (params.shifts?.length) {
+    const shift = { in: params.shifts };
+    where.OR = [{ transaction: { shift } }, { redemption: { shift } }];
+  }
+
   if (params.startDate || params.endDate) {
-    const createdAtFilter: Record<string, Date> = {};
+    const createdAtFilter: { gte?: Date; lte?: Date } = {};
     if (params.startDate) {
       const ymd = /^\d{4}-\d{2}-\d{2}$/.test(params.startDate)
         ? params.startDate
@@ -593,11 +510,26 @@ export async function queryLedgerList(
     where.createdAt = createdAtFilter;
   }
 
+  return where;
+}
+
+/**
+ * Query daftar mutasi poin (PointLedger) dengan scoping Brand/Outlet untuk Staff.
+ */
+export async function queryLedgerList(
+  user: AuthenticatedStaff,
+  params: GetLedgerParams
+) {
+  const page = Math.max(1, params.page || 1);
+  const limit = Math.min(100, Math.max(1, params.limit || 15));
+  const skip = (page - 1) * limit;
+  const where = buildLedgerWhere(user, params);
+
   const [totalCount, items] = await Promise.all([
     prisma.pointLedger.count({ where }),
     prisma.pointLedger.findMany({
       where,
-      orderBy: { createdAt: "desc" },
+      orderBy: [{ createdAt: "desc" }, { id: "desc" }],
       skip,
       take: limit,
       include: {
@@ -622,6 +554,8 @@ export async function queryLedgerList(
             id: true,
             amount: true,
             shift: true,
+            isVoided: true,
+            voidReason: true,
           },
         },
         redemption: {
@@ -629,6 +563,8 @@ export async function queryLedgerList(
             id: true,
             voucherCode: true,
             status: true,
+            shift: true,
+            usedAt: true,
             cancelledAt: true,
             cancelReason: true,
             reward: {

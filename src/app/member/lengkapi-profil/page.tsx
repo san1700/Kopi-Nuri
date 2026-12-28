@@ -22,6 +22,7 @@ export default async function MemberOnboardingPage() {
       initialEmail={ctx.data.email}
       initialName={ctx.data.name}
       brand={ctx.data.brand}
+      signupBonus={ctx.data.signupBonus}
       branches={ctx.data.branches}
     />
   );

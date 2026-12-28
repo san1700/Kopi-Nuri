@@ -25,8 +25,11 @@ export const DEFAULT_BRAND_SETTINGS_MAP: Record<string, string> = {
 /**
  * Baca semua Setting untuk 1 Brand dari database
  */
-export async function getAllSettings(brandId: string): Promise<SettingsMap> {
-  const rows = await prisma.setting.findMany({ where: { brandId } });
+export async function getAllSettings(
+  brandId: string,
+  db: SettingsClient = prisma
+): Promise<SettingsMap> {
+  const rows = await db.setting.findMany({ where: { brandId } });
   const map: SettingsMap = { ...DEFAULT_BRAND_SETTINGS_MAP };
   for (const row of rows) {
     map[row.key] = row.value;

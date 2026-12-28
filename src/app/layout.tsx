@@ -3,6 +3,9 @@ import { Figtree } from "next/font/google";
 import { buildShareMetadata, getMetadataBase } from "@/lib/metadata";
 import "./globals.css";
 
+/** Memasang tema dan lipatan sidebar tersimpan sebelum halaman digambar (kunci: ui/appearance.tsx). */
+const APPEARANCE_SCRIPT = `try{var d=document.documentElement.dataset;if(localStorage.getItem("kopi-theme")==="dark")d.theme="dark";if(localStorage.getItem("kopi-nav")==="mini")d.nav="mini"}catch(e){}`;
+
 const figtree = Figtree({
   subsets: ["latin"],
   display: "swap",
@@ -30,7 +33,10 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="id" className={figtree.variable}>
+    <html lang="id" data-theme="light" className={figtree.variable} suppressHydrationWarning>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: APPEARANCE_SCRIPT }} />
+      </head>
       <body className="font-sans antialiased min-h-screen bg-[var(--bg)] text-[var(--ink)]">
         {children}
       </body>

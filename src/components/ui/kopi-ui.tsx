@@ -1,5 +1,4 @@
 import React from "react";
-import { FlaskConical } from "lucide-react";
 import { PageHeaderBridge } from "@/components/page-header-context";
 import { getSegmentedGridColsClass } from "@/lib/rwd-helpers";
 
@@ -7,19 +6,16 @@ export function PageHeader({
   title,
   subtitle,
   actions,
-  titleClassName,
 }: {
   title: string;
   subtitle?: string;
   actions?: React.ReactNode;
-  titleClassName?: string;
 }) {
   return (
     <PageHeaderBridge
       title={title}
       subtitle={subtitle}
       actions={actions}
-      titleClassName={titleClassName}
     />
   );
 }
@@ -138,7 +134,7 @@ export function EmptyState({
   action?: React.ReactNode;
 }) {
   return (
-    <div className="text-center text-[var(--mut)] py-8 px-3">
+    <div className="text-center text-[var(--mut)] py-5 sm:py-8 px-3">
       <div className="w-[52px] h-[52px] rounded-[16px] bg-[var(--mint)] text-[var(--brand)] grid place-items-center mx-auto mb-3">
         {icon}
       </div>
@@ -155,7 +151,7 @@ export function DataTable({
   empty,
   isEmpty,
 }: {
-  columns: string[];
+  columns: React.ReactNode[];
   children: React.ReactNode;
   empty?: React.ReactNode;
   isEmpty?: boolean;
@@ -237,7 +233,7 @@ export function SegmentedControl<T extends string>({
             type="button"
             aria-pressed={active}
             onClick={() => onChange(opt.value)}
-            className={`min-w-0 min-h-[40px] sm:min-h-0 px-1 min-[360px]:px-2 sm:px-4 py-2 sm:py-[7px] rounded-[9px] text-[10.5px] min-[360px]:text-[11.5px] sm:text-[13px] tracking-[-0.01em] sm:tracking-normal font-semibold whitespace-nowrap text-center flex items-center justify-center transition-colors cursor-pointer ${
+            className={`min-w-0 min-h-[40px] sm:min-h-0 px-1 min-[360px]:px-2 sm:px-4 lg:max-xl:px-3 py-2 sm:py-[7px] rounded-[9px] text-[10.5px] min-[360px]:text-[11.5px] sm:text-[13px] tracking-[-0.01em] sm:tracking-normal font-semibold whitespace-nowrap text-center flex items-center justify-center transition-colors cursor-pointer ${
               active
                 ? "bg-[var(--btn)] text-white"
                 : "text-[var(--mut)] hover:text-[var(--ink)]"
@@ -261,7 +257,7 @@ export function FilterChips<T extends string>({
   onChange: (value: T) => void;
 }) {
   return (
-    <div className="flex flex-wrap gap-1.5">
+    <div className="flex gap-1.5 max-sm:-mx-1 max-sm:overflow-x-auto max-sm:px-1 [scrollbar-width:none] sm:flex-wrap">
       {options.map((opt) => {
         const active = opt.value === value;
         return (
@@ -270,7 +266,7 @@ export function FilterChips<T extends string>({
             type="button"
             aria-pressed={active}
             onClick={() => onChange(opt.value)}
-            className={`inline-flex items-center justify-center min-h-[36px] sm:min-h-0 text-[12px] leading-4 font-medium px-3.5 py-1.5 sm:px-3 sm:py-1 rounded-full whitespace-nowrap transition-colors cursor-pointer ${
+            className={`inline-flex shrink-0 items-center justify-center min-h-[36px] sm:min-h-0 text-[12px] leading-4 font-medium px-3.5 py-1.5 sm:px-3 sm:py-1 rounded-full whitespace-nowrap transition-colors cursor-pointer ${
               active
                 ? "bg-[var(--btn)] text-white"
                 : "bg-[var(--bg)] text-[var(--mut)] hover:text-[var(--ink)]"
@@ -305,13 +301,13 @@ export function SwitchToggle({
         aria-hidden="true"
         className={`relative inline-flex h-5 w-9 shrink-0 items-center rounded-full border transition-colors ${
           checked
-            ? "bg-[var(--brand)] border-[var(--brand)]"
-            : "bg-[var(--in)] border-[#6E8074]"
+            ? "bg-[var(--btn)] border-[var(--btn)]"
+            : "bg-[var(--in)] border-[var(--mut)]"
         }`}
       >
         <span
           className={`inline-block h-3.5 w-3.5 rounded-full shadow-xs transition-transform ${
-            checked ? "translate-x-4 bg-white" : "translate-x-0.5 bg-[#526358]"
+            checked ? "translate-x-4 bg-white" : "translate-x-0.5 bg-[var(--mut)]"
           }`}
         />
       </span>
@@ -347,38 +343,3 @@ export function LevelMemberBadge({
     level === "Platinum" ? "success" : level === "Gold" ? "warn" : "neutral";
   return <StatusPill variant={variant}>{level}</StatusPill>;
 }
-
-export function PreviewSimToggle({
-  active,
-  onToggle,
-  ariaLabel,
-  title = "Tampilkan simulasi data contoh",
-  compact = false,
-}: {
-  active: boolean;
-  onToggle: () => void;
-  ariaLabel: string;
-  title?: string;
-  compact?: boolean;
-}) {
-  return (
-    <button
-      type="button"
-      aria-pressed={active}
-      aria-label={ariaLabel}
-      onClick={onToggle}
-      title={title}
-      className={`inline-flex items-center gap-1 rounded-full border font-semibold transition-colors cursor-pointer shrink-0 ${
-        compact ? "px-1.5 py-0.5 text-[10.5px]" : "px-2 py-0.5 text-[11px]"
-      } ${
-        active
-          ? "bg-[var(--warnbg)] text-[var(--warn)] border-[#8E8A22]/60"
-          : "bg-[var(--bg)] text-[var(--mut)] border-[var(--line)] hover:text-[var(--ink)] hover:border-[var(--brand)]/40"
-      }`}
-    >
-      <FlaskConical size={compact ? 10 : 11} aria-hidden="true" />
-      <span>{active ? "Simulasi" : "Pratinjau"}</span>
-    </button>
-  );
-}
-

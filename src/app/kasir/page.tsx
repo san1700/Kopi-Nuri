@@ -1,370 +1,416 @@
 "use client";
 
-import { useState, useRef, useEffect } from "react";
+import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import { useRouter, useSearchParams } from "next/navigation";
 import {
-  ScanLine,
-  Camera,
-  Search,
-  RotateCcw,
-  Loader2,
-  CheckCircle2,
-  Save,
-  AlertTriangle,
   ArrowRight,
+  CheckCircle2,
+  Delete,
+  Gift,
+  History,
+  Loader2,
+  ScanLine,
+  TicketCheck,
+  Wallet,
 } from "lucide-react";
-import { Shift } from "@prisma/client";
+import { ListSkeleton } from "@/components/ui/skeleton";
+import { toast } from "sonner";
+import { getCashierRules, getRecentServed } from "@/app/actions/cashier";
 import {
   findMemberForCashier,
   submitCashierTransaction,
-  CashierMemberProfile,
+  type CashierMemberProfile,
 } from "@/app/actions/transaction";
-import { CameraScannerModal } from "@/components/camera-scanner-modal";
-import { formatRupiah, getDefaultWibShift } from "@/lib/format";
-import { formatPhoneDisplay } from "@/lib/phone";
-import { toast } from "sonner";
 import {
-  PageHeader,
-  SegmentedControl,
-  StatusPill,
-  EmptyState,
-  FormField,
-} from "@/components/ui/kopi-ui";
+  MemberCard,
+  ScanBox,
+  ShiftPicker,
+  card,
+  cardTitle,
+  useShift,
+} from "@/components/kasir/parts";
+import { EmptyState, PageHeader } from "@/components/ui/kopi-ui";
+import { ConfirmDialog, btnPrimary, btnSecondary } from "@/components/ui/overlay";
+import type { CashierRules, RecentServed } from "@/lib/cashier";
+import { formatRupiah, formatTanggalPendek, formatWaktu, toWibDateString } from "@/lib/format";
 
-export default function KasirPage() {
-  const [shift, setShift] = useState<Shift>(getDefaultWibShift);
-  const [scanInput, setScanInput] = useState("");
-  const [scanning, setScanning] = useState(false);
-  const [cameraModalOpen, setCameraModalOpen] = useState(false);
+const MAX_AMOUNT_DIGITS = 9;
+const QUICK_AMOUNTS = [10_000, 20_000, 50_000, 100_000];
 
+interface Done {
+  memberName: string;
+  memberCode: string;
+  amount: number;
+  points: number;
+  balance: number;
+}
+
+function KasirContent() {
+  const router = useRouter();
+  const memberParam = useSearchParams().get("member");
+  const [shift, setShift] = useShift();
   const [member, setMember] = useState<CashierMemberProfile | null>(null);
-  const [searchError, setSearchError] = useState<string | null>(null);
-  const [detectedVoucherCode, setDetectedVoucherCode] = useState<string | null>(null);
-
-  const [amountStr, setAmountStr] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [amount, setAmount] = useState(0);
   const [submitting, setSubmitting] = useState(false);
-  const [lastSuccess, setLastSuccess] = useState<{
-    memberName: string;
-    memberCode: string;
-    amount: number;
-    pointsEarned: number;
-  } | null>(null);
+  const [confirmChange, setConfirmChange] = useState(false);
+  const [done, setDone] = useState<Done | null>(null);
+  const [rules, setRules] = useState<CashierRules | null>(null);
+  const [recent, setRecent] = useState<RecentServed[] | null>(null);
+  const [recentFailed, setRecentFailed] = useState(false);
+  const amountRef = useRef<HTMLInputElement>(null);
+  // Kunci tetap sama selama isian sama, jadi menekan ulang setelah koneksi putus
+  // tidak mencatat transaksi dua kali
+  const attempt = useRef<{ signature: string; key: string } | null>(null);
 
-  const scanInputRef = useRef<HTMLInputElement | null>(null);
+  const loadRecent = useCallback(() => {
+    getRecentServed()
+      .then((rows) => {
+        setRecent(rows);
+        setRecentFailed(false);
+      })
+      .catch(() => setRecentFailed(true));
+  }, []);
 
   useEffect(() => {
-    if (!member && scanInputRef.current) {
-      scanInputRef.current.focus();
-    }
+    loadRecent();
+    getCashierRules()
+      .then(setRules)
+      .catch(() => toast.error("Gagal memuat aturan poin. Poin tetap dihitung saat disimpan."));
+  }, [loadRecent]);
+
+  useEffect(() => {
+    if (member) amountRef.current?.focus();
   }, [member]);
 
-  const amountNum = parseInt(amountStr.replace(/\D/g, ""), 10) || 0;
-  const estimatedPoints = Math.floor(amountNum / 10000) * 5;
-
-  async function handleSearchMember(query: string) {
-    const target = query.trim();
-    if (!target) return;
-
-    const normalized = target.toUpperCase().replace(/\s+/g, "");
-    if (normalized.startsWith("VCR-")) {
-      setDetectedVoucherCode(normalized);
-      setSearchError(null);
-      setMember(null);
-      setLastSuccess(null);
-      toast.info(
-        `Kode Voucher ${normalized} terdeteksi. Gunakan menu Scan Voucher untuk ACC penukaran.`
-      );
-      return;
-    }
-
-    setDetectedVoucherCode(null);
-    setScanning(true);
-    setSearchError(null);
-    setLastSuccess(null);
-
-    try {
-      const res = await findMemberForCashier(target);
-      if (res.success && res.member) {
-        setMember(res.member);
-        setScanInput("");
-      } else {
-        setSearchError(res.error || "Member tidak ditemukan");
-        setMember(null);
-        toast.error(res.error || "Member tidak ditemukan");
-        setTimeout(() => scanInputRef.current?.focus(), 100);
+  const handleCode = useCallback(
+    async (raw: string) => {
+      const code = raw.trim().toUpperCase().replace(/\s+/g, "");
+      if (/^(VCR|KN)-/.test(code)) {
+        toast.info("Ini kode voucher. Membuka Scan Voucher.");
+        router.push(`/kasir/voucher?code=${encodeURIComponent(code)}`);
+        return true;
       }
-    } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : "Terjadi kesalahan saat mencari member";
-      setSearchError(msg);
-      toast.error(msg);
-    } finally {
-      setScanning(false);
-    }
-  }
+      try {
+        const res = await findMemberForCashier(raw);
+        if (!res.success || !res.member) {
+          setError(res.error || "Member tidak ditemukan");
+          return false;
+        }
+        setError(null);
+        setDone(null);
+        setAmount(0);
+        attempt.current = null;
+        setMember(res.member);
+        return true;
+      } catch {
+        setError("Gagal mencari member. Periksa koneksi, lalu coba lagi.");
+        return false;
+      }
+    },
+    [router]
+  );
 
-  function handleScanKeyDown(e: React.KeyboardEvent<HTMLInputElement>) {
-    if (e.key === "Enter") {
-      e.preventDefault();
-      handleSearchMember(scanInput);
-    }
-  }
+  const handledParam = useRef<string | null>(null);
+  useEffect(() => {
+    if (!memberParam || handledParam.current === memberParam) return;
+    handledParam.current = memberParam;
+    void handleCode(memberParam);
+  }, [memberParam, handleCode]);
 
-  function resetForm() {
+  function reset() {
     setMember(null);
-    setAmountStr("");
-    setSearchError(null);
-    setScanInput("");
-    setTimeout(() => scanInputRef.current?.focus(), 50);
+    setDone(null);
+    setAmount(0);
+    setError(null);
+    setConfirmChange(false);
+    attempt.current = null;
   }
 
-  async function handleTransactionSubmit(e: React.FormEvent) {
+  async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
-    if (!member) return;
-
-    const amount = parseInt(amountStr.replace(/\D/g, ""), 10) || 0;
+    if (!member || submitting) return;
     if (amount <= 0) {
-      toast.error("Masukkan total belanja lebih dari Rp 0");
+      amountRef.current?.focus();
       return;
+    }
+
+    const signature = `${member.id}|${amount}|${shift}`;
+    if (attempt.current?.signature !== signature) {
+      attempt.current = {
+        signature,
+        key: `tx-${member.id}-${Date.now()}-${Math.random().toString(36).slice(2, 9)}`,
+      };
     }
 
     setSubmitting(true);
-    const idempotencyKey = `tx-${member.id}-${Date.now()}-${Math.random().toString(36).substring(2, 9)}`;
-
     try {
       const res = await submitCashierTransaction({
         memberId: member.id,
         amount,
         shift,
-        idempotencyKey,
+        idempotencyKey: attempt.current.key,
       });
-
-      setLastSuccess({
+      attempt.current = null;
+      setDone({
         memberName: member.name,
         memberCode: member.code,
         amount,
-        pointsEarned: res.pointsEarned,
+        points: res.pointsEarned,
+        balance: member.balance + res.pointsEarned,
       });
-      toast.success(
-        `Transaksi Rp ${amount.toLocaleString("id-ID")} berhasil! +${res.pointsEarned} poin untuk ${member.name}`
-      );
-      resetForm();
+      toast.success(`Transaksi ${formatRupiah(amount)} tercatat. +${res.pointsEarned} poin untuk ${member.name}.`);
+      setMember(null);
+      setAmount(0);
+      loadRecent();
     } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : "Gagal menyimpan transaksi";
-      toast.error(msg);
+      toast.error(
+        err instanceof TypeError || !(err instanceof Error)
+          ? "Koneksi terputus. Tekan Catat transaksi lagi; transaksi tidak akan tercatat dua kali."
+          : err.message
+      );
     } finally {
       setSubmitting(false);
     }
   }
 
-  function levelVariant(level: string) {
-    if (level === "Platinum") return "success" as const;
-    if (level === "Gold") return "warn" as const;
-    return "neutral" as const;
-  }
+  const points = rules ? Math.floor(amount / rules.earnUnit) * rules.earnPoints : null;
+  const vouchers = member?.readyVouchers ?? [];
+  const today = toWibDateString(new Date());
 
   return (
     <div>
       <PageHeader
-        title="Terminal kasir"
-        subtitle="Scan QR & catat transaksi poin"
-        actions={
-          <SegmentedControl
-            value={shift}
-            onChange={setShift}
-            options={[
-              { label: "Pagi", value: "PAGI" },
-              { label: "Siang", value: "SIANG" },
-              { label: "Malam", value: "MALAM" },
-            ]}
-          />
-        }
+        title="Kasir transaksi"
+        subtitle="Scan member, isi total belanja, catat poin"
+        actions={<ShiftPicker value={shift} onChange={setShift} />}
       />
 
-      {/* Banner transaksi sukses terakhir */}
-      {lastSuccess && (
-        <div className="mb-4 bg-[var(--mint)] border border-[var(--brand)]/30 text-[var(--brand)] rounded-[16px] px-4 py-3 flex flex-wrap sm:flex-nowrap items-start sm:items-center justify-between gap-2.5">
-          <div className="flex items-start sm:items-center gap-2.5 text-[13.5px] font-semibold min-w-0 flex-1">
-            <CheckCircle2 size={18} className="shrink-0 mt-0.5 sm:mt-0" />
-            <span className="min-w-0">
-              Transaksi {lastSuccess.memberName} ({lastSuccess.memberCode}) sebesar{" "}
-              {formatRupiah(lastSuccess.amount)} tercatat: +{lastSuccess.pointsEarned} poin.
-            </span>
-          </div>
-          <button
-            type="button"
-            onClick={() => setLastSuccess(null)}
-            className="min-h-[36px] px-2.5 py-1 rounded-lg text-[12px] font-bold underline cursor-pointer shrink-0 ml-auto"
-          >
-            Tutup
-          </button>
-        </div>
-      )}
-
-      <div className="grid grid-cols-1 lg:grid-cols-[1.3fr_1fr] gap-4">
-        {/* Panel Kiri: Scan QR */}
-        <div
-          className="bg-[var(--card)] border border-[var(--line)] rounded-[20px] p-4 sm:px-5 sm:py-[18px] min-w-0"
-          style={{ boxShadow: "var(--sh)" }}
-        >
-          <div className="flex flex-wrap items-center justify-between gap-2 mb-3.5">
-            <h2 className="text-[16.5px] font-bold tracking-[-0.02em] text-[var(--ink)]">
-              Scan QR member
-            </h2>
-            <StatusPill variant="neutral">Scanner 2D siap</StatusPill>
-          </div>
-
-          <input
-            ref={scanInputRef}
-            type="text"
-            value={scanInput}
-            onChange={(e) => setScanInput(e.target.value)}
-            onKeyDown={handleScanKeyDown}
-            disabled={scanning}
-            placeholder="Arahkan scanner atau ketik MBR-000001 / no. HP, lalu tekan Enter"
-            className="w-full min-w-0 text-[15px] sm:text-[17px] px-3.5 sm:px-[18px] py-3.5 sm:py-4 border-2 border-[var(--brand)] bg-[var(--in)] text-[var(--ink)] rounded-[16px] focus:outline-none focus:ring-3 focus:ring-[var(--mint)]"
-          />
-
-          {detectedVoucherCode && (
-            <div className="mt-3 px-3.5 py-2.5 rounded-[12px] bg-[var(--warnbg)] border border-[var(--warn)]/30 text-[var(--ink)] text-[13px] flex flex-wrap items-center justify-between gap-2">
-              <span className="min-w-0">
-                Kode <b className="font-mono">{detectedVoucherCode}</b> adalah Voucher Member.
-              </span>
-              <Link
-                href={`/kasir/voucher?code=${encodeURIComponent(detectedVoucherCode)}`}
-                className="min-h-[40px] inline-flex items-center gap-1 bg-[var(--btn)] text-white rounded-[10px] px-3 py-1.5 text-[12px] font-bold"
-              >
-                Buka Scan Voucher
-                <ArrowRight size={13} />
-              </Link>
-            </div>
-          )}
-
-          {searchError && (
-            <div className="mt-3 px-3.5 py-2.5 rounded-[12px] bg-[var(--badbg)] text-[var(--bad)] text-[13px] font-semibold flex items-center gap-2">
-              <AlertTriangle size={16} className="shrink-0" />
-              <span className="min-w-0">{searchError}</span>
-            </div>
-          )}
-
-          <div className="flex flex-wrap gap-2 mt-3.5">
-            <button
-              type="button"
-              onClick={() => handleSearchMember(scanInput)}
-              disabled={scanning || !scanInput.trim()}
-              className="min-h-[44px] flex-1 min-[380px]:flex-initial inline-flex items-center justify-center gap-2 border border-[var(--line)] bg-[var(--card)] text-[var(--ink)] rounded-[12px] px-3.5 py-2.5 text-[14px] font-semibold cursor-pointer disabled:opacity-50"
-              style={{ boxShadow: "var(--sh)" }}
+      <div className="grid grid-cols-1 items-start gap-4 xl:grid-cols-[minmax(0,1.6fr)_minmax(280px,1fr)]">
+        <div className="min-w-0 space-y-4">
+          {done ? (
+            <section
+              role="status"
+              className="rounded-[20px] bg-[var(--mint)] px-5 py-8 text-center text-[var(--ink)]"
             >
-              {scanning ? <Loader2 size={16} className="animate-spin" /> : <Search size={16} />}
-              Cari manual
-            </button>
-            <button
-              type="button"
-              onClick={() => setCameraModalOpen(true)}
-              className="min-h-[44px] flex-1 min-[380px]:flex-initial inline-flex items-center justify-center gap-2 bg-[var(--btn)] text-white rounded-[12px] px-3.5 py-2.5 text-[14px] font-semibold cursor-pointer hover:opacity-95"
-            >
-              <Camera size={16} />
-              Scan dengan kamera
-            </button>
-          </div>
-        </div>
-
-        {/* Panel Kanan: Member Terpilih + Input Nominal */}
-        <div
-          className="bg-[var(--card)] border border-[var(--line)] rounded-[20px] p-4 sm:px-5 sm:py-[18px] min-w-0"
-          style={{ boxShadow: "var(--sh)" }}
-        >
-          {!member ? (
-            <EmptyState
-              icon={<ScanLine size={24} />}
-              title="Belum ada member terpilih"
-              description="Scan QR pada kartu digital member untuk memulai transaksi."
-            />
-          ) : (
-            <form onSubmit={handleTransactionSubmit} className="space-y-4">
-              {/* Info Member */}
-              <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-[var(--line)]">
-                <div className="flex items-center gap-3 min-w-0 flex-1 basis-[210px]">
-                  <div className="w-10 h-10 rounded-full bg-[var(--olive)] text-[#10331F] grid place-items-center font-bold shrink-0">
-                    {member.name.charAt(0).toUpperCase()}
-                  </div>
-                  <div className="flex-1 min-w-0">
-                    <b className="block text-[14px] font-semibold text-[var(--ink)] truncate">{member.name}</b>
-                    <div className="flex flex-wrap items-center gap-x-1.5 gap-y-1 text-[11.5px] font-normal text-[var(--mut)] mt-0.5">
-                      <span className="font-mono">{member.code}</span>
-                      <span aria-hidden="true">·</span>
-                      <span className="whitespace-nowrap">{formatPhoneDisplay(member.phone)}</span>
-                      <StatusPill variant={levelVariant(member.levelInfo.level)}>
-                        {member.levelInfo.level}
-                      </StatusPill>
-                    </div>
-                  </div>
-                </div>
-                <div className="text-right shrink-0 ml-auto">
-                  <span className="text-[29px] font-bold tracking-[-0.025em] text-[var(--brand)] leading-none tabular-nums">
-                    {member.balance.toLocaleString("id-ID")}
-                  </span>
-                  <small className="block text-[11.5px] font-normal text-[var(--mut)]">poin</small>
-                </div>
-              </div>
-
-              {/* Input Nominal */}
-              <FormField
-                label="Nominal belanja (Rp)"
-                hint="Setiap Rp 10.000 mendapat 5 poin (pembulatan ke bawah)"
-              >
-                <input
-                  type="number"
-                  min={0}
-                  step={500}
-                  autoFocus
-                  value={amountStr}
-                  onChange={(e) => setAmountStr(e.target.value)}
-                  placeholder="50000"
-                  className="w-full min-w-0 border border-[var(--line)] bg-[var(--in)] text-[var(--ink)] rounded-[12px] px-3.5 py-2.5 text-[16px] font-bold focus:outline-none focus:border-[var(--brand)]"
-                />
-              </FormField>
-
-              {/* Pratinjau Poin */}
-              <div>
-                <p className="text-[12.5px] font-medium text-[var(--mut)]">Poin yang didapat</p>
-                <div className="text-[29px] font-bold text-[var(--brand)] tracking-[-0.025em] leading-[1.15] tabular-nums">
-                  +{estimatedPoints.toLocaleString("id-ID")} poin
-                </div>
-              </div>
-
-              <div className="flex flex-wrap sm:flex-nowrap gap-2 pt-1">
-                <button
-                  type="button"
-                  onClick={resetForm}
-                  className="min-h-[44px] inline-flex items-center justify-center gap-2 border border-[var(--line)] bg-[var(--card)] text-[var(--ink)] rounded-[12px] px-4 py-2.5 text-[14px] font-semibold cursor-pointer hover:bg-[var(--in)]"
-                >
-                  <RotateCcw size={16} />
-                  Ganti
+              <CheckCircle2 size={40} className="mx-auto text-[var(--brand)]" />
+              <h2 className="mt-3 text-[22px] font-bold tracking-[-0.02em]">
+                +{done.points.toLocaleString("id-ID")} poin untuk {done.memberName}
+              </h2>
+              <p className="mt-1 text-[14px] text-[var(--mut)]">
+                Belanja {formatRupiah(done.amount)}. Saldo sekarang{" "}
+                {done.balance.toLocaleString("id-ID")} poin.
+              </p>
+              <div className="mt-5 flex flex-wrap justify-center gap-2.5">
+                <button type="button" autoFocus onClick={reset} className={btnPrimary}>
+                  <ScanLine size={17} />
+                  Layani member berikutnya
                 </button>
+                <Link
+                  href={`/kasir/tukar?member=${encodeURIComponent(done.memberCode)}`}
+                  className={btnSecondary}
+                >
+                  <Gift size={17} />
+                  Tukar reward
+                </Link>
+              </div>
+            </section>
+          ) : member ? (
+            <>
+              <MemberCard
+                member={member}
+                onChange={() => (amount > 0 ? setConfirmChange(true) : reset())}
+              >
+                {vouchers.length > 0 && (
+                  <div className="mt-4 rounded-[14px] bg-[var(--warnbg)] px-4 py-3">
+                    <p className="text-[13px] font-semibold">
+                      Voucher siap ditukar
+                    </p>
+                    <ul className="mt-1.5 space-y-1">
+                      {vouchers.map((v) => (
+                        <li key={v.voucherCode}>
+                          <Link
+                            href={`/kasir/voucher?code=${encodeURIComponent(v.voucherCode)}`}
+                            className="inline-flex min-h-[32px] items-center gap-1.5 text-[13px] font-semibold text-[var(--brand)] hover:underline"
+                          >
+                            <TicketCheck size={15} />
+                            {v.rewardName}
+                            <ArrowRight size={14} />
+                          </Link>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+              </MemberCard>
+
+              <form onSubmit={handleSubmit} className={card}>
+                <label htmlFor="amount" className={cardTitle}>
+                  Total belanja
+                </label>
+                <div className="mt-3 flex items-center gap-3 rounded-[16px] border-2 border-[var(--line)] bg-[var(--in)] px-4 focus-within:border-[var(--brand)]">
+                  <span className="text-[20px] font-bold text-[var(--mut)]">Rp</span>
+                  <input
+                    ref={amountRef}
+                    id="amount"
+                    inputMode="numeric"
+                    autoComplete="off"
+                    readOnly={submitting}
+                    value={amount ? amount.toLocaleString("id-ID") : ""}
+                    onChange={(e) =>
+                      setAmount(Number(e.target.value.replace(/\D/g, "").slice(0, MAX_AMOUNT_DIGITS)))
+                    }
+                    placeholder="0"
+                    aria-describedby="amount-points"
+                    className="min-h-[64px] w-full min-w-0 bg-transparent text-[30px] font-bold tracking-[-0.02em] tabular-nums text-[var(--ink)] outline-none"
+                  />
+                </div>
+                <div role="group" aria-label="Tambah nominal cepat" className="mt-3 flex flex-wrap gap-2">
+                  {QUICK_AMOUNTS.map((n) => (
+                    <button
+                      key={n}
+                      type="button"
+                      disabled={submitting}
+                      onClick={() =>
+                        setAmount((a) => Math.min(a + n, 10 ** MAX_AMOUNT_DIGITS - 1))
+                      }
+                      className="min-h-[40px] rounded-full bg-[var(--bg)] px-4 text-[13px] font-semibold text-[var(--ink)] cursor-pointer hover:bg-[var(--mint)]"
+                    >
+                      +{n / 1000} rb
+                    </button>
+                  ))}
+                  <button
+                    type="button"
+                    disabled={!amount || submitting}
+                    onClick={() => {
+                      setAmount(0);
+                      amountRef.current?.focus();
+                    }}
+                    className="inline-flex min-h-[40px] items-center gap-1.5 rounded-full px-3 text-[13px] font-semibold text-[var(--mut)] cursor-pointer hover:text-[var(--ink)] disabled:opacity-40"
+                  >
+                    <Delete size={16} />
+                    Hapus
+                  </button>
+                </div>
+
+                <div
+                  id="amount-points"
+                  aria-live="polite"
+                  className="mt-4 flex flex-wrap items-baseline gap-x-3 gap-y-1 border-t border-[var(--line)] pt-4"
+                >
+                  <strong className="text-[24px] font-bold tracking-[-0.02em] tabular-nums text-[var(--brand)]">
+                    {points === null ? "…" : `+${points.toLocaleString("id-ID")} poin`}
+                  </strong>
+                  <span className="text-[13px] text-[var(--mut)]">
+                    {points
+                      ? `Saldo ${member.balance.toLocaleString("id-ID")} menjadi ${(
+                          member.balance + points
+                        ).toLocaleString("id-ID")}`
+                      : rules
+                        ? `Setiap ${formatRupiah(rules.earnUnit)} mendapat ${rules.earnPoints} poin`
+                        : ""}
+                  </span>
+                </div>
+
                 <button
                   type="submit"
-                  disabled={submitting || amountNum <= 0}
-                  className="min-h-[44px] flex-1 min-w-[160px] inline-flex items-center justify-center gap-2 bg-[var(--btn)] text-white rounded-[12px] px-4 py-2.5 text-[14px] font-semibold cursor-pointer disabled:opacity-50"
+                  disabled={submitting || amount <= 0}
+                  className={`${btnPrimary} mt-4 min-h-[52px] w-full text-[15px]`}
                 >
-                  {submitting ? <Loader2 size={17} className="animate-spin" /> : <Save size={17} />}
+                  {submitting ? (
+                    <Loader2 size={18} className="animate-spin" />
+                  ) : (
+                    <CheckCircle2 size={18} />
+                  )}
                   Catat transaksi
                 </button>
-              </div>
-            </form>
+              </form>
+            </>
+          ) : (
+            <ScanBox
+              title="Scan QR member atau voucher"
+              placeholder="Scan QR, atau ketik nama / no. HP / kode"
+              searchNames
+              onCode={handleCode}
+              error={error}
+              onError={setError}
+            />
           )}
         </div>
+
+        <section className={card}>
+          <h2 className={cardTitle}>Baru dilayani</h2>
+          {recentFailed && !recent ? (
+            <p className="mt-3 text-[13px] text-[var(--mut)]">
+              Gagal memuat daftar.{" "}
+              <button
+                type="button"
+                onClick={loadRecent}
+                className="font-semibold text-[var(--brand)] underline cursor-pointer"
+              >
+                Coba lagi
+              </button>
+            </p>
+          ) : !recent ? (
+            <ListSkeleton />
+          ) : recent.length === 0 ? (
+            <EmptyState
+              icon={<History size={24} />}
+              title="Belum ada transaksi"
+              description="Transaksi dan penukaran terakhir di outlet ini muncul di sini."
+            />
+          ) : (
+            <ul className="mt-2 divide-y divide-[var(--line)]">
+              {recent.map((r) => (
+                <li key={r.id} className="flex items-center gap-3 py-2.5">
+                  <span className="shrink-0 text-[var(--brand)]" aria-hidden="true">
+                    {r.kind === "EARN" ? <Wallet size={18} /> : <Gift size={18} />}
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <b className="block truncate text-[13.5px]">{r.memberName}</b>
+                    <span className="block truncate text-[12px] text-[var(--mut)]">
+                      {r.detail} ·{" "}
+                      {toWibDateString(r.at) === today
+                        ? formatWaktu(r.at)
+                        : formatTanggalPendek(r.at)}
+                    </span>
+                  </div>
+                  <span
+                    className={`shrink-0 text-[13.5px] font-bold tabular-nums ${
+                      r.points < 0 ? "text-[var(--bad)]" : "text-[var(--brand)]"
+                    }`}
+                  >
+                    {r.points > 0 ? "+" : ""}
+                    {r.points.toLocaleString("id-ID")}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
       </div>
 
-      {cameraModalOpen && (
-        <CameraScannerModal
-          onScan={(code) => {
-            setCameraModalOpen(false);
-            setScanInput(code);
-            handleSearchMember(code);
-          }}
-          onClose={() => setCameraModalOpen(false)}
-        />
-      )}
+      <ConfirmDialog
+        open={confirmChange}
+        onClose={() => setConfirmChange(false)}
+        onConfirm={() => {
+          reset();
+          toast.info("Transaksi dibatalkan. Silakan scan member lain.");
+        }}
+        title="Ganti member?"
+        description={`Nominal ${formatRupiah(amount)} untuk ${member?.name ?? "member ini"} belum dicatat dan akan dihapus.`}
+        confirmLabel="Ya, ganti"
+        danger
+      />
     </div>
+  );
+}
+
+export default function KasirPage() {
+  return (
+    <Suspense fallback={null}>
+      <KasirContent />
+    </Suspense>
   );
 }

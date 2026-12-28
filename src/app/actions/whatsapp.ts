@@ -12,8 +12,9 @@ import {
   sendTemplate,
   validateSafeGatewayBaseUrl,
 } from "@/lib/whatsapp";
-import { getSettingNumber, SETTING_KEYS } from "@/lib/settings";
-import { WaStatus } from "@prisma/client";
+import { getAllSettings, SETTING_KEYS } from "@/lib/settings";
+import { saveBrandSettings } from "@/lib/brand-settings";
+import type { Prisma, WaStatus } from "@prisma/client";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 
@@ -33,143 +34,148 @@ const BrandWaConfigSchema = z.object({
   waDryRun: z.boolean(),
 });
 
-export async function getWhatsappDashboardData(params?: {
-  brandId?: string;
-  status?: string;
-  page?: number;
-}) {
+/** Data halaman WhatsApp satu Brand (KHUSUS GM). `null` kalau Brand tidak ada. */
+export async function getWhatsappData(brandId: string) {
   await requireGM();
 
-  const brands = await prisma.brand.findMany({
-    orderBy: [{ isActive: "desc" }, { name: "asc" }],
+  const brand = await prisma.brand.findUnique({
+    where: { id: brandId },
     select: {
       id: true,
       slug: true,
       name: true,
-      isActive: true,
       waProvider: true,
       waBaseUrl: true,
       waDeviceId: true,
       waTemplateComeback: true,
       waDryRun: true,
+      branches: {
+        orderBy: [{ isActive: "desc" }, { name: "asc" }],
+        select: { id: true, name: true, isActive: true, smPhone: true },
+      },
     },
   });
+  if (!brand) return null;
 
-  const selectedBrand =
-    (params?.brandId && brands.find((b) => b.id === params.brandId)) ||
-    brands.find((b) => b.slug === "kopi-nuri-indonesia") ||
-    brands[0];
+  const since = new Date(Date.now() - 30 * 86_400_000);
+  const [statusRows, optInCount, memberCount, settings] = await Promise.all([
+    prisma.waMessageLog.groupBy({
+      by: ["status"],
+      where: { brandId, createdAt: { gte: since } },
+      _count: true,
+    }),
+    prisma.member.count({ where: { brandId, isActive: true, waOptIn: true } }),
+    prisma.member.count({ where: { brandId, isActive: true } }),
+    getAllSettings(brandId),
+  ]);
+  const counts = { SENT: 0, SKIPPED: 0, FAILED: 0, QUEUED: 0 };
+  for (const row of statusRows) counts[row.status] = row._count;
 
-  if (!selectedBrand) {
-    throw new Error("Data brand tidak ditemukan");
-  }
+  const provider = resolveWaProvider(brand.waProvider);
+  const templateName =
+    brand.waTemplateComeback || process.env.WA_TEMPLATE_COMEBACK || "comeback_template";
+  const meta = resolveMetaCredentials(brand.slug);
 
-  const page = Math.max(1, params?.page ?? 1);
-  const pageSize = 20;
-  const skip = (page - 1) * pageSize;
+  return {
+    brand: { id: brand.id, name: brand.name },
+    outlets: brand.branches,
+    connection: {
+      provider,
+      /** Yang tersimpan di Brand; kosong berarti memakai bawaan server. */
+      waBaseUrl: brand.waBaseUrl ?? "",
+      waDeviceId: brand.waDeviceId ?? "",
+      templateName,
+      brandDryRun: brand.waDryRun,
+      /** Server mengunci semua Brand ke mode simulasi. */
+      envDryRun: process.env.WA_DRY_RUN !== "false",
+      hasCredentials:
+        provider === "gateway"
+          ? Boolean(resolveGatewayApiKey(brand.slug))
+          : Boolean(meta.phoneNumberId && meta.accessToken),
+    },
+    comeback: {
+      enabled: settings[SETTING_KEYS.WA_ENABLE_COMEBACK] !== "false",
+      inactiveDays: settings[SETTING_KEYS.WA_INACTIVE_DAYS],
+      cooldownDays: settings[SETTING_KEYS.WA_COOLDOWN_DAYS],
+      preview: buildTemplatePreview(templateName, ["Bestie Nuri"]),
+    },
+    stats: { counts, optInCount, memberCount },
+  };
+}
 
-  const validStatuses: WaStatus[] = ["QUEUED", "SENT", "FAILED", "SKIPPED"];
-  const statusFilter =
-    params?.status && validStatuses.includes(params.status as WaStatus)
-      ? (params.status as WaStatus)
-      : undefined;
+export type WhatsappData = NonNullable<Awaited<ReturnType<typeof getWhatsappData>>>;
 
-  const baseWhere = { brandId: selectedBrand.id };
-  const where = statusFilter ? { ...baseWhere, status: statusFilter } : baseWhere;
-
-  const [
-    logs,
-    totalCount,
-    sentCount,
-    skippedCount,
-    failedCount,
-    queuedCount,
-    optInCount,
-    inactiveDays,
-    cooldownDays,
-  ] = await Promise.all([
+/** Log pengiriman pesan satu Brand (KHUSUS GM). */
+export async function getWaLogs(params: {
+  brandId: string;
+  search?: string;
+  /** Kosong berarti semua. */
+  statuses?: WaStatus[];
+  page?: number;
+  limit?: number;
+}) {
+  await requireGM();
+  const page = Math.max(1, params.page ?? 1);
+  const limit = Math.min(100, Math.max(1, params.limit ?? 15));
+  const search = params.search?.trim();
+  const contains = { contains: search, mode: "insensitive" as const };
+  const digits = search?.replace(/\D/g, "").replace(/^0/, "62");
+  const where: Prisma.WaMessageLogWhereInput = {
+    brandId: params.brandId,
+    ...(params.statuses?.length ? { status: { in: params.statuses } } : {}),
+    ...(search
+      ? {
+          member: {
+            OR: [
+              { name: contains },
+              { code: contains },
+              ...(digits ? [{ phone: { contains: digits } }] : []),
+            ],
+          },
+        }
+      : {}),
+  };
+  const [totalCount, items] = await Promise.all([
+    prisma.waMessageLog.count({ where }),
     prisma.waMessageLog.findMany({
       where,
       orderBy: { createdAt: "desc" },
-      skip,
-      take: pageSize,
-      include: {
-        member: {
-          select: {
-            code: true,
-            name: true,
-            phone: true,
-            waOptIn: true,
-          },
-        },
-      },
+      skip: (page - 1) * limit,
+      take: limit,
+      include: { member: { select: { code: true, name: true, phone: true } } },
     }),
-    prisma.waMessageLog.count({ where }),
-    prisma.waMessageLog.count({ where: { ...baseWhere, status: "SENT" } }),
-    prisma.waMessageLog.count({ where: { ...baseWhere, status: "SKIPPED" } }),
-    prisma.waMessageLog.count({ where: { ...baseWhere, status: "FAILED" } }),
-    prisma.waMessageLog.count({ where: { ...baseWhere, status: "QUEUED" } }),
-    prisma.member.count({
-      where: { brandId: selectedBrand.id, isActive: true, waOptIn: true },
-    }),
-    getSettingNumber(SETTING_KEYS.WA_INACTIVE_DAYS, selectedBrand.id).catch(
-      () => 3
-    ),
-    getSettingNumber(SETTING_KEYS.WA_COOLDOWN_DAYS, selectedBrand.id).catch(
-      () => 7
-    ),
   ]);
+  return { items, totalCount };
+}
 
-  const provider = resolveWaProvider(selectedBrand.waProvider);
-  const templateName =
-    selectedBrand.waTemplateComeback ||
-    process.env.WA_TEMPLATE_COMEBACK ||
-    "comeback_template";
-  const envDryRun = process.env.WA_DRY_RUN !== "false";
-  const effectiveDryRun = envDryRun || selectedBrand.waDryRun;
-  const hasGatewayKey = Boolean(resolveGatewayApiKey(selectedBrand.slug));
-  const metaCreds = resolveMetaCredentials(selectedBrand.slug);
-  const hasMetaCredentials = Boolean(
-    metaCreds.phoneNumberId && metaCreds.accessToken
-  );
+const ComebackSchema = z.object({
+  wa_enable_comeback: z.enum(["true", "false"]),
+  wa_inactive_days: z.coerce.number().int().min(1, "Minimal 1 hari tidak datang"),
+  wa_cooldown_days: z.coerce.number().int().min(1, "Jeda antar pesan minimal 1 hari"),
+});
 
-  return {
-    brands,
-    selectedBrand,
-    config: {
-      provider,
-      dryRun: effectiveDryRun,
-      envDryRun,
-      brandDryRun: selectedBrand.waDryRun,
-      templateName,
-      baseUrl:
-        selectedBrand.waBaseUrl ||
-        process.env.WA_GATEWAY_URL ||
-        "https://eatoreh-api.alifauzan.my.id/api/v1",
-      deviceId: selectedBrand.waDeviceId || process.env.WA_GATEWAY_DEVICE_ID || "",
-      apiVersion: metaCreds.apiVersion,
-      hasCredentials: provider === "gateway" ? hasGatewayKey : hasMetaCredentials,
-      hasGatewayKey,
-      hasMetaCredentials,
-      inactiveDays,
-      cooldownDays,
-      templatePreview: buildTemplatePreview(templateName, ["Bestie Nuri"]),
-    },
-    stats: {
-      sentCount,
-      skippedCount,
-      failedCount,
-      queuedCount,
-      optInCount,
-    },
-    logs,
-    pagination: {
-      page,
-      pageSize,
-      totalCount,
-      totalPages: Math.max(1, Math.ceil(totalCount / pageSize)),
-    },
-  };
+/** Sakelar dan jadwal ajakan kembali satu Brand (KHUSUS GM). */
+export async function updateComebackAction(
+  brandId: string,
+  raw: { enabled: boolean; inactiveDays: string; cooldownDays: string }
+) {
+  const actor = await requireGM();
+  const parsed = ComebackSchema.safeParse({
+    wa_enable_comeback: String(raw.enabled),
+    wa_inactive_days: raw.inactiveDays,
+    wa_cooldown_days: raw.cooldownDays,
+  });
+  if (!parsed.success) {
+    return { success: false as const, error: parsed.error.issues[0].message };
+  }
+  await saveBrandSettings({
+    actorId: actor.id,
+    brandId,
+    title: "Ubah ajakan kembali",
+    values: parsed.data,
+  });
+  revalidatePath("/admin/whatsapp");
+  return { success: true as const };
 }
 
 export async function updateBrandWaConfig(input: {
@@ -228,7 +234,9 @@ export async function updateBrandWaConfig(input: {
         action: "WA_CONFIG_UPDATE",
         targetType: "Brand",
         targetId: updated.id,
-        reason: `Update konfigurasi WA ${updated.name} (provider=${updated.waProvider}, dryRun=${updated.waDryRun})`,
+        reason: `Ubah sambungan WhatsApp ${updated.name}: ${
+          updated.waProvider === "meta" ? "Meta Cloud API" : "WAGateway"
+        }, ${updated.waDryRun ? "mode simulasi" : "kirim sungguhan"}`,
       },
       tx
     );
