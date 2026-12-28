@@ -251,9 +251,30 @@ export interface PreLaunchInspectionSnapshot {
   staffAccounts: StaffAccountSummary[];
 }
 
-export interface PreLaunchResetStore {
+export interface PreLaunchReadStore {
   readInspectionCounts(): Promise<PreLaunchInspectionSnapshot>;
   readOperationalSnapshotData(): Promise<OperationalSnapshotData>;
+}
+
+export interface PreLaunchMutationTxStore extends PreLaunchReadStore {
+  deleteAllMemberChatMessages(): Promise<number>;
+  deleteAllMemberChatSessions(): Promise<number>;
+  deleteAllWaMessageLogs(): Promise<number>;
+  deleteAllOtpCodes(): Promise<number>;
+  deleteAllLoginAttempts(): Promise<number>;
+  deleteAllAuditLogs(): Promise<number>;
+  deleteAllPointLedgerEntries(): Promise<number>;
+  deleteAllRedemptionItems(): Promise<number>;
+  deleteAllRedemptions(): Promise<number>;
+  deleteAllTransactions(): Promise<number>;
+  deleteAllMembers(): Promise<number>;
+  deleteNonGmStaff(): Promise<number>;
+}
+
+export interface PreLaunchResetStore extends PreLaunchReadStore {
+  runInTransaction<R>(
+    fn: (txStore: PreLaunchMutationTxStore) => Promise<R>
+  ): Promise<R>;
 }
 
 const STAFF_SELECT = {
@@ -298,7 +319,7 @@ const SAFE_MEMBER_SELECT = {
   createdAt: true,
 } as const;
 
-export interface PrismaPreLaunchClientLike {
+export interface PrismaPreLaunchReadClientLike {
   brand: { count(): PromiseLike<number> };
   branch: { count(): PromiseLike<number> };
   setting: { count(): PromiseLike<number> };
@@ -378,6 +399,55 @@ export interface PrismaPreLaunchClientLike {
       orderBy: { createdAt: "asc" };
     }): PromiseLike<SafeMemberSnapshotRecord[]>;
   };
+}
+
+export interface PrismaPreLaunchTxClientLike
+  extends PrismaPreLaunchReadClientLike {
+  user: PrismaPreLaunchReadClientLike["user"] & {
+    deleteMany(args: {
+      where: { role: { not: "GM" } };
+    }): PromiseLike<{ count: number }>;
+  };
+  memberChatMessage: PrismaPreLaunchReadClientLike["memberChatMessage"] & {
+    deleteMany(args?: Record<string, never>): PromiseLike<{ count: number }>;
+  };
+  memberChatSession: PrismaPreLaunchReadClientLike["memberChatSession"] & {
+    deleteMany(args?: Record<string, never>): PromiseLike<{ count: number }>;
+  };
+  waMessageLog: PrismaPreLaunchReadClientLike["waMessageLog"] & {
+    deleteMany(args?: Record<string, never>): PromiseLike<{ count: number }>;
+  };
+  otpCode: PrismaPreLaunchReadClientLike["otpCode"] & {
+    deleteMany(args?: Record<string, never>): PromiseLike<{ count: number }>;
+  };
+  loginAttempt: PrismaPreLaunchReadClientLike["loginAttempt"] & {
+    deleteMany(args?: Record<string, never>): PromiseLike<{ count: number }>;
+  };
+  auditLog: PrismaPreLaunchReadClientLike["auditLog"] & {
+    deleteMany(args?: Record<string, never>): PromiseLike<{ count: number }>;
+  };
+  pointLedger: PrismaPreLaunchReadClientLike["pointLedger"] & {
+    deleteMany(args?: Record<string, never>): PromiseLike<{ count: number }>;
+  };
+  redemptionItem: PrismaPreLaunchReadClientLike["redemptionItem"] & {
+    deleteMany(args?: Record<string, never>): PromiseLike<{ count: number }>;
+  };
+  redemption: PrismaPreLaunchReadClientLike["redemption"] & {
+    deleteMany(args?: Record<string, never>): PromiseLike<{ count: number }>;
+  };
+  transaction: PrismaPreLaunchReadClientLike["transaction"] & {
+    deleteMany(args?: Record<string, never>): PromiseLike<{ count: number }>;
+  };
+  member: PrismaPreLaunchReadClientLike["member"] & {
+    deleteMany(args?: Record<string, never>): PromiseLike<{ count: number }>;
+  };
+}
+
+export interface PrismaPreLaunchClientLike extends PrismaPreLaunchTxClientLike {
+  $transaction<R>(
+    fn: (tx: PrismaPreLaunchTxClientLike) => Promise<R>,
+    options?: { maxWait?: number; timeout?: number }
+  ): Promise<R>;
 }
 
 const ROLE_ORDER: Record<Role, number> = {
@@ -472,12 +542,9 @@ export function sumMasterDataCounts(counts: MasterDataCounts): number {
   );
 }
 
-/**
- * Membungkus instance PrismaClient (atau klien yang kompatibel) ke dalam adaptor repositori pra-peluncuran.
- */
-export function createPrismaPreLaunchResetStore(
-  client: PrismaPreLaunchClientLike
-): PreLaunchResetStore {
+function createReadMethods(
+  client: PrismaPreLaunchReadClientLike
+): PreLaunchReadStore {
   return {
     async readInspectionCounts(): Promise<PreLaunchInspectionSnapshot> {
       const [
@@ -596,8 +663,85 @@ export function createPrismaPreLaunchResetStore(
   };
 }
 
+function createMutationTxMethods(
+  tx: PrismaPreLaunchTxClientLike
+): PreLaunchMutationTxStore {
+  return {
+    ...createReadMethods(tx),
+    async deleteAllMemberChatMessages() {
+      return (await tx.memberChatMessage.deleteMany({})).count;
+    },
+    async deleteAllMemberChatSessions() {
+      return (await tx.memberChatSession.deleteMany({})).count;
+    },
+    async deleteAllWaMessageLogs() {
+      return (await tx.waMessageLog.deleteMany({})).count;
+    },
+    async deleteAllOtpCodes() {
+      return (await tx.otpCode.deleteMany({})).count;
+    },
+    async deleteAllLoginAttempts() {
+      return (await tx.loginAttempt.deleteMany({})).count;
+    },
+    async deleteAllAuditLogs() {
+      return (await tx.auditLog.deleteMany({})).count;
+    },
+    async deleteAllPointLedgerEntries() {
+      return (await tx.pointLedger.deleteMany({})).count;
+    },
+    async deleteAllRedemptionItems() {
+      return (await tx.redemptionItem.deleteMany({})).count;
+    },
+    async deleteAllRedemptions() {
+      return (await tx.redemption.deleteMany({})).count;
+    },
+    async deleteAllTransactions() {
+      return (await tx.transaction.deleteMany({})).count;
+    },
+    async deleteAllMembers() {
+      return (await tx.member.deleteMany({})).count;
+    },
+    async deleteNonGmStaff() {
+      return (await tx.user.deleteMany({ where: { role: { not: "GM" } } }))
+        .count;
+    },
+  };
+}
+
+/**
+ * Membungkus instance PrismaClient (atau klien yang kompatibel) ke dalam adaptor repositori pra-peluncuran.
+ */
+export function createPrismaPreLaunchResetStore(
+  client: PrismaPreLaunchClientLike
+): PreLaunchResetStore;
+export function createPrismaPreLaunchResetStore(
+  client: PrismaPreLaunchReadClientLike
+): PreLaunchReadStore;
+export function createPrismaPreLaunchResetStore(
+  client: PrismaPreLaunchClientLike | PrismaPreLaunchReadClientLike
+): PreLaunchResetStore | PreLaunchReadStore {
+  const readMethods = createReadMethods(client);
+
+  if ("$transaction" in client && typeof client.$transaction === "function") {
+    const txCapableClient = client as PrismaPreLaunchClientLike;
+    return {
+      ...readMethods,
+      async runInTransaction<R>(
+        fn: (txStore: PreLaunchMutationTxStore) => Promise<R>
+      ): Promise<R> {
+        return txCapableClient.$transaction(
+          (tx) => fn(createMutationTxMethods(tx)),
+          { maxWait: 10_000, timeout: 60_000 }
+        );
+      },
+    };
+  }
+
+  return readMethods;
+}
+
 export interface InspectPreLaunchTargetOptions {
-  store: PreLaunchResetStore;
+  store: PreLaunchReadStore;
   target: DatabaseTargetIdentity | string;
   now?: () => Date;
 }
@@ -690,7 +834,7 @@ export interface PreLaunchSnapshotPayload {
 }
 
 export interface CreatePreLaunchSnapshotOptions {
-  store: PreLaunchResetStore;
+  store: PreLaunchReadStore;
   target: DatabaseTargetIdentity | string;
   skipBackup?: boolean;
   outputDir?: string;
@@ -798,5 +942,265 @@ export async function createPreLaunchSnapshot(
     skipped: false,
     filePath,
     snapshot,
+  };
+}
+
+export const PRE_LAUNCH_RESET_CONFIRM_TOKEN = "RESET_OPERATIONAL_DATA" as const;
+
+export interface ExecutePreLaunchResetOptions {
+  store: PreLaunchResetStore;
+  target: DatabaseTargetIdentity | string;
+  execute?: boolean;
+  confirmToken?: string;
+  skipBackup?: boolean;
+  backupDir?: string;
+  backupFilePath?: string;
+  writeSnapshotFile?: SnapshotWriter;
+  now?: () => Date;
+}
+
+export interface PreLaunchExecutionReport {
+  mode: "execute";
+  executedAt: string;
+  target: DatabaseTargetIdentity;
+  backup: {
+    skipped: boolean;
+    filePath: string | null;
+  };
+  deleted: {
+    operationalCounts: OperationalDataCounts;
+    totalOperationalRecords: number;
+    nonGmStaffCount: number;
+    nonGmStaff: StaffAccountSummary[];
+  };
+  postReset: {
+    operationalCounts: OperationalDataCounts;
+    totalOperationalRecords: number;
+    nonGmStaffCount: number;
+  };
+  preserved: {
+    masterCounts: MasterDataCounts;
+    totalMasterRecords: number;
+    gmCount: number;
+    gmAccounts: StaffAccountSummary[];
+  };
+  invariantsVerified: true;
+}
+
+function assertPostResetInvariants(params: {
+  preMasterCounts: MasterDataCounts;
+  preGmAccounts: StaffAccountSummary[];
+  beforeMasterCounts: MasterDataCounts;
+  beforeGmAccounts: StaffAccountSummary[];
+  afterOperationalCounts: OperationalDataCounts;
+  afterMasterCounts: MasterDataCounts;
+  afterGmAccounts: StaffAccountSummary[];
+  afterNonGmStaff: StaffAccountSummary[];
+}): void {
+  const operationalEntries = Object.entries(
+    params.afterOperationalCounts
+  ) as Array<[keyof OperationalDataCounts, number]>;
+  const nonZeroOperational = operationalEntries.filter(
+    ([, count]) => count !== 0
+  );
+  if (nonZeroOperational.length > 0) {
+    const detail = nonZeroOperational
+      .map(([key, count]) => `${key}=${count}`)
+      .join(", ");
+    throw new Error(
+      `Pelanggaran invarian pasca-pembersihan: Data Operasional belum nol (${detail}). Transaksi dibatalkan.`
+    );
+  }
+
+  if (params.afterNonGmStaff.length !== 0) {
+    throw new Error(
+      `Pelanggaran invarian pasca-pembersihan: masih tersisa ${params.afterNonGmStaff.length} akun Staff non-GM. Transaksi dibatalkan.`
+    );
+  }
+
+  const sameGmCount =
+    params.afterGmAccounts.length >= 1 &&
+    params.afterGmAccounts.length === params.beforeGmAccounts.length &&
+    params.afterGmAccounts.length === params.preGmAccounts.length;
+  const sameGmIdentity =
+    sameGmCount &&
+    params.beforeGmAccounts.every(
+      (gm, index) =>
+        params.afterGmAccounts[index]?.id === gm.id &&
+        params.afterGmAccounts[index]?.username === gm.username
+    );
+
+  if (!sameGmIdentity) {
+    throw new Error(
+      `Pelanggaran invarian pasca-pembersihan: jumlah atau identitas akun General Manager (GM) berubah (sebelum=${params.beforeGmAccounts.length}, sesudah=${params.afterGmAccounts.length}). Transaksi dibatalkan.`
+    );
+  }
+
+  const masterKeys: Array<keyof MasterDataCounts> = [
+    "brands",
+    "outlets",
+    "settings",
+    "rewards",
+    "outletMerchStocks",
+  ];
+  const driftedMaster = masterKeys.filter(
+    (key) =>
+      params.afterMasterCounts[key] !== params.beforeMasterCounts[key] ||
+      params.afterMasterCounts[key] !== params.preMasterCounts[key]
+  );
+
+  if (driftedMaster.length > 0) {
+    const detail = driftedMaster
+      .map(
+        (key) =>
+          `${key}: sebelum=${params.beforeMasterCounts[key]}, sesudah=${params.afterMasterCounts[key]}`
+      )
+      .join("; ");
+    throw new Error(
+      `Pelanggaran invarian pasca-pembersihan: Data Master & Konfigurasi berubah (${detail}). Transaksi dibatalkan.`
+    );
+  }
+}
+
+/**
+ * Mengeksekusi pembersihan pra-peluncuran setelah memverifikasi token konfirmasi eksplisit,
+ * keberadaan akun General Manager, dan penulisan berkas snapshot cadangan.
+ */
+export async function executePreLaunchReset(
+  options: ExecutePreLaunchResetOptions
+): Promise<PreLaunchExecutionReport> {
+  const target = normalizeTargetIdentity(options.target);
+
+  if (options.execute !== true) {
+    throw new Error(
+      "Eksekusi pembersihan ditolak: bendera execute wajib diaktifkan secara eksplisit."
+    );
+  }
+
+  if (options.confirmToken !== PRE_LAUNCH_RESET_CONFIRM_TOKEN) {
+    throw new Error(
+      `Eksekusi pembersihan ditolak: token konfirmasi wajib persis "${PRE_LAUNCH_RESET_CONFIRM_TOKEN}".`
+    );
+  }
+
+  const preInspection = await options.store.readInspectionCounts();
+  const preGmAccounts = preInspection.staffAccounts.filter(
+    (account) => account.role === "GM"
+  );
+
+  if (preGmAccounts.length < 1) {
+    throw new Error(
+      "Eksekusi pembersihan ditolak: database target tidak memiliki akun General Manager (GM). Buat minimal 1 akun GM terlebih dahulu agar sistem tidak terkunci."
+    );
+  }
+
+  const backupResult = await createPreLaunchSnapshot({
+    store: options.store,
+    target,
+    skipBackup: options.skipBackup,
+    outputDir: options.backupDir,
+    outputPath: options.backupFilePath,
+    writeSnapshotFile: options.writeSnapshotFile,
+    now: options.now,
+  });
+
+  const txResult = await options.store.runInTransaction(async (txStore) => {
+    const beforeTx = await txStore.readInspectionCounts();
+    const beforeSortedStaff = sortStaffAccounts(
+      beforeTx.staffAccounts.map(sanitizeStaffAccount)
+    );
+    const beforeGmAccounts = beforeSortedStaff.filter(
+      (account) => account.role === "GM"
+    );
+    const beforeNonGmStaff = beforeSortedStaff.filter(
+      (account) => account.role !== "GM"
+    );
+
+    if (beforeGmAccounts.length < 1) {
+      throw new Error(
+        "Eksekusi pembersihan dibatalkan: tidak ditemukan akun General Manager (GM) di dalam transaksi."
+      );
+    }
+
+    // Urutan hapus atomik dari tabel anak ke induk sesuai relasi foreign key skema Prisma
+    await txStore.deleteAllMemberChatMessages();
+    await txStore.deleteAllMemberChatSessions();
+    await txStore.deleteAllWaMessageLogs();
+    await txStore.deleteAllOtpCodes();
+    await txStore.deleteAllLoginAttempts();
+    await txStore.deleteAllAuditLogs();
+    await txStore.deleteAllPointLedgerEntries();
+    await txStore.deleteAllRedemptionItems();
+    await txStore.deleteAllRedemptions();
+    await txStore.deleteAllTransactions();
+    await txStore.deleteAllMembers();
+    await txStore.deleteNonGmStaff();
+
+    const afterTx = await txStore.readInspectionCounts();
+    const afterSortedStaff = sortStaffAccounts(
+      afterTx.staffAccounts.map(sanitizeStaffAccount)
+    );
+    const afterGmAccounts = afterSortedStaff.filter(
+      (account) => account.role === "GM"
+    );
+    const afterNonGmStaff = afterSortedStaff.filter(
+      (account) => account.role !== "GM"
+    );
+
+    assertPostResetInvariants({
+      preMasterCounts: preInspection.masterCounts,
+      preGmAccounts: sortStaffAccounts(
+        preGmAccounts.map(sanitizeStaffAccount)
+      ),
+      beforeMasterCounts: beforeTx.masterCounts,
+      beforeGmAccounts,
+      afterOperationalCounts: afterTx.operationalCounts,
+      afterMasterCounts: afterTx.masterCounts,
+      afterGmAccounts,
+      afterNonGmStaff,
+    });
+
+    return {
+      beforeTx,
+      beforeGmAccounts,
+      beforeNonGmStaff,
+      afterTx,
+      afterGmAccounts,
+      afterNonGmStaff,
+    };
+  });
+
+  const executedAt = (options.now ? options.now() : new Date()).toISOString();
+
+  return {
+    mode: "execute",
+    executedAt,
+    target,
+    backup: {
+      skipped: backupResult.skipped,
+      filePath: backupResult.filePath,
+    },
+    deleted: {
+      operationalCounts: txResult.beforeTx.operationalCounts,
+      totalOperationalRecords: sumOperationalDataCounts(
+        txResult.beforeTx.operationalCounts
+      ),
+      nonGmStaffCount: txResult.beforeNonGmStaff.length,
+      nonGmStaff: txResult.beforeNonGmStaff,
+    },
+    postReset: {
+      operationalCounts: txResult.afterTx.operationalCounts,
+      totalOperationalRecords: sumOperationalDataCounts(
+        txResult.afterTx.operationalCounts
+      ),
+      nonGmStaffCount: txResult.afterNonGmStaff.length,
+    },
+    preserved: {
+      masterCounts: txResult.afterTx.masterCounts,
+      totalMasterRecords: sumMasterDataCounts(txResult.afterTx.masterCounts),
+      gmCount: txResult.afterGmAccounts.length,
+      gmAccounts: txResult.afterGmAccounts,
+    },
+    invariantsVerified: true,
   };
 }
